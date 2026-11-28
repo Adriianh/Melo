@@ -901,4 +901,10 @@
     <string name="palette_filter_settings">Settings</string>
     <string name="palette_filter_commands">Commands</string>
     <string name="palette_back_a11y">Back</string>
+    <string name="palette_action_play_now">Play now</string>
+    <string name="palette_prefix_commands">Commands</string>
+    <string name="palette_prefix_artists">Artists</string>
+    <string name="palette_prefix_playlists">Playlists</string>
+    <string name="palette_remove_prefix_a11y">Remove prefix filter</string>
+    <string name="palette_actions_footer_hints">↑↓ navigate · ↵ run · ← / Esc back</string>
 </resources>

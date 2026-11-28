@@ -56,6 +56,8 @@ import com.github.adriianh.melo.resources.palette_cmd_toggle_shuffle
 import com.github.adriianh.melo.resources.palette_section_go_to
 import com.github.adriianh.melo.resources.palette_section_quick_actions
 import com.github.adriianh.melo.ui.SidebarViewModel
+import com.github.adriianh.melo.ui.components.track.SongMenuContext
+import com.github.adriianh.melo.ui.components.track.rememberTrackInteraction
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.palette.providers.CommandsPaletteProvider
@@ -67,12 +69,14 @@ import com.github.adriianh.melo.ui.palette.providers.NavigationPaletteProvider
 import com.github.adriianh.melo.ui.palette.providers.NavigationPlaylistItem
 import com.github.adriianh.melo.ui.palette.providers.OnlineMusicPaletteProvider
 import com.github.adriianh.melo.ui.palette.providers.SettingsPaletteProvider
+import com.github.adriianh.melo.ui.palette.providers.buildSongPaletteActions
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.ui.settings.SettingsActions
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.rememberSettingEntries
 import com.github.adriianh.melo.util.getPlatform
+import com.github.adriianh.melo.util.rememberPlatformShareHandler
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -284,13 +288,67 @@ internal fun CommandPaletteHost(
             )
         }
 
+    val trackInteraction = rememberTrackInteraction(libraryViewModel, queueViewModel)
+    val shareHandler = rememberPlatformShareHandler()
+    val likedTrackIds =
+        remember(libraryState.likedSongs) {
+            libraryState.likedSongs.map { it.id }.toSet()
+        }
+
     val musicCallbacks =
-        remember(queueViewModel, onOpenAlbum, onOpenArtist, onOpenPlaylist) {
+        remember(
+            queueViewModel,
+            libraryViewModel,
+            trackInteraction,
+            shareHandler,
+            likedTrackIds,
+            libraryState.downloadedTrackIds,
+            libraryState.activeDownloads,
+            onOpenAlbum,
+            onOpenArtist,
+            onOpenPlaylist,
+        ) {
             MusicPaletteCallbacks(
                 onPlayTrack = { track -> queueViewModel.playTrack(track) },
                 onOpenAlbum = onOpenAlbum,
                 onOpenArtist = onOpenArtist,
                 onOpenPlaylist = onOpenPlaylist,
+                trackActionsBuilder = { track ->
+                    val isLiked = track.id in likedTrackIds
+                    val isDownloaded = track.id in libraryState.downloadedTrackIds
+                    val downloadProgress = libraryState.activeDownloads[track.id]
+                    buildSongPaletteActions(
+                        track = track,
+                        context =
+                            SongMenuContext(
+                                isLiked = isLiked,
+                                isDownloaded = isDownloaded,
+                                isDownloading = downloadProgress != null,
+                                downloadProgress = downloadProgress,
+                                onPlayNext = { trackInteraction.showPlayNextSnackbar(track) },
+                                onAddToQueue = { trackInteraction.showAddedToQueueSnackbar(track) },
+                                onToggleLike = { trackInteraction.showToggledLikeSnackbar(track, isLiked) },
+                                onAddToPlaylist = { trackInteraction.openAddToPlaylist(track) },
+                                onDownload = { libraryViewModel.downloadTrack(track) },
+                                onDeleteDownload = { libraryViewModel.deleteDownloadedTrack(track.id) },
+                                onGoToArtist = {
+                                    if (track.artist.isNotBlank()) {
+                                        onOpenArtist(track.artist, track.artist, null)
+                                    }
+                                },
+                                onGoToAlbum = {
+                                    if (track.album.isNotBlank()) {
+                                        onOpenAlbum(track.album, track.album, track.artworkUrl, track.artist)
+                                    }
+                                },
+                                onShare = {
+                                    val shareId = track.sourceId ?: track.id.removePrefix("piped:")
+                                    shareHandler("https://music.youtube.com/watch?v=$shareId")
+                                },
+                            ),
+                        onPlayNow = { queueViewModel.playTrack(track) },
+                    )
+                },
             )
         }
 
@@ -361,9 +419,12 @@ internal fun CommandPaletteHost(
         }
 
     var query by remember { mutableStateOf("") }
+    var activePrefix by remember { mutableStateOf<PalettePrefix?>(null) }
     var compactFilter by remember { mutableStateOf(CompactPaletteFilter.ALL) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var isKeyboardSelection by remember { mutableStateOf(false) }
+    var actionsTarget by remember { mutableStateOf<PaletteResult?>(null) }
+    var selectedActionIndex by remember { mutableIntStateOf(0) }
     val queryInputFlow = remember { MutableStateFlow(PaletteQueryInput("")) }
     var searchSnapshot by remember { mutableStateOf(PaletteSearchSnapshot()) }
 
@@ -380,7 +441,12 @@ internal fun CommandPaletteHost(
             stringResource(kind.titleRes())
         }
 
-    val activeScope = if (isCompact) compactFilter.scope else PaletteScope.ALL
+    val activeScope =
+        when {
+            isCompact -> compactFilter.scope
+            activePrefix != null -> activePrefix!!.scope
+            else -> PaletteScope.ALL
+        }
 
     val displaySections =
         remember(
@@ -393,37 +459,26 @@ internal fun CommandPaletteHost(
             quickActionsSectionTitle,
             sectionTitles,
         ) {
-            if (query.isBlank()) {
-                buildList {
-                    if (activeScope == PaletteScope.ALL || activeScope == PaletteScope.MUSIC) {
-                        val navItems =
-                            navigationProvider
-                                .emptyStateDestinations()
-                                .filter { activeScope.allows(it.kind) }
-                        if (navItems.isNotEmpty()) {
-                            add(PaletteDisplaySection(title = goToSectionTitle, items = navItems))
-                        }
-                    }
-                    if (activeScope == PaletteScope.ALL || activeScope == PaletteScope.COMMANDS) {
-                        val quickActions = commandsProvider.emptyStateQuickActions()
-                        if (quickActions.isNotEmpty()) {
-                            add(PaletteDisplaySection(title = quickActionsSectionTitle, items = quickActions))
-                        }
-                    }
-                }
-            } else {
-                searchSnapshot.sections.map { section ->
-                    PaletteDisplaySection(
-                        title = sectionTitles.getValue(section.kind),
-                        items = section.items,
-                    )
-                }
-            }
+            resolveDisplaySections(
+                query = query,
+                activeScope = activeScope,
+                searchSnapshot = searchSnapshot,
+                navigationProvider = navigationProvider,
+                commandsProvider = commandsProvider,
+                goToSectionTitle = goToSectionTitle,
+                quickActionsSectionTitle = quickActionsSectionTitle,
+                sectionTitles = sectionTitles,
+            )
         }
 
     val executeAndClose: (PaletteResult) -> Unit = { result ->
         onDismiss()
         result.defaultAction()
+    }
+
+    val executeActionAndClose: (ResultAction) -> Unit = { action ->
+        onDismiss()
+        action.run()
     }
 
     if (isCompact) {
@@ -447,20 +502,34 @@ internal fun CommandPaletteHost(
         val uiState =
             CommandPaletteUiState(
                 query = query,
+                activePrefix = activePrefix,
                 sections = displaySections,
                 selectedIndex = selectedIndex,
                 isLoadingOnline = searchSnapshot.isLoadingOnline,
                 isKeyboardSelection = isKeyboardSelection,
+                actionsTarget = actionsTarget,
+                selectedActionIndex = selectedActionIndex,
             )
 
         CommandPaletteOverlay(
             state = uiState,
             reduceMotion = settings.reduceMotion,
             onQueryChange = { next ->
-                query = next
+                val (resolvedPrefix, resolvedQuery) = parsePrefixInput(activePrefix, next)
+                activePrefix = resolvedPrefix
+                query = resolvedQuery
+                queryInputFlow.value =
+                    PaletteQueryInput(
+                        text = resolvedQuery,
+                        scope = resolvedPrefix?.scope ?: PaletteScope.ALL,
+                    )
                 selectedIndex = 0
                 isKeyboardSelection = false
-                queryInputFlow.value = PaletteQueryInput(text = next, scope = PaletteScope.ALL)
+            },
+            onClearPrefix = {
+                activePrefix = null
+                selectedIndex = 0
+                queryInputFlow.value = PaletteQueryInput(text = query, scope = PaletteScope.ALL)
             },
             onSelectIndex = { idx, fromKeyboard ->
                 selectedIndex = idx
@@ -471,8 +540,74 @@ internal fun CommandPaletteHost(
                 flat.getOrNull(selectedIndex.coerceIn(0, (flat.size - 1).coerceAtLeast(0)))?.let(executeAndClose)
             },
             onExecuteResult = executeAndClose,
+            onOpenActions = { target ->
+                actionsTarget = target
+                selectedActionIndex = 0
+            },
+            onCloseActions = {
+                actionsTarget = null
+                selectedActionIndex = 0
+            },
+            onSelectActionIndex = { idx ->
+                selectedActionIndex = idx
+            },
+            onExecuteAction = executeActionAndClose,
             onDismiss = onDismiss,
         )
+    }
+}
+
+private fun resolveDisplaySections(
+    query: String,
+    activeScope: PaletteScope,
+    searchSnapshot: PaletteSearchSnapshot,
+    navigationProvider: NavigationPaletteProvider,
+    commandsProvider: CommandsPaletteProvider,
+    goToSectionTitle: String,
+    quickActionsSectionTitle: String,
+    sectionTitles: Map<PaletteSectionKind, String>,
+): List<PaletteDisplaySection> {
+    if (query.isNotBlank()) {
+        return searchSnapshot.sections.map { section ->
+            PaletteDisplaySection(
+                title = sectionTitles.getValue(section.kind),
+                items = section.items,
+            )
+        }
+    }
+    val showNav =
+        activeScope == PaletteScope.ALL ||
+            activeScope == PaletteScope.MUSIC ||
+            activeScope == PaletteScope.PLAYLISTS
+    val showQuick =
+        activeScope == PaletteScope.ALL ||
+            activeScope == PaletteScope.COMMANDS ||
+            activeScope == PaletteScope.COMMANDS_AND_SETTINGS
+    return buildList {
+        if (showNav) {
+            val navItems = navigationProvider.emptyStateDestinations().filter { activeScope.allows(it.kind) }
+            if (navItems.isNotEmpty()) {
+                add(PaletteDisplaySection(title = goToSectionTitle, items = navItems))
+            }
+        }
+        if (showQuick) {
+            val quickActions = commandsProvider.emptyStateQuickActions()
+            if (quickActions.isNotEmpty()) {
+                add(PaletteDisplaySection(title = quickActionsSectionTitle, items = quickActions))
+            }
+        }
+    }
+}
+
+private fun parsePrefixInput(
+    currentPrefix: PalettePrefix?,
+    input: String,
+): Pair<PalettePrefix?, String> {
+    val detected = if (currentPrefix == null && input.isNotEmpty()) PalettePrefix.fromChar(input.first()) else null
+    return if (detected != null) {
+        detected to input.drop(1).trimStart()
+    } else {
+        currentPrefix to input
     }
 }
 

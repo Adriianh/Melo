@@ -901,4 +901,10 @@
     <string name="palette_filter_settings">Ajustes</string>
     <string name="palette_filter_commands">Comandos</string>
     <string name="palette_back_a11y">Volver</string>
+    <string name="palette_action_play_now">Reproducir ahora</string>
+    <string name="palette_prefix_commands">Comandos</string>
+    <string name="palette_prefix_artists">Artistas</string>
+    <string name="palette_prefix_playlists">Playlists</string>
+    <string name="palette_remove_prefix_a11y">Quitar filtro de prefijo</string>
+    <string name="palette_actions_footer_hints">↑↓ navegar · ↵ ejecutar · ← / Esc volver</string>
 </resources>

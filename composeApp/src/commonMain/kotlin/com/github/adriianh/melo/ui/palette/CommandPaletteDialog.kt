@@ -31,10 +31,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
@@ -59,6 +61,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -77,6 +82,8 @@ import androidx.compose.ui.unit.sp
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.palette_a11y_quick_access_count
 import com.github.adriianh.melo.resources.palette_a11y_results_count
+import com.github.adriianh.melo.resources.palette_actions_footer_hints
+import com.github.adriianh.melo.resources.palette_back_a11y
 import com.github.adriianh.melo.resources.palette_clear_a11y
 import com.github.adriianh.melo.resources.palette_empty_hint
 import com.github.adriianh.melo.resources.palette_empty_no_results
@@ -93,6 +100,10 @@ import com.github.adriianh.melo.resources.palette_kind_playlist
 import com.github.adriianh.melo.resources.palette_kind_setting
 import com.github.adriianh.melo.resources.palette_kind_song
 import com.github.adriianh.melo.resources.palette_pane_title
+import com.github.adriianh.melo.resources.palette_prefix_artists
+import com.github.adriianh.melo.resources.palette_prefix_commands
+import com.github.adriianh.melo.resources.palette_prefix_playlists
+import com.github.adriianh.melo.resources.palette_remove_prefix_a11y
 import com.github.adriianh.melo.resources.palette_search_a11y
 import com.github.adriianh.melo.resources.palette_search_placeholder
 import com.github.adriianh.melo.resources.palette_section_albums
@@ -103,12 +114,16 @@ import com.github.adriianh.melo.resources.palette_section_online
 import com.github.adriianh.melo.resources.palette_section_playlists
 import com.github.adriianh.melo.resources.palette_section_settings
 import com.github.adriianh.melo.resources.palette_section_songs
+import com.github.adriianh.melo.ui.i18n.resolve
+import com.github.adriianh.melo.ui.palette.providers.ACTION_ID_ADD_TO_QUEUE
+import com.github.adriianh.melo.ui.palette.providers.ACTION_ID_PLAY_NEXT
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.ui.search.buildHighlightedTitle
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColorScheme
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.isCommandPaletteToggleKey
+import com.github.adriianh.melo.util.isMacOsPlatform
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -171,14 +186,29 @@ data class PaletteDisplaySection(
 
 data class CommandPaletteUiState(
     val query: String = "",
+    val activePrefix: PalettePrefix? = null,
     val sections: List<PaletteDisplaySection> = emptyList(),
     val selectedIndex: Int = 0,
     val isLoadingOnline: Boolean = false,
     val isKeyboardSelection: Boolean = false,
+    val actionsTarget: PaletteResult? = null,
+    val selectedActionIndex: Int = 0,
 ) {
     val flatResults: List<PaletteResult>
         get() = sections.flatMap { it.items }
 }
+
+private data class PaletteKeyCallbacks(
+    val onMoveSelection: (Int) -> Unit,
+    val onExecuteSelected: () -> Unit,
+    val onExecuteShortcutAction: (String) -> Unit,
+    val onOpenActions: () -> Unit,
+    val onCloseActions: () -> Unit,
+    val onMoveActionSelection: (Int) -> Unit,
+    val onExecuteSelectedAction: () -> Unit,
+    val onClearPrefix: () -> Unit,
+    val onDismiss: () -> Unit,
+)
 
 @Composable
 internal fun CommandPaletteOverlay(
@@ -186,9 +216,14 @@ internal fun CommandPaletteOverlay(
     state: CommandPaletteUiState,
     reduceMotion: Boolean = false,
     onQueryChange: (String) -> Unit,
+    onClearPrefix: () -> Unit = {},
     onSelectIndex: (index: Int, fromKeyboard: Boolean) -> Unit,
     onExecuteSelected: () -> Unit,
     onExecuteResult: (PaletteResult) -> Unit,
+    onOpenActions: (PaletteResult) -> Unit = {},
+    onCloseActions: () -> Unit = {},
+    onSelectActionIndex: (Int) -> Unit = {},
+    onExecuteAction: (ResultAction) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val colors = MeloColors
@@ -204,13 +239,16 @@ internal fun CommandPaletteOverlay(
         } else {
             state.selectedIndex.coerceIn(0, flatResults.lastIndex)
         }
+    val selectedResult = flatResults.getOrNull(safeSelectedIndex)
 
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+    LaunchedEffect(state.actionsTarget) {
+        if (state.actionsTarget == null) {
+            focusRequester.requestFocus()
+        }
     }
 
     LaunchedEffect(safeSelectedIndex, state.isKeyboardSelection, state.sections, effectiveReduceMotion) {
-        if (state.isKeyboardSelection && safeSelectedIndex >= 0) {
+        if (state.actionsTarget == null && state.isKeyboardSelection && safeSelectedIndex >= 0) {
             val lazyIndex = mapFlatIndexToLazyIndex(state.sections, safeSelectedIndex)
             if (lazyIndex >= 0) {
                 if (effectiveReduceMotion) {
@@ -221,6 +259,30 @@ internal fun CommandPaletteOverlay(
             }
         }
     }
+
+    val keyCallbacks =
+        PaletteKeyCallbacks(
+            onMoveSelection = { next -> onSelectIndex(next, true) },
+            onExecuteSelected = onExecuteSelected,
+            onExecuteShortcutAction = { actionId ->
+                selectedResult?.actions?.firstOrNull { it.id == actionId && it.enabled }?.let(onExecuteAction)
+            },
+            onOpenActions = {
+                selectedResult?.takeIf { it.actions.isNotEmpty() }?.let(onOpenActions)
+            },
+            onCloseActions = onCloseActions,
+            onMoveActionSelection = onSelectActionIndex,
+            onExecuteSelectedAction = {
+                val actions = state.actionsTarget?.actions.orEmpty()
+                val safeIdx = state.selectedActionIndex.coerceIn(0, (actions.size - 1).coerceAtLeast(0))
+                val action = actions.getOrNull(safeIdx)
+                if (action != null && action.enabled) {
+                    onExecuteAction(action)
+                }
+            },
+            onClearPrefix = onClearPrefix,
+            onDismiss = onDismiss,
+        )
 
     Box(
         modifier =
@@ -235,11 +297,10 @@ internal fun CommandPaletteOverlay(
                 .onPreviewKeyEvent { event ->
                     handlePaletteKeyEvent(
                         event = event,
+                        state = state,
                         itemCount = flatResults.size,
                         selectedIndex = safeSelectedIndex,
-                        onMoveSelection = { next -> onSelectIndex(next, true) },
-                        onExecuteSelected = onExecuteSelected,
-                        onDismiss = onDismiss,
+                        callbacks = keyCallbacks,
                     )
                 },
         contentAlignment = Alignment.Center,
@@ -250,8 +311,12 @@ internal fun CommandPaletteOverlay(
             listState = listState,
             focusRequester = focusRequester,
             onQueryChange = onQueryChange,
+            onClearPrefix = onClearPrefix,
             onHoverIndex = { idx -> onSelectIndex(idx, false) },
             onExecuteResult = onExecuteResult,
+            onCloseActions = onCloseActions,
+            onSelectActionIndex = onSelectActionIndex,
+            onExecuteAction = onExecuteAction,
             onDismiss = onDismiss,
             modifier = Modifier.padding(24.dp),
         )
@@ -260,15 +325,19 @@ internal fun CommandPaletteOverlay(
 
 @Composable
 internal fun CommandPaletteCard(
+    modifier: Modifier = Modifier,
     state: CommandPaletteUiState,
     safeSelectedIndex: Int,
     listState: LazyListState,
     focusRequester: FocusRequester,
     onQueryChange: (String) -> Unit,
+    onClearPrefix: () -> Unit = {},
     onHoverIndex: (Int) -> Unit,
     onExecuteResult: (PaletteResult) -> Unit,
+    onCloseActions: () -> Unit = {},
+    onSelectActionIndex: (Int) -> Unit = {},
+    onExecuteAction: (ResultAction) -> Unit = {},
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val colors = MeloColors
     val tokens = rememberPaletteSurfaceTokens(colors)
@@ -297,40 +366,60 @@ internal fun CommandPaletteCard(
         border = BorderStroke(1.dp, tokens.border),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            PaletteSearchHeader(
-                query = state.query,
-                tokens = tokens,
-                focusRequester = focusRequester,
-                onQueryChange = onQueryChange,
-                onDismiss = onDismiss,
-            )
+            if (state.actionsTarget != null) {
+                PaletteActionsHeader(
+                    target = state.actionsTarget,
+                    tokens = tokens,
+                    onBack = onCloseActions,
+                )
+                HorizontalDivider(thickness = 1.dp, color = tokens.border)
+                PaletteActionsList(
+                    actions = state.actionsTarget.actions,
+                    selectedActionIndex = state.selectedActionIndex,
+                    tokens = tokens,
+                    onHoverAction = onSelectActionIndex,
+                    onExecuteAction = onExecuteAction,
+                )
+                HorizontalDivider(thickness = 1.dp, color = tokens.border)
+                PaletteActionsFooter()
+            } else {
+                PaletteSearchHeader(
+                    query = state.query,
+                    activePrefix = state.activePrefix,
+                    tokens = tokens,
+                    focusRequester = focusRequester,
+                    onQueryChange = onQueryChange,
+                    onClearPrefix = onClearPrefix,
+                    onDismiss = onDismiss,
+                )
 
-            HorizontalDivider(thickness = 1.dp, color = tokens.border)
+                HorizontalDivider(thickness = 1.dp, color = tokens.border)
 
-            Box(
-                modifier =
-                    Modifier
-                        .size(0.dp)
-                        .semantics {
-                            liveRegion = LiveRegionMode.Polite
-                            contentDescription = liveAnnouncement
-                        },
-            )
+                Box(
+                    modifier =
+                        Modifier
+                            .size(0.dp)
+                            .semantics {
+                                liveRegion = LiveRegionMode.Polite
+                                contentDescription = liveAnnouncement
+                            },
+                )
 
-            PaletteResultsList(
-                query = state.query,
-                sections = state.sections,
-                selectedIndex = safeSelectedIndex,
-                isLoadingOnline = state.isLoadingOnline,
-                tokens = tokens,
-                listState = listState,
-                onHoverIndex = onHoverIndex,
-                onExecuteResult = onExecuteResult,
-            )
+                PaletteResultsList(
+                    query = state.query,
+                    sections = state.sections,
+                    selectedIndex = safeSelectedIndex,
+                    isLoadingOnline = state.isLoadingOnline,
+                    tokens = tokens,
+                    listState = listState,
+                    onHoverIndex = onHoverIndex,
+                    onExecuteResult = onExecuteResult,
+                )
 
-            HorizontalDivider(thickness = 1.dp, color = tokens.border)
+                HorizontalDivider(thickness = 1.dp, color = tokens.border)
 
-            PaletteHintsFooter()
+                PaletteHintsFooter()
+            }
         }
     }
 }
@@ -338,9 +427,11 @@ internal fun CommandPaletteCard(
 @Composable
 private fun PaletteSearchHeader(
     query: String,
+    activePrefix: PalettePrefix?,
     tokens: PaletteSurfaceTokens,
     focusRequester: FocusRequester,
     onQueryChange: (String) -> Unit,
+    onClearPrefix: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -352,7 +443,7 @@ private fun PaletteSearchHeader(
                 .heightIn(min = PALETTE_HEADER_HEIGHT)
                 .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(
             imageVector = Icons.Default.Search,
@@ -360,6 +451,13 @@ private fun PaletteSearchHeader(
             tint = MeloColors.textSecondary,
             modifier = Modifier.size(20.dp),
         )
+
+        if (activePrefix != null) {
+            PalettePrefixChip(
+                prefix = activePrefix,
+                onRemove = onClearPrefix,
+            )
+        }
 
         Box(
             modifier = Modifier.weight(1f),
@@ -412,6 +510,215 @@ private fun PaletteSearchHeader(
             label = stringResource(Res.string.palette_esc_badge),
             tokens = tokens,
             onClick = onDismiss,
+        )
+    }
+}
+
+@Composable
+private fun PalettePrefixChip(
+    prefix: PalettePrefix,
+    onRemove: () -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val chipShape = RoundedCornerShape(8.dp)
+    Surface(
+        shape = chipShape,
+        color = primary.copy(alpha = 0.18f),
+        border = BorderStroke(1.dp, primary.copy(alpha = 0.5f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = "${prefix.trigger} ${stringResource(prefix.labelRes())}",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = primary,
+                maxLines = 1,
+            )
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = stringResource(Res.string.palette_remove_prefix_a11y),
+                tint = primary,
+                modifier =
+                    Modifier
+                        .size(16.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable(role = Role.Button, onClick = onRemove)
+                        .padding(1.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaletteActionsHeader(
+    target: PaletteResult,
+    tokens: PaletteSurfaceTokens,
+    onBack: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = PALETTE_HEADER_HEIGHT)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.size(36.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(Res.string.palette_back_a11y),
+                tint = MeloColors.textPrimary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+
+        PaletteResultLeadingIcon(icon = target.icon, isSelected = false, tokens = tokens)
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = target.title,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MeloColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!target.subtitle.isNullOrBlank()) {
+                Text(
+                    text = target.subtitle,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MeloColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        PaletteKeyBadge(
+            label = stringResource(Res.string.palette_esc_badge),
+            tokens = tokens,
+            onClick = onBack,
+        )
+    }
+}
+
+@Composable
+private fun PaletteActionsList(
+    actions: List<ResultAction>,
+    selectedActionIndex: Int,
+    tokens: PaletteSurfaceTokens,
+    onHoverAction: (Int) -> Unit,
+    onExecuteAction: (ResultAction) -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val rowShape = RoundedCornerShape(10.dp)
+    LazyColumn(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = PALETTE_LIST_MAX_HEIGHT)
+                .padding(vertical = 8.dp),
+    ) {
+        itemsIndexed(actions, key = { _, action -> action.id }) { index, action ->
+            val isSelected = index == selectedActionIndex
+            val interactionSource = remember { MutableInteractionSource() }
+            val isHovered by interactionSource.collectIsHoveredAsState()
+            LaunchedEffect(isHovered) {
+                if (isHovered) onHoverAction(index)
+            }
+            val backgroundColor =
+                if (isSelected) primary.copy(alpha = SELECTED_TINT_ALPHA) else Color.Transparent
+            val borderModifier =
+                if (isSelected) {
+                    Modifier.border(1.dp, primary.copy(alpha = SELECTED_BORDER_ALPHA), rowShape)
+                } else {
+                    Modifier
+                }
+            val labelColor =
+                when {
+                    !action.enabled -> MeloColors.textMuted
+                    action.isDestructive -> MeloColors.menuDestructive
+                    else -> MeloColors.textPrimary
+                }
+            val iconTint =
+                when {
+                    !action.enabled -> MeloColors.textMuted
+                    action.isDestructive -> MeloColors.menuDestructive
+                    isSelected -> primary
+                    else -> MeloColors.textSecondary
+                }
+
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 1.dp)
+                        .heightIn(min = PALETTE_ROW_MIN_HEIGHT)
+                        .clip(rowShape)
+                        .background(backgroundColor)
+                        .then(borderModifier)
+                        .hoverable(interactionSource = interactionSource)
+                        .clickable(
+                            enabled = action.enabled,
+                            role = Role.Button,
+                            onClick = { onExecuteAction(action) },
+                        ).semantics { selected = isSelected }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    imageVector = action.icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = action.label.resolve(),
+                    fontSize = 14.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!action.shortcutHint.isNullOrBlank()) {
+                    PaletteKeyBadge(label = action.shortcutHint, tokens = tokens)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaletteActionsFooter() {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = PALETTE_FOOTER_HEIGHT)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.palette_actions_footer_hints),
+            fontSize = 11.5.sp,
+            color = MeloColors.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -773,36 +1080,111 @@ private fun PaletteKeyBadge(
 
 private fun handlePaletteKeyEvent(
     event: KeyEvent,
+    state: CommandPaletteUiState,
     itemCount: Int,
     selectedIndex: Int,
-    onMoveSelection: (Int) -> Unit,
-    onExecuteSelected: () -> Unit,
-    onDismiss: () -> Unit,
+    callbacks: PaletteKeyCallbacks,
 ): Boolean =
     when {
         isCommandPaletteToggleKey(event) -> {
-            onDismiss()
+            callbacks.onDismiss()
             true
         }
         event.type != KeyEventType.KeyDown -> false
-        event.key == Key.Escape -> {
-            onDismiss()
+        state.actionsTarget != null -> handleActionsViewKey(event, state, callbacks)
+        else -> handleResultsListKey(event, state, itemCount, selectedIndex, callbacks)
+    }
+
+private fun handleActionsViewKey(
+    event: KeyEvent,
+    state: CommandPaletteUiState,
+    callbacks: PaletteKeyCallbacks,
+): Boolean {
+    val count = state.actionsTarget?.actions?.size ?: 0
+    return when (event.key) {
+        Key.Escape, Key.DirectionLeft -> {
+            callbacks.onCloseActions()
             true
         }
-        event.key == Key.DirectionDown -> {
-            if (itemCount > 0) onMoveSelection(wrapSelectionIndex(selectedIndex, delta = 1, count = itemCount))
+        Key.DirectionDown -> {
+            if (count > 0) callbacks.onMoveActionSelection(wrapSelectionIndex(state.selectedActionIndex, 1, count))
             true
         }
-        event.key == Key.DirectionUp -> {
-            if (itemCount > 0) onMoveSelection(wrapSelectionIndex(selectedIndex, delta = -1, count = itemCount))
+        Key.DirectionUp -> {
+            if (count > 0) callbacks.onMoveActionSelection(wrapSelectionIndex(state.selectedActionIndex, -1, count))
             true
         }
-        event.key == Key.Enter || event.key == Key.NumPadEnter -> {
-            if (itemCount > 0 && selectedIndex >= 0) onExecuteSelected()
+        Key.Enter, Key.NumPadEnter -> {
+            if (count > 0) callbacks.onExecuteSelectedAction()
             true
         }
         else -> false
     }
+}
+
+private fun handleResultsListKey(
+    event: KeyEvent,
+    state: CommandPaletteUiState,
+    itemCount: Int,
+    selectedIndex: Int,
+    callbacks: PaletteKeyCallbacks,
+): Boolean {
+    val isClearPrefix = event.key == Key.Backspace && state.query.isEmpty() && state.activePrefix != null
+    val isOpenActions = event.key == Key.Tab || (event.key == Key.DirectionRight && state.query.isEmpty())
+    return when {
+        event.key == Key.Escape -> {
+            callbacks.onDismiss()
+            true
+        }
+        isClearPrefix -> {
+            callbacks.onClearPrefix()
+            true
+        }
+        isOpenActions -> {
+            callbacks.onOpenActions()
+            true
+        }
+        event.key == Key.DirectionDown -> {
+            moveIfNonEmpty(itemCount, selectedIndex, delta = 1, callbacks.onMoveSelection)
+            true
+        }
+        event.key == Key.DirectionUp -> {
+            moveIfNonEmpty(itemCount, selectedIndex, delta = -1, callbacks.onMoveSelection)
+            true
+        }
+        event.key == Key.Enter || event.key == Key.NumPadEnter -> {
+            handleEnterOnResult(event, itemCount, selectedIndex, callbacks)
+            true
+        }
+        else -> false
+    }
+}
+
+private fun moveIfNonEmpty(
+    itemCount: Int,
+    selectedIndex: Int,
+    delta: Int,
+    onMove: (Int) -> Unit,
+) {
+    if (itemCount > 0) {
+        onMove(wrapSelectionIndex(selectedIndex, delta, itemCount))
+    }
+}
+
+private fun handleEnterOnResult(
+    event: KeyEvent,
+    itemCount: Int,
+    selectedIndex: Int,
+    callbacks: PaletteKeyCallbacks,
+) {
+    if (itemCount <= 0 || selectedIndex < 0) return
+    val hasPrimaryMod = if (isMacOsPlatform()) event.isMetaPressed else event.isCtrlPressed
+    when {
+        event.isShiftPressed -> callbacks.onExecuteShortcutAction(ACTION_ID_PLAY_NEXT)
+        hasPrimaryMod -> callbacks.onExecuteShortcutAction(ACTION_ID_ADD_TO_QUEUE)
+        else -> callbacks.onExecuteSelected()
+    }
+}
 
 private fun wrapSelectionIndex(
     current: Int,
@@ -842,6 +1224,13 @@ internal fun PaletteSectionKind.titleRes(): StringResource =
         PaletteSectionKind.SETTINGS -> Res.string.palette_section_settings
         PaletteSectionKind.COMMANDS -> Res.string.palette_section_commands
         PaletteSectionKind.ONLINE -> Res.string.palette_section_online
+    }
+
+private fun PalettePrefix.labelRes(): StringResource =
+    when (this) {
+        PalettePrefix.COMMANDS -> Res.string.palette_prefix_commands
+        PalettePrefix.ARTISTS -> Res.string.palette_prefix_artists
+        PalettePrefix.PLAYLISTS -> Res.string.palette_prefix_playlists
     }
 
 private fun ResultKind.labelRes(): StringResource =

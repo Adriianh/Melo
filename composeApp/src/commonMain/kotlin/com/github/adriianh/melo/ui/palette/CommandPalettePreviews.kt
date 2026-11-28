@@ -8,17 +8,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,6 +30,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.melo.theme.MeloTheme
+import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.util.MeloColors
 
 @Composable
@@ -309,6 +314,113 @@ internal fun PreviewCommandPaletteCompact() {
             onBack = {},
         )
     }
+}
+
+@Preview(widthDp = 720)
+@Composable
+internal fun PreviewCommandPaletteActionsView() {
+    val songTarget =
+        PaletteResult(
+            id = "song:1",
+            kind = ResultKind.Song,
+            title = "Instant Crush",
+            subtitle = "Daft Punk · Random Access Memories",
+            icon = PaletteIcon.Vector(Icons.Default.MusicNote),
+            defaultAction = {},
+            actions =
+                listOf(
+                    ResultAction(
+                        id = "play_now",
+                        label = UiText.Dynamic("Reproducir ahora"),
+                        icon = Icons.Default.PlayArrow,
+                        shortcutHint = "↵",
+                        run = {},
+                    ),
+                    ResultAction(
+                        id = "play_next",
+                        label = UiText.Dynamic("Reproducir siguiente"),
+                        icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                        shortcutHint = "Shift+↵",
+                        run = {},
+                    ),
+                    ResultAction(
+                        id = "add_to_queue",
+                        label = UiText.Dynamic("Añadir a la cola"),
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        shortcutHint = "Ctrl+↵",
+                        run = {},
+                    ),
+                    ResultAction(
+                        id = "toggle_like",
+                        label = UiText.Dynamic("Añadir a favoritos"),
+                        icon = Icons.Default.FavoriteBorder,
+                        run = {},
+                    ),
+                    ResultAction(
+                        id = "download",
+                        label = UiText.Dynamic("Descargar"),
+                        icon = Icons.Default.Download,
+                        run = {},
+                    ),
+                    ResultAction(
+                        id = "share",
+                        label = UiText.Dynamic("Compartir"),
+                        icon = Icons.Default.Share,
+                        run = {},
+                    ),
+                ),
+        )
+    PalettePreviewHost(
+        state =
+            CommandPaletteUiState(
+                query = "instant",
+                actionsTarget = songTarget,
+                selectedActionIndex = 1,
+            ),
+    )
+}
+
+@Preview(widthDp = 720)
+@Composable
+internal fun PreviewCommandPaletteWithPrefixChip() {
+    PalettePreviewHost(
+        state =
+            CommandPaletteUiState(
+                query = "tema",
+                activePrefix = PalettePrefix.COMMANDS,
+                selectedIndex = 0,
+                sections =
+                    listOf(
+                        PaletteDisplaySection(
+                            title = "Ajustes",
+                            items =
+                                listOf(
+                                    PaletteResult(
+                                        id = "setting:theme",
+                                        kind = ResultKind.Setting,
+                                        title = "Modo de tema",
+                                        subtitle = "Apariencia y tema",
+                                        icon = PaletteIcon.Vector(Icons.Default.ColorLens),
+                                        defaultAction = {},
+                                    ),
+                                ),
+                        ),
+                        PaletteDisplaySection(
+                            title = "Comandos",
+                            items =
+                                listOf(
+                                    PaletteResult(
+                                        id = "cmd:toggle_theme",
+                                        kind = ResultKind.Command,
+                                        title = "Cambiar a tema claro",
+                                        icon = PaletteIcon.Vector(Icons.Default.DarkMode),
+                                        defaultAction = {},
+                                    ),
+                                ),
+                        ),
+                    ),
+            ),
+    )
 }
 
 @Preview(widthDp = 720)
