@@ -13,7 +13,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,9 +46,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -60,8 +62,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -493,7 +493,6 @@ private fun PaletteSectionHeader(title: String) {
     )
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun PaletteResultRow(
     result: PaletteResult,
@@ -505,6 +504,11 @@ private fun PaletteResultRow(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val rowShape = RoundedCornerShape(10.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    LaunchedEffect(isHovered) {
+        if (isHovered) onHover()
+    }
     val highlightedTitle =
         remember(result.title, query, primary) {
             buildHighlightedTitle(
@@ -532,7 +536,7 @@ private fun PaletteResultRow(
                 .clip(rowShape)
                 .background(backgroundColor)
                 .then(borderModifier)
-                .onPointerEvent(PointerEventType.Enter) { onHover() }
+                .hoverable(interactionSource = interactionSource)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { selected = isSelected }
                 .padding(horizontal = 10.dp, vertical = 6.dp),
