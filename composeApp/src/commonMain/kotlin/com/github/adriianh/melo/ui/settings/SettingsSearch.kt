@@ -8,7 +8,6 @@
 package com.github.adriianh.melo.ui.settings
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -57,9 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -78,39 +75,15 @@ import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.github.adriianh.melo.ui.search.buildHighlightedTitle as sharedBuildHighlightedTitle
+import com.github.adriianh.melo.ui.search.foldForSearch as sharedFoldForSearch
+import com.github.adriianh.melo.ui.search.tokenizeSearchQuery as sharedTokenizeSearchQuery
 
 internal val LocalSettingsSearchQuery = compositionLocalOf { "" }
 
-private const val SEARCH_HIGHLIGHT_BG_ALPHA = 0.16f
+internal fun foldForSearch(input: String): String = sharedFoldForSearch(input)
 
-/**
- * Maps a single character to lowercase folded ASCII (1-to-1) so highlight indices
- * align directly with the original string.
- */
-private fun foldSearchChar(ch: Char): Char =
-    when (ch.lowercaseChar()) {
-        'á', 'à', 'â', 'ä', 'ã', 'å' -> 'a'
-        'é', 'è', 'ê', 'ë' -> 'e'
-        'í', 'ì', 'î', 'ï' -> 'i'
-        'ó', 'ò', 'ô', 'ö', 'õ', 'ø' -> 'o'
-        'ú', 'ù', 'û', 'ü' -> 'u'
-        'ñ' -> 'n'
-        'ç' -> 'c'
-        'ý', 'ÿ' -> 'y'
-        else -> ch.lowercaseChar()
-    }
-
-internal fun foldForSearch(input: String): String =
-    buildString(input.length) {
-        input.forEach { ch -> append(foldSearchChar(ch)) }
-    }
-
-internal fun tokenizeSearchQuery(query: String): List<String> =
-    foldForSearch(query)
-        .trim()
-        .split(Regex("\\s+"))
-        .filter { it.isNotBlank() }
-        .distinct()
+internal fun tokenizeSearchQuery(query: String): List<String> = sharedTokenizeSearchQuery(query)
 
 internal fun filterSettingEntries(
     entries: List<SettingEntry>,
@@ -151,52 +124,12 @@ internal fun buildHighlightedTitle(
     title: String,
     query: String,
     highlightColor: Color,
-): AnnotatedString {
-    val tokens = tokenizeSearchQuery(query)
-    val foldedTitle = if (tokens.isEmpty()) "" else foldForSearch(title)
-    val rawRanges = if (tokens.isEmpty()) emptyList() else collectMatchedRanges(foldedTitle, tokens)
-    if (rawRanges.isEmpty()) return AnnotatedString(title)
-
-    val mergedRanges = mutableListOf<IntRange>()
-    rawRanges.sortedBy { it.first }.forEach { range ->
-        val previous = mergedRanges.lastOrNull()
-        if (previous != null && range.first <= previous.last + 1) {
-            mergedRanges[mergedRanges.lastIndex] = previous.first..maxOf(previous.last, range.last)
-        } else {
-            mergedRanges.add(range)
-        }
-    }
-
-    val highlightStyle =
-        SpanStyle(
-            color = highlightColor,
-            background = highlightColor.copy(alpha = SEARCH_HIGHLIGHT_BG_ALPHA),
-            fontWeight = FontWeight.SemiBold,
-        )
-
-    return buildAnnotatedString {
-        append(title)
-        mergedRanges.forEach { range ->
-            addStyle(highlightStyle, start = range.first, end = range.last + 1)
-        }
-    }
-}
-
-private fun collectMatchedRanges(
-    foldedTitle: String,
-    tokens: List<String>,
-): List<IntRange> =
-    buildList {
-        tokens.forEach { token ->
-            var startIndex = 0
-            while (startIndex <= foldedTitle.length - token.length) {
-                val matchIndex = foldedTitle.indexOf(token, startIndex = startIndex)
-                if (matchIndex < 0) break
-                add(matchIndex until (matchIndex + token.length))
-                startIndex = matchIndex + token.length
-            }
-        }
-    }
+): AnnotatedString =
+    sharedBuildHighlightedTitle(
+        title = title,
+        query = query,
+        highlightColor = highlightColor,
+    )
 
 @Composable
 internal fun SettingsSearchField(
