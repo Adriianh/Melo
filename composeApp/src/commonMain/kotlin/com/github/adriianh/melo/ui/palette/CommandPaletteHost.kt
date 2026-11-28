@@ -567,6 +567,7 @@ internal fun CommandPaletteHost(
             settingEntries,
             navigationProvider,
             commandsProvider,
+            musicCallbacks,
             onOpenAlbum,
             onOpenArtist,
             onOpenPlaylist,
@@ -578,10 +579,7 @@ internal fun CommandPaletteHost(
                 settingEntries = settingEntries,
                 navigationResults = navigationProvider.emptyStateDestinations(),
                 commandResults = commandsProvider.emptyStateQuickActions(),
-                onPlayTrack = { track -> queueViewModel.playTrack(track) },
-                onOpenAlbum = onOpenAlbum,
-                onOpenArtist = onOpenArtist,
-                onOpenPlaylist = onOpenPlaylist,
+                musicCallbacks = musicCallbacks,
                 onOpenSettings = onOpenSettings,
             )
         }
@@ -812,10 +810,7 @@ private fun resolveRecentPaletteResults(
     settingEntries: List<SettingEntry>,
     navigationResults: List<PaletteResult>,
     commandResults: List<PaletteResult>,
-    onPlayTrack: (Track) -> Unit,
-    onOpenAlbum: (id: String, title: String, artwork: String?, author: String) -> Unit,
-    onOpenArtist: (id: String, name: String, artwork: String?) -> Unit,
-    onOpenPlaylist: (id: String, title: String, artwork: String?, author: String) -> Unit,
+    musicCallbacks: MusicPaletteCallbacks,
     onOpenSettings: (category: SettingsCategory?, settingId: String?) -> Unit,
 ): List<PaletteResult> {
     val tracksById = librarySnapshot.songs.associateBy { it.id }
@@ -826,16 +821,16 @@ private fun resolveRecentPaletteResults(
         entries = entries,
         resolveAction = { kind, id, entry ->
             when (kind) {
-                ResultKind.Song -> tracksById[id]?.let { track -> { onPlayTrack(track) } }
+                ResultKind.Song -> tracksById[id]?.let { track -> { musicCallbacks.onPlayTrack(track) } }
                 ResultKind.Album -> {
-                    { onOpenAlbum(id, entry.title, entry.artworkUrl, entry.subtitle.orEmpty()) }
+                    { musicCallbacks.onOpenAlbum(id, entry.title, entry.artworkUrl, entry.subtitle.orEmpty()) }
                 }
                 ResultKind.Artist -> {
-                    { onOpenArtist(id, entry.title, entry.artworkUrl) }
+                    { musicCallbacks.onOpenArtist(id, entry.title, entry.artworkUrl) }
                 }
                 ResultKind.Playlist -> {
                     val openPlaylist: () -> Unit = {
-                        onOpenPlaylist(
+                        musicCallbacks.onOpenPlaylist(
                             id.removePrefix("playlist:"),
                             entry.title,
                             entry.artworkUrl,
@@ -850,8 +845,38 @@ private fun resolveRecentPaletteResults(
                 ResultKind.Command -> cmdById[id]?.defaultAction
             }
         },
+        resolveActions = { kind, id, entry ->
+            resolveRecentEntryActions(kind, id, entry, tracksById, musicCallbacks)
+        },
     )
 }
+
+private fun resolveRecentEntryActions(
+    kind: ResultKind,
+    id: String,
+    entry: PaletteRecentEntry,
+    tracksById: Map<String, Track>,
+    musicCallbacks: MusicPaletteCallbacks,
+): List<ResultAction> =
+    when (kind) {
+        ResultKind.Song -> tracksById[id]?.let(musicCallbacks.trackActionsBuilder).orEmpty()
+        ResultKind.Album ->
+            musicCallbacks.albumActionsBuilder(
+                id,
+                entry.title,
+                entry.artworkUrl,
+                entry.subtitle.orEmpty(),
+            )
+        ResultKind.Artist -> musicCallbacks.artistActionsBuilder(id, entry.title, entry.artworkUrl)
+        ResultKind.Playlist ->
+            musicCallbacks.playlistActionsBuilder(
+                id.removePrefix("playlist:"),
+                entry.title,
+                entry.artworkUrl,
+                entry.subtitle.orEmpty(),
+            )
+        ResultKind.Setting, ResultKind.Navigation, ResultKind.Command -> emptyList()
+    }
 
 private fun resolveDisplaySections(
     query: String,

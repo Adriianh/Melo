@@ -2,6 +2,7 @@ package com.github.adriianh.melo.ui.palette
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
+import com.github.adriianh.melo.ui.i18n.UiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +74,30 @@ class PaletteRecentsTest {
             assertTrue(firstResult.score > other.score)
             job.cancel()
         }
+
+    @Test
+    fun buildRecentResultsAttachesResolvedRowActions() {
+        val recents =
+            PaletteRecentsStore.recordUsage(
+                existing = emptyList(),
+                result = sampleResult(id = "song_1", title = "Song One"),
+                nowEpochMs = 1_000L,
+            )
+        val expectedAction =
+            ResultAction(
+                id = "play_next",
+                label = UiText.Dynamic("Play next"),
+                icon = Icons.Default.MusicNote,
+                run = {},
+            )
+        val built =
+            PaletteRecentsStore.buildRecentResults(
+                entries = recents,
+                resolveAction = { _, _, _ -> {} },
+                resolveActions = { _, _, _ -> listOf(expectedAction) },
+            )
+        assertEquals(listOf("play_next"), built.single().actions.map { it.id })
+    }
 
     private fun sampleResult(
         id: String,

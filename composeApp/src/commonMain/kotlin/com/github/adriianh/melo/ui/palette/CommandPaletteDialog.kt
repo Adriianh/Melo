@@ -1287,9 +1287,11 @@ private fun mapFlatIndexToLazyIndex(
     var flatIndex = 0
     sections.forEach { section ->
         if (section.items.isEmpty()) return@forEach
+        val headerLazyIndex = lazyIndex
         lazyIndex++
         if (targetFlatIndex < flatIndex + section.items.size) {
-            return lazyIndex + (targetFlatIndex - flatIndex)
+            val offsetInSection = targetFlatIndex - flatIndex
+            return if (offsetInSection == 0) headerLazyIndex else lazyIndex + offsetInSection
         }
         lazyIndex += section.items.size
         flatIndex += section.items.size

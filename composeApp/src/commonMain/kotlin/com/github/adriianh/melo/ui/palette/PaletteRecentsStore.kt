@@ -57,6 +57,9 @@ internal object PaletteRecentsStore {
     fun buildRecentResults(
         entries: List<PaletteRecentEntry>,
         resolveAction: (kind: ResultKind, id: String, entry: PaletteRecentEntry) -> (() -> Unit)?,
+        resolveActions: (kind: ResultKind, id: String, entry: PaletteRecentEntry) -> List<ResultAction> = { _, _, _ ->
+            emptyList()
+        },
         limit: Int = EMPTY_STATE_MAX_RECENTS,
     ): List<PaletteResult> =
         entries
@@ -71,6 +74,7 @@ internal object PaletteRecentsStore {
                     subtitle = entry.subtitle,
                     icon = defaultIconForRecent(kind, entry.artworkUrl),
                     defaultAction = action,
+                    actions = resolveActions(kind, entry.id, entry),
                 )
             }.take(limit)
 
