@@ -1182,6 +1182,7 @@ fun App(
                                     updateState = updateState,
                                     isLoggedIn = !settings.sessionCookies.isNullOrBlank(),
                                     isDarkTheme = isDarkTheme,
+                                    isOfflineMode = isOfflineMode,
                                     hasTrack = hasTrack,
                                     isPlaying = isPlaying,
                                     playerViewModel = playerViewModel,
@@ -1195,6 +1196,16 @@ fun App(
                                                 MainTab.SEARCH -> listOf(ScreenRoute.Search)
                                                 MainTab.LIBRARY -> listOf(ScreenRoute.Library)
                                             }
+                                    },
+                                    onOpenAlbum = { id, title, artwork, author ->
+                                        showSettingsSheet = false
+                                        isNowPlayingExpanded = false
+                                        navigateTo(ScreenRoute.Album(id, title, artwork, author))
+                                    },
+                                    onOpenArtist = { id, name, artwork ->
+                                        showSettingsSheet = false
+                                        isNowPlayingExpanded = false
+                                        navigateTo(ScreenRoute.Artist(id, name, artwork))
                                     },
                                     onOpenPlaylist = { id, title, artwork, author ->
                                         showSettingsSheet = false

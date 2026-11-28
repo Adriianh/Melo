@@ -32,6 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.update.UpdateState
+import com.github.adriianh.core.domain.usecase.search.SearchArtistsUseCase
+import com.github.adriianh.core.domain.usecase.search.SearchPlaylistsUseCase
+import com.github.adriianh.core.domain.usecase.search.SearchSummaryUseCase
+import com.github.adriianh.core.domain.usecase.search.SearchTracksUseCase
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.nav_settings
 import com.github.adriianh.melo.resources.palette_cmd_check_updates
@@ -52,19 +56,26 @@ import com.github.adriianh.melo.resources.palette_cmd_toggle_shuffle
 import com.github.adriianh.melo.resources.palette_section_go_to
 import com.github.adriianh.melo.resources.palette_section_quick_actions
 import com.github.adriianh.melo.ui.SidebarViewModel
+import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.palette.providers.CommandsPaletteProvider
+import com.github.adriianh.melo.ui.palette.providers.LibraryPaletteProvider
+import com.github.adriianh.melo.ui.palette.providers.LibraryPaletteSnapshot
+import com.github.adriianh.melo.ui.palette.providers.MusicPaletteCallbacks
 import com.github.adriianh.melo.ui.palette.providers.NavigationDestination
 import com.github.adriianh.melo.ui.palette.providers.NavigationPaletteProvider
 import com.github.adriianh.melo.ui.palette.providers.NavigationPlaylistItem
+import com.github.adriianh.melo.ui.palette.providers.OnlineMusicPaletteProvider
 import com.github.adriianh.melo.ui.palette.providers.SettingsPaletteProvider
 import com.github.adriianh.melo.ui.player.PlayerViewModel
+import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.ui.settings.SettingsActions
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.rememberSettingEntries
 import com.github.adriianh.melo.util.getPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 private data class CommandLabels(
@@ -88,10 +99,13 @@ internal fun CommandPaletteHost(
     updateState: UpdateState,
     isLoggedIn: Boolean,
     isDarkTheme: Boolean,
+    isOfflineMode: Boolean,
     hasTrack: Boolean,
     isPlaying: Boolean,
     playerViewModel: PlayerViewModel,
     onSelectTab: (MainTab) -> Unit,
+    onOpenAlbum: (id: String, title: String, artwork: String?, author: String) -> Unit,
+    onOpenArtist: (id: String, name: String, artwork: String?) -> Unit,
     onOpenPlaylist: (id: String, title: String, artwork: String?, author: String) -> Unit,
     onOpenSettings: (category: SettingsCategory?, settingId: String?) -> Unit,
     onOpenNowPlaying: () -> Unit,
@@ -100,9 +114,16 @@ internal fun CommandPaletteHost(
     onCheckUpdates: () -> Unit,
     onDismiss: () -> Unit,
     sidebarViewModel: SidebarViewModel = koinViewModel(),
+    libraryViewModel: LibraryViewModel = koinViewModel(),
+    queueViewModel: QueueViewModel = koinViewModel(),
 ) {
     val platform = remember { getPlatform() }
     val sidebarState by sidebarViewModel.uiState.collectAsState()
+    val libraryState by libraryViewModel.uiState.collectAsState()
+    val searchSummaryUseCase: SearchSummaryUseCase = koinInject()
+    val searchTracksUseCase: SearchTracksUseCase = koinInject()
+    val searchArtistsUseCase: SearchArtistsUseCase = koinInject()
+    val searchPlaylistsUseCase: SearchPlaylistsUseCase = koinInject()
     val noopSettingsActions =
         remember {
             SettingsActions(
@@ -262,10 +283,79 @@ internal fun CommandPaletteHost(
             )
         }
 
+    val musicCallbacks =
+        remember(queueViewModel, onOpenAlbum, onOpenArtist, onOpenPlaylist) {
+            MusicPaletteCallbacks(
+                onPlayTrack = { track -> queueViewModel.playTrack(track) },
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
+                onOpenPlaylist = onOpenPlaylist,
+            )
+        }
+
+    val librarySnapshot =
+        remember(
+            libraryState.likedSongs,
+            libraryState.downloadedTracks,
+            libraryState.localTracks,
+            libraryState.history,
+            libraryState.albums,
+            libraryState.artists,
+            libraryState.playlists,
+            libraryState.customPlaylists,
+        ) {
+            LibraryPaletteSnapshot(
+                songs =
+                    buildList {
+                        addAll(libraryState.likedSongs)
+                        addAll(libraryState.downloadedTracks.map { it.track })
+                        addAll(libraryState.localTracks)
+                        addAll(libraryState.history.map { it.track })
+                    },
+                albums = libraryState.albums,
+                artists = libraryState.artists,
+                remotePlaylists = libraryState.playlists,
+                customPlaylists = libraryState.customPlaylists,
+            )
+        }
+
+    val libraryProvider =
+        remember(librarySnapshot, musicCallbacks) {
+            LibraryPaletteProvider(
+                snapshotProvider = { librarySnapshot },
+                callbacks = musicCallbacks,
+            )
+        }
+
+    val onlineMusicProvider =
+        remember(isOfflineMode, musicCallbacks) {
+            OnlineMusicPaletteProvider(
+                isOffline = { isOfflineMode },
+                searchSummary = { query -> searchSummaryUseCase(query) },
+                searchTracks = { query -> searchTracksUseCase.searchPage(query).items },
+                searchArtists = { query -> searchArtistsUseCase.searchPage(query).items },
+                searchPlaylists = { query -> searchPlaylistsUseCase.searchPage(query).items },
+                callbacks = musicCallbacks,
+            )
+        }
+
     val engine =
-        remember(navigationProvider, commandsProvider, settingsProvider) {
+        remember(
+            navigationProvider,
+            commandsProvider,
+            settingsProvider,
+            libraryProvider,
+            onlineMusicProvider,
+        ) {
             PaletteSearchEngine(
-                providers = listOf(navigationProvider, commandsProvider, settingsProvider),
+                providers =
+                    listOf(
+                        libraryProvider,
+                        navigationProvider,
+                        commandsProvider,
+                        settingsProvider,
+                        onlineMusicProvider,
+                    ),
             )
         }
 
