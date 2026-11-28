@@ -154,18 +154,37 @@ internal fun CompactPaletteSearchScreen(
                     sections.forEach { section ->
                         if (section.items.isEmpty()) return@forEach
                         item(key = "compact_header:${section.title}") {
-                            Text(
-                                text = section.title.uppercase(),
-                                fontSize = 11.5.sp,
-                                lineHeight = 16.sp,
-                                letterSpacing = 0.8.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.textMuted,
+                            Row(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = section.title.uppercase(),
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp,
+                                    letterSpacing = 0.8.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textMuted,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (!section.actionLabel.isNullOrBlank() && section.onAction != null) {
+                                    Text(
+                                        text = section.actionLabel,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier =
+                                            Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable(role = Role.Button, onClick = section.onAction)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
                         }
                         section.items.forEach { result ->
                             item(key = "compact_item:${section.title}:${result.kind}:${result.id}") {

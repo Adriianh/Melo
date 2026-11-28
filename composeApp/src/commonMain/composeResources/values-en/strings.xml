@@ -910,4 +910,5 @@
     <string name="palette_prefix_playlists">Playlists</string>
     <string name="palette_remove_prefix_a11y">Remove prefix filter</string>
     <string name="palette_actions_footer_hints">↑↓ navigate · ↵ run · ← / Esc back</string>
+    <string name="palette_recents_clear">Clear</string>
 </resources>

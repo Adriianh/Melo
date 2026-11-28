@@ -183,6 +183,8 @@ private fun rememberPaletteSurfaceTokens(colors: MeloColorScheme): PaletteSurfac
 data class PaletteDisplaySection(
     val title: String,
     val items: List<PaletteResult>,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null,
 )
 
 data class CommandPaletteUiState(
@@ -802,7 +804,11 @@ private fun PaletteResultsList(
         sections.forEach { section ->
             if (section.items.isEmpty()) return@forEach
             item(key = "header:${section.title}") {
-                PaletteSectionHeader(title = section.title)
+                PaletteSectionHeader(
+                    title = section.title,
+                    actionLabel = section.actionLabel,
+                    onAction = section.onAction,
+                )
             }
             section.items.forEach { result ->
                 val itemIndex = runningIndex++
@@ -831,21 +837,45 @@ private fun PaletteResultsList(
 }
 
 @Composable
-private fun PaletteSectionHeader(title: String) {
-    Text(
-        text = title.uppercase(),
-        fontSize = 11.5.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.8.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MeloColors.textMuted,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+private fun PaletteSectionHeader(
+    title: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = title.uppercase(),
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            letterSpacing = 0.8.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MeloColors.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (!actionLabel.isNullOrBlank() && onAction != null) {
+            Text(
+                text = actionLabel,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(role = Role.Button, onClick = onAction)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+    }
 }
 
 @Composable

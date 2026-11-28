@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.github.adriianh.core.domain.model.PaletteRecentEntry
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
@@ -40,6 +41,7 @@ import com.github.adriianh.core.domain.usecase.search.SearchArtistsUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchPlaylistsUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchSummaryUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchTracksUseCase
+import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.nav_settings
 import com.github.adriianh.melo.resources.palette_cmd_check_updates
@@ -57,8 +59,10 @@ import com.github.adriianh.melo.resources.palette_cmd_toggle_favorite
 import com.github.adriianh.melo.resources.palette_cmd_toggle_mute
 import com.github.adriianh.melo.resources.palette_cmd_toggle_repeat
 import com.github.adriianh.melo.resources.palette_cmd_toggle_shuffle
+import com.github.adriianh.melo.resources.palette_recents_clear
 import com.github.adriianh.melo.resources.palette_section_go_to
 import com.github.adriianh.melo.resources.palette_section_quick_actions
+import com.github.adriianh.melo.resources.palette_section_recents
 import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.track.EntityMenuContext
 import com.github.adriianh.melo.ui.components.track.SongMenuContext
@@ -80,6 +84,7 @@ import com.github.adriianh.melo.ui.palette.providers.buildPlaylistPaletteActions
 import com.github.adriianh.melo.ui.palette.providers.buildSongPaletteActions
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.settings.SettingEntry
 import com.github.adriianh.melo.ui.settings.SettingsActions
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.rememberSettingEntries
@@ -92,6 +97,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Clock
 
 private data class CommandLabels(
     val playPause: String,
@@ -143,6 +149,7 @@ internal fun CommandPaletteHost(
     val searchPlaylistsUseCase: SearchPlaylistsUseCase = koinInject()
     val getEntityDetailsUseCase: GetEntityDetailsUseCase = koinInject()
     val getPlaylistTracksUseCase: GetPlaylistTracksUseCase = koinInject()
+    val updateSettingsUseCase: UpdateSettingsUseCase = koinInject()
     val noopSettingsActions =
         remember {
             SettingsActions(
@@ -179,6 +186,8 @@ internal fun CommandPaletteHost(
     val exploreTitle = stringResource(MainTab.SEARCH.titleRes)
     val libraryTitle = stringResource(MainTab.LIBRARY.titleRes)
     val settingsNavTitle = stringResource(Res.string.nav_settings)
+    val recentsSectionTitle = stringResource(Res.string.palette_section_recents)
+    val recentsClearLabel = stringResource(Res.string.palette_recents_clear)
     val goToSectionTitle = stringResource(Res.string.palette_section_go_to)
     val quickActionsSectionTitle = stringResource(Res.string.palette_section_quick_actions)
 
@@ -496,6 +505,14 @@ internal fun CommandPaletteHost(
             )
         }
 
+    val frecencyBoostMap =
+        remember(settings.paletteRecents) {
+            PaletteRecentsStore.buildFrecencyBoostMap(
+                entries = settings.paletteRecents,
+                nowEpochMs = Clock.System.now().toEpochMilliseconds(),
+            )
+        }
+
     val engine =
         remember(
             navigationProvider,
@@ -503,6 +520,7 @@ internal fun CommandPaletteHost(
             settingsProvider,
             libraryProvider,
             onlineMusicProvider,
+            frecencyBoostMap,
         ) {
             PaletteSearchEngine(
                 providers =
@@ -513,6 +531,7 @@ internal fun CommandPaletteHost(
                         settingsProvider,
                         onlineMusicProvider,
                     ),
+                frecencyBoost = { kind, id -> frecencyBoostMap[kind to id] ?: 0f },
             )
         }
 
@@ -539,20 +558,50 @@ internal fun CommandPaletteHost(
             stringResource(kind.titleRes())
         }
 
-    val activeScope =
-        when {
-            isCompact -> compactFilter.scope
-            activePrefix != null -> activePrefix!!.scope
-            else -> PaletteScope.ALL
+    val activeScope = resolveActiveScope(isCompact, compactFilter, activePrefix)
+
+    val recentResults =
+        remember(
+            settings.paletteRecents,
+            librarySnapshot,
+            settingEntries,
+            navigationProvider,
+            commandsProvider,
+            onOpenAlbum,
+            onOpenArtist,
+            onOpenPlaylist,
+            onOpenSettings,
+        ) {
+            resolveRecentPaletteResults(
+                entries = settings.paletteRecents,
+                librarySnapshot = librarySnapshot,
+                settingEntries = settingEntries,
+                navigationResults = navigationProvider.emptyStateDestinations(),
+                commandResults = commandsProvider.emptyStateQuickActions(),
+                onPlayTrack = { track -> queueViewModel.playTrack(track) },
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
+                onOpenPlaylist = onOpenPlaylist,
+                onOpenSettings = onOpenSettings,
+            )
         }
+
+    val onClearRecents: () -> Unit = {
+        appScope.launch {
+            updateSettingsUseCase { current -> current.copy(paletteRecents = emptyList()) }
+        }
+    }
 
     val displaySections =
         remember(
             query,
             activeScope,
             searchSnapshot,
+            recentResults,
             navigationProvider,
             commandsProvider,
+            recentsSectionTitle,
+            recentsClearLabel,
             goToSectionTitle,
             quickActionsSectionTitle,
             sectionTitles,
@@ -561,8 +610,12 @@ internal fun CommandPaletteHost(
                 query = query,
                 activeScope = activeScope,
                 searchSnapshot = searchSnapshot,
+                recentResults = recentResults,
                 navigationProvider = navigationProvider,
                 commandsProvider = commandsProvider,
+                recentsSectionTitle = recentsSectionTitle,
+                recentsClearLabel = recentsClearLabel,
+                onClearRecents = onClearRecents,
                 goToSectionTitle = goToSectionTitle,
                 quickActionsSectionTitle = quickActionsSectionTitle,
                 sectionTitles = sectionTitles,
@@ -570,6 +623,14 @@ internal fun CommandPaletteHost(
         }
 
     val executeAndClose: (PaletteResult) -> Unit = { result ->
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        appScope.launch {
+            updateSettingsUseCase { current ->
+                current.copy(
+                    paletteRecents = PaletteRecentsStore.recordUsage(current.paletteRecents, result, nowMs),
+                )
+            }
+        }
         onDismiss()
         result.defaultAction()
     }
@@ -745,12 +806,63 @@ private class EntityPaletteActionRunner(
     }
 }
 
+private fun resolveRecentPaletteResults(
+    entries: List<PaletteRecentEntry>,
+    librarySnapshot: LibraryPaletteSnapshot,
+    settingEntries: List<SettingEntry>,
+    navigationResults: List<PaletteResult>,
+    commandResults: List<PaletteResult>,
+    onPlayTrack: (Track) -> Unit,
+    onOpenAlbum: (id: String, title: String, artwork: String?, author: String) -> Unit,
+    onOpenArtist: (id: String, name: String, artwork: String?) -> Unit,
+    onOpenPlaylist: (id: String, title: String, artwork: String?, author: String) -> Unit,
+    onOpenSettings: (category: SettingsCategory?, settingId: String?) -> Unit,
+): List<PaletteResult> {
+    val tracksById = librarySnapshot.songs.associateBy { it.id }
+    val settingsById = settingEntries.associateBy { "setting:${it.id}" }
+    val navById = navigationResults.associateBy { it.id }
+    val cmdById = commandResults.associateBy { it.id }
+    return PaletteRecentsStore.buildRecentResults(
+        entries = entries,
+        resolveAction = { kind, id, entry ->
+            when (kind) {
+                ResultKind.Song -> tracksById[id]?.let { track -> { onPlayTrack(track) } }
+                ResultKind.Album -> {
+                    { onOpenAlbum(id, entry.title, entry.artworkUrl, entry.subtitle.orEmpty()) }
+                }
+                ResultKind.Artist -> {
+                    { onOpenArtist(id, entry.title, entry.artworkUrl) }
+                }
+                ResultKind.Playlist -> {
+                    val openPlaylist: () -> Unit = {
+                        onOpenPlaylist(
+                            id.removePrefix("playlist:"),
+                            entry.title,
+                            entry.artworkUrl,
+                            entry.subtitle.orEmpty(),
+                        )
+                    }
+                    openPlaylist
+                }
+                ResultKind.Setting ->
+                    settingsById[id]?.let { setting -> { onOpenSettings(setting.category, setting.id) } }
+                ResultKind.Navigation -> navById[id]?.defaultAction
+                ResultKind.Command -> cmdById[id]?.defaultAction
+            }
+        },
+    )
+}
+
 private fun resolveDisplaySections(
     query: String,
     activeScope: PaletteScope,
     searchSnapshot: PaletteSearchSnapshot,
+    recentResults: List<PaletteResult>,
     navigationProvider: NavigationPaletteProvider,
     commandsProvider: CommandsPaletteProvider,
+    recentsSectionTitle: String,
+    recentsClearLabel: String,
+    onClearRecents: () -> Unit,
     goToSectionTitle: String,
     quickActionsSectionTitle: String,
     sectionTitles: Map<PaletteSectionKind, String>,
@@ -772,6 +884,17 @@ private fun resolveDisplaySections(
             activeScope == PaletteScope.COMMANDS ||
             activeScope == PaletteScope.COMMANDS_AND_SETTINGS
     return buildList {
+        val scopedRecents = recentResults.filter { activeScope.allows(it.kind) }
+        if (scopedRecents.isNotEmpty()) {
+            add(
+                PaletteDisplaySection(
+                    title = recentsSectionTitle,
+                    items = scopedRecents,
+                    actionLabel = recentsClearLabel,
+                    onAction = onClearRecents,
+                ),
+            )
+        }
         if (showNav) {
             val navItems = navigationProvider.emptyStateDestinations().filter { activeScope.allows(it.kind) }
             if (navItems.isNotEmpty()) {
@@ -786,6 +909,17 @@ private fun resolveDisplaySections(
         }
     }
 }
+
+private fun resolveActiveScope(
+    isCompact: Boolean,
+    compactFilter: CompactPaletteFilter,
+    activePrefix: PalettePrefix?,
+): PaletteScope =
+    when {
+        isCompact -> compactFilter.scope
+        activePrefix != null -> activePrefix.scope
+        else -> PaletteScope.ALL
+    }
 
 private fun parsePrefixInput(
     currentPrefix: PalettePrefix?,
