@@ -31,7 +31,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.model.update.UpdateState
+import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
+import com.github.adriianh.core.domain.usecase.search.GetEntityDetailsUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchArtistsUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchPlaylistsUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchSummaryUseCase
@@ -56,6 +60,7 @@ import com.github.adriianh.melo.resources.palette_cmd_toggle_shuffle
 import com.github.adriianh.melo.resources.palette_section_go_to
 import com.github.adriianh.melo.resources.palette_section_quick_actions
 import com.github.adriianh.melo.ui.SidebarViewModel
+import com.github.adriianh.melo.ui.components.track.EntityMenuContext
 import com.github.adriianh.melo.ui.components.track.SongMenuContext
 import com.github.adriianh.melo.ui.components.track.rememberTrackInteraction
 import com.github.adriianh.melo.ui.library.LibraryViewModel
@@ -69,6 +74,9 @@ import com.github.adriianh.melo.ui.palette.providers.NavigationPaletteProvider
 import com.github.adriianh.melo.ui.palette.providers.NavigationPlaylistItem
 import com.github.adriianh.melo.ui.palette.providers.OnlineMusicPaletteProvider
 import com.github.adriianh.melo.ui.palette.providers.SettingsPaletteProvider
+import com.github.adriianh.melo.ui.palette.providers.buildAlbumPaletteActions
+import com.github.adriianh.melo.ui.palette.providers.buildArtistPaletteActions
+import com.github.adriianh.melo.ui.palette.providers.buildPlaylistPaletteActions
 import com.github.adriianh.melo.ui.palette.providers.buildSongPaletteActions
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
@@ -77,7 +85,10 @@ import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.rememberSettingEntries
 import com.github.adriianh.melo.util.getPlatform
 import com.github.adriianh.melo.util.rememberPlatformShareHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -107,6 +118,7 @@ internal fun CommandPaletteHost(
     hasTrack: Boolean,
     isPlaying: Boolean,
     isCompact: Boolean = false,
+    appScope: CoroutineScope,
     playerViewModel: PlayerViewModel,
     onSelectTab: (MainTab) -> Unit,
     onOpenAlbum: (id: String, title: String, artwork: String?, author: String) -> Unit,
@@ -129,6 +141,8 @@ internal fun CommandPaletteHost(
     val searchTracksUseCase: SearchTracksUseCase = koinInject()
     val searchArtistsUseCase: SearchArtistsUseCase = koinInject()
     val searchPlaylistsUseCase: SearchPlaylistsUseCase = koinInject()
+    val getEntityDetailsUseCase: GetEntityDetailsUseCase = koinInject()
+    val getPlaylistTracksUseCase: GetPlaylistTracksUseCase = koinInject()
     val noopSettingsActions =
         remember {
             SettingsActions(
@@ -194,8 +208,52 @@ internal fun CommandPaletteHost(
             openSettings = stringResource(Res.string.palette_cmd_open_settings),
         )
 
+    val shareHandler = rememberPlatformShareHandler()
+    val entityRunner =
+        remember(appScope, queueViewModel, getEntityDetailsUseCase, getPlaylistTracksUseCase) {
+            EntityPaletteActionRunner(
+                scope = appScope,
+                queueViewModel = queueViewModel,
+                getEntityDetailsUseCase = getEntityDetailsUseCase,
+                getPlaylistTracksUseCase = getPlaylistTracksUseCase,
+            )
+        }
+
+    val buildPlaylistActions: (String, String, String?, String) -> List<ResultAction> =
+        remember(entityRunner, shareHandler, onOpenPlaylist) {
+            { id, title, artwork, author ->
+                val isLocal = id.startsWith("local_playlist:")
+                buildPlaylistPaletteActions(
+                    author = author,
+                    onOpen = { onOpenPlaylist(id, title, artwork, author) },
+                    context =
+                        EntityMenuContext(
+                            onPlay = { entityRunner.playPlaylist(id, title, author, artwork, shuffled = false) },
+                            onShuffle = { entityRunner.playPlaylist(id, title, author, artwork, shuffled = true) },
+                            onPlayNext = { entityRunner.enqueuePlaylist(id, title, author, artwork, playNext = true) },
+                            onAddToQueue = {
+                                entityRunner.enqueuePlaylist(id, title, author, artwork, playNext = false)
+                            },
+                            onShare =
+                                if (!isLocal) {
+                                    { shareHandler("https://music.youtube.com/playlist?list=$id") }
+                                } else {
+                                    null
+                                },
+                        ),
+                )
+            }
+        }
+
     val navigationProvider =
-        remember(homeTitle, exploreTitle, libraryTitle, settingsNavTitle, sidebarState.playlists) {
+        remember(
+            homeTitle,
+            exploreTitle,
+            libraryTitle,
+            settingsNavTitle,
+            sidebarState.playlists,
+            buildPlaylistActions,
+        ) {
             NavigationPaletteProvider(
                 destinations = {
                     listOf(
@@ -236,6 +294,13 @@ internal fun CommandPaletteHost(
                             title = playlist.title,
                             subtitle = playlist.author.ifBlank { null },
                             artworkUrl = playlist.artworkUrl,
+                            actions =
+                                buildPlaylistActions(
+                                    playlist.id,
+                                    playlist.title,
+                                    playlist.artworkUrl,
+                                    playlist.author,
+                                ),
                             onOpen = {
                                 onOpenPlaylist(
                                     playlist.id,
@@ -289,7 +354,6 @@ internal fun CommandPaletteHost(
         }
 
     val trackInteraction = rememberTrackInteraction(libraryViewModel, queueViewModel)
-    val shareHandler = rememberPlatformShareHandler()
     val likedTrackIds =
         remember(libraryState.likedSongs) {
             libraryState.likedSongs.map { it.id }.toSet()
@@ -301,6 +365,8 @@ internal fun CommandPaletteHost(
             libraryViewModel,
             trackInteraction,
             shareHandler,
+            entityRunner,
+            buildPlaylistActions,
             likedTrackIds,
             libraryState.downloadedTrackIds,
             libraryState.activeDownloads,
@@ -349,6 +415,38 @@ internal fun CommandPaletteHost(
                         onPlayNow = { queueViewModel.playTrack(track) },
                     )
                 },
+                albumActionsBuilder = { id, title, artwork, author ->
+                    val entity = SearchResult.Album(id, title, author, year = null, artworkUrl = artwork)
+                    buildAlbumPaletteActions(
+                        author = author,
+                        onOpen = { onOpenAlbum(id, title, artwork, author) },
+                        context =
+                            EntityMenuContext(
+                                onPlay = { entityRunner.playEntity(entity, shuffled = false) },
+                                onShuffle = { entityRunner.playEntity(entity, shuffled = true) },
+                                onPlayNext = { entityRunner.enqueueEntity(entity, playNext = true) },
+                                onAddToQueue = { entityRunner.enqueueEntity(entity, playNext = false) },
+                                onGoToArtist =
+                                    author.takeIf { it.isNotBlank() }?.let { artistName ->
+                                        { onOpenArtist(artistName, artistName, null) }
+                                    },
+                                onShare = { shareHandler("https://music.youtube.com/browse/$id") },
+                            ),
+                    )
+                },
+                artistActionsBuilder = { id, name, artwork ->
+                    val entity = SearchResult.Artist(id, name, artworkUrl = artwork)
+                    buildArtistPaletteActions(
+                        onOpen = { onOpenArtist(id, name, artwork) },
+                        context =
+                            EntityMenuContext(
+                                onPlay = { entityRunner.playEntity(entity, shuffled = false) },
+                                onStartRadio = { queueViewModel.startArtistRadio(id) },
+                                onShare = { shareHandler("https://music.youtube.com/channel/$id") },
+                            ),
+                    )
+                },
+                playlistActionsBuilder = buildPlaylistActions,
             )
         }
 
@@ -554,6 +652,96 @@ internal fun CommandPaletteHost(
             onExecuteAction = executeActionAndClose,
             onDismiss = onDismiss,
         )
+    }
+}
+
+private class EntityPaletteActionRunner(
+    private val scope: CoroutineScope,
+    private val queueViewModel: QueueViewModel,
+    private val getEntityDetailsUseCase: GetEntityDetailsUseCase,
+    private val getPlaylistTracksUseCase: GetPlaylistTracksUseCase,
+) {
+    fun playEntity(
+        entity: SearchResult,
+        shuffled: Boolean,
+    ) {
+        scope.launch {
+            val tracks = resolveTracks(entity)
+            if (tracks.isEmpty()) return@launch
+            if (shuffled) queueViewModel.playShuffled(tracks) else queueViewModel.playTracks(tracks)
+        }
+    }
+
+    fun enqueueEntity(
+        entity: SearchResult,
+        playNext: Boolean,
+    ) {
+        scope.launch {
+            val tracks = resolveTracks(entity)
+            enqueueTracks(tracks, playNext)
+        }
+    }
+
+    fun playPlaylist(
+        id: String,
+        title: String,
+        author: String,
+        artwork: String?,
+        shuffled: Boolean,
+    ) {
+        scope.launch {
+            val tracks = resolvePlaylistTracks(id, title, author, artwork)
+            if (tracks.isEmpty()) return@launch
+            if (shuffled) queueViewModel.playShuffled(tracks) else queueViewModel.playTracks(tracks)
+        }
+    }
+
+    fun enqueuePlaylist(
+        id: String,
+        title: String,
+        author: String,
+        artwork: String?,
+        playNext: Boolean,
+    ) {
+        scope.launch {
+            val tracks = resolvePlaylistTracks(id, title, author, artwork)
+            enqueueTracks(tracks, playNext)
+        }
+    }
+
+    private fun enqueueTracks(
+        tracks: List<Track>,
+        playNext: Boolean,
+    ) {
+        if (tracks.isEmpty()) return
+        if (playNext) {
+            tracks.asReversed().forEach { queueViewModel.insertTrackNext(it) }
+        } else {
+            tracks.forEach { queueViewModel.addToQueue(it) }
+        }
+    }
+
+    private suspend fun resolveTracks(entity: SearchResult): List<Track> =
+        when (val resolved = runCatching { getEntityDetailsUseCase(entity) }.getOrNull()) {
+            is SearchResult.Album -> resolved.songs.orEmpty()
+            is SearchResult.Playlist -> resolved.songs.orEmpty()
+            is SearchResult.Artist -> resolved.topSongs.orEmpty()
+            else -> emptyList()
+        }
+
+    private suspend fun resolvePlaylistTracks(
+        id: String,
+        title: String,
+        author: String,
+        artwork: String?,
+    ): List<Track> {
+        val localId = id.removePrefix("local_playlist:").toLongOrNull()
+        return if (id.startsWith("local_playlist:") && localId != null) {
+            runCatching { getPlaylistTracksUseCase(localId).firstOrNull().orEmpty() }.getOrDefault(emptyList())
+        } else {
+            val entity = SearchResult.Playlist(id, title, author, trackCount = null, artworkUrl = artwork)
+            resolveTracks(entity)
+        }
     }
 }
 

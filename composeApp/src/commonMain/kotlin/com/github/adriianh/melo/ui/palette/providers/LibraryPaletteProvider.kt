@@ -35,6 +35,25 @@ data class MusicPaletteCallbacks(
     val onOpenArtist: (id: String, name: String, artwork: String?) -> Unit,
     val onOpenPlaylist: (id: String, title: String, artwork: String?, author: String) -> Unit,
     val trackActionsBuilder: (Track) -> List<ResultAction> = { emptyList() },
+    val albumActionsBuilder: (id: String, title: String, artwork: String?, author: String) -> List<ResultAction> = {
+        _,
+        _,
+        _,
+        _,
+        ->
+        emptyList()
+    },
+    val artistActionsBuilder: (id: String, name: String, artwork: String?) -> List<ResultAction> = { _, _, _ ->
+        emptyList()
+    },
+    val playlistActionsBuilder: (id: String, title: String, artwork: String?, author: String) -> List<ResultAction> = {
+        _,
+        _,
+        _,
+        _,
+        ->
+        emptyList()
+    },
 )
 
 class LibraryPaletteProvider(
@@ -137,6 +156,13 @@ class LibraryPaletteProvider(
                             defaultAction = {
                                 callbacks.onOpenAlbum(album.id, album.title, album.artworkUrl, album.author)
                             },
+                            actions =
+                                callbacks.albumActionsBuilder(
+                                    album.id,
+                                    album.title,
+                                    album.artworkUrl,
+                                    album.author,
+                                ),
                             score = score,
                         ),
                     )
@@ -170,6 +196,7 @@ class LibraryPaletteProvider(
                             defaultAction = {
                                 callbacks.onOpenArtist(artist.id, artist.name, artist.artworkUrl)
                             },
+                            actions = callbacks.artistActionsBuilder(artist.id, artist.name, artist.artworkUrl),
                             score = score,
                         ),
                     )
@@ -212,6 +239,13 @@ class LibraryPaletteProvider(
                                     playlist.author,
                                 )
                             },
+                            actions =
+                                callbacks.playlistActionsBuilder(
+                                    playlist.id,
+                                    playlist.title,
+                                    playlist.artworkUrl,
+                                    playlist.author,
+                                ),
                             score = score,
                         ),
                     )
@@ -250,6 +284,7 @@ class LibraryPaletteProvider(
                             defaultAction = {
                                 callbacks.onOpenPlaylist(playlistId, playlist.name, coverUrl, "")
                             },
+                            actions = callbacks.playlistActionsBuilder(playlistId, playlist.name, coverUrl, ""),
                             score = score,
                         ),
                     )

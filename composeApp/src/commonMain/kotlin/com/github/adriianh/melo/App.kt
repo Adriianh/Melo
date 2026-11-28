@@ -1192,6 +1192,7 @@ fun App(
                                     hasTrack = hasTrack,
                                     isPlaying = isPlaying,
                                     isCompact = windowSizeClass.isCompact,
+                                    appScope = coroutineScope,
                                     playerViewModel = playerViewModel,
                                     onSelectTab = { tab ->
                                         showSettingsSheet = false

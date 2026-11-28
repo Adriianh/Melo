@@ -902,6 +902,9 @@
     <string name="palette_filter_commands">Comandos</string>
     <string name="palette_back_a11y">Volver</string>
     <string name="palette_action_play_now">Reproducir ahora</string>
+    <string name="palette_action_open_album">Abrir álbum</string>
+    <string name="palette_action_open_playlist">Abrir playlist</string>
+    <string name="palette_action_open_artist">Abrir artista</string>
     <string name="palette_prefix_commands">Comandos</string>
     <string name="palette_prefix_artists">Artistas</string>
     <string name="palette_prefix_playlists">Playlists</string>

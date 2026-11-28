@@ -1,10 +1,15 @@
 package com.github.adriianh.melo.ui.palette
 
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.melo.ui.components.track.EntityMenuContext
 import com.github.adriianh.melo.ui.components.track.SongMenuContext
 import com.github.adriianh.melo.ui.palette.providers.ACTION_ID_ADD_TO_QUEUE
+import com.github.adriianh.melo.ui.palette.providers.ACTION_ID_OPEN
 import com.github.adriianh.melo.ui.palette.providers.ACTION_ID_PLAY_NEXT
 import com.github.adriianh.melo.ui.palette.providers.ACTION_ID_PLAY_NOW
+import com.github.adriianh.melo.ui.palette.providers.buildAlbumPaletteActions
+import com.github.adriianh.melo.ui.palette.providers.buildArtistPaletteActions
+import com.github.adriianh.melo.ui.palette.providers.buildPlaylistPaletteActions
 import com.github.adriianh.melo.ui.palette.providers.buildSongPaletteActions
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -99,6 +104,47 @@ class SongResultActionsMapperTest {
         val removeDownload = actions.first { it.id == "remove_download" }
         assertTrue(removeDownload.isDestructive)
         assertFalse(actions.any { it.id == "download" })
+    }
+
+    @Test
+    fun mapsAlbumPlaylistAndArtistActionsFromEntityMenuModel() {
+        val albumActions =
+            buildAlbumPaletteActions(
+                author = "Daft Punk",
+                onOpen = {},
+                context =
+                    EntityMenuContext(
+                        onPlay = {},
+                        onShuffle = {},
+                        onPlayNext = {},
+                        onAddToQueue = {},
+                        onGoToArtist = {},
+                        onShare = {},
+                    ),
+                isMacOs = false,
+            )
+        assertEquals(
+            listOf(ACTION_ID_OPEN, "play", "shuffle", ACTION_ID_PLAY_NEXT, ACTION_ID_ADD_TO_QUEUE, "go_to_artist", "share"),
+            albumActions.map { it.id },
+        )
+        assertEquals("Shift+↵", albumActions.first { it.id == ACTION_ID_PLAY_NEXT }.shortcutHint)
+        assertEquals("Ctrl+↵", albumActions.first { it.id == ACTION_ID_ADD_TO_QUEUE }.shortcutHint)
+
+        val playlistActions =
+            buildPlaylistPaletteActions(
+                author = "Melo",
+                onOpen = {},
+                context = EntityMenuContext(onPlay = {}, onShuffle = {}, onShare = {}),
+                isMacOs = true,
+            )
+        assertEquals(listOf(ACTION_ID_OPEN, "play", "shuffle", "share"), playlistActions.map { it.id })
+
+        val artistActions =
+            buildArtistPaletteActions(
+                onOpen = {},
+                context = EntityMenuContext(onPlay = {}, onStartRadio = {}, onShare = {}),
+            )
+        assertEquals(listOf(ACTION_ID_OPEN, "play", "start_radio", "share"), artistActions.map { it.id })
     }
 
     @Test
