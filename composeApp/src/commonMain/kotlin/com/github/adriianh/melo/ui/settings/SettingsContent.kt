@@ -276,12 +276,16 @@ private fun SettingsExpandedLayout(
             Modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->
-                    event.type == KeyEventType.KeyDown && event.key == Key.Escape && if (searchQuery.isNotEmpty()) {
-                        onSearchQueryChange("")
-                        true
-                    } else if (onClose != null) {
-                        onClose()
-                        true
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                        if (searchQuery.isNotEmpty()) {
+                            onSearchQueryChange("")
+                            true
+                        } else if (onClose != null) {
+                            onClose()
+                            true
+                        } else {
+                            false
+                        }
                     } else {
                         false
                     }

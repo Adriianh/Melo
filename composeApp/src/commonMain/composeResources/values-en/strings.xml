@@ -848,4 +848,52 @@
 
     <!-- Share -->
     <string name="track_snackbar_link_copied">Link copied to clipboard</string>
+
+    <!-- Command palette -->
+    <string name="palette_pane_title">Command palette</string>
+    <string name="palette_search_placeholder">Search songs, artists, settings, or commands…</string>
+    <string name="palette_search_a11y">Search command palette</string>
+    <string name="palette_clear_a11y">Clear search</string>
+    <string name="palette_esc_badge">Esc</string>
+    <string name="palette_enter_badge">↵</string>
+    <string name="palette_a11y_quick_access_count">%1$d quick actions</string>
+    <string name="palette_a11y_results_count">%1$d results for %2$s</string>
+    <string name="palette_section_recents">Recents</string>
+    <string name="palette_section_go_to">Go to</string>
+    <string name="palette_section_quick_actions">Quick actions</string>
+    <string name="palette_section_best_match">Best match</string>
+    <string name="palette_section_songs">Songs</string>
+    <string name="palette_section_albums">Albums</string>
+    <string name="palette_section_artists">Artists</string>
+    <string name="palette_section_playlists">Playlists</string>
+    <string name="palette_section_settings">Settings</string>
+    <string name="palette_section_commands">Commands</string>
+    <string name="palette_section_online">Online</string>
+    <string name="palette_kind_song">Song</string>
+    <string name="palette_kind_album">Album</string>
+    <string name="palette_kind_artist">Artist</string>
+    <string name="palette_kind_playlist">Playlist</string>
+    <string name="palette_kind_navigation">Go to</string>
+    <string name="palette_kind_setting">Setting</string>
+    <string name="palette_kind_command">Command</string>
+    <string name="palette_empty_prompt">Type to search</string>
+    <string name="palette_empty_no_results">No results for "%1$s"</string>
+    <string name="palette_empty_hint">Try another query or use &gt; commands, @ artists, # playlists</string>
+    <string name="palette_footer_nav_hints">↑↓ navigate · ↵ open/run · Tab actions</string>
+    <string name="palette_footer_prefix_hints">&gt; commands · @ artists · # playlists</string>
+    <string name="palette_cmd_play">Play</string>
+    <string name="palette_cmd_pause">Pause playback</string>
+    <string name="palette_cmd_next_track">Next track</string>
+    <string name="palette_cmd_prev_track">Previous track</string>
+    <string name="palette_cmd_toggle_shuffle">Toggle shuffle</string>
+    <string name="palette_cmd_toggle_repeat">Cycle repeat mode</string>
+    <string name="palette_cmd_toggle_mute">Mute / Unmute audio</string>
+    <string name="palette_cmd_toggle_favorite">Like / Unlike current track</string>
+    <string name="palette_cmd_open_now_playing">Open fullscreen player</string>
+    <string name="palette_cmd_theme_light">Switch to light theme</string>
+    <string name="palette_cmd_theme_dark">Switch to dark theme</string>
+    <string name="palette_cmd_offline_enable">Enable offline mode</string>
+    <string name="palette_cmd_offline_disable">Disable offline mode</string>
+    <string name="palette_cmd_check_updates">Check for updates</string>
+    <string name="palette_cmd_open_settings">Open Settings</string>
 </resources>

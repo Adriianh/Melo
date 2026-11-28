@@ -2,7 +2,10 @@ package com.github.adriianh.melo
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -22,6 +25,7 @@ import com.github.adriianh.melo.ui.titlebar.MeloTitleBar
 import com.github.adriianh.melo.ui.titlebar.WindowResizer
 import com.github.adriianh.melo.util.LocalWindowActivity
 import com.github.adriianh.melo.util.WindowActivityState
+import com.github.adriianh.melo.util.isCommandPaletteToggleKey
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -125,11 +129,21 @@ fun main() {
                 position = WindowPosition.Aligned(Alignment.Center),
             )
 
+        var paletteToggleTick by remember { mutableIntStateOf(0) }
+
         Window(
             onCloseRequest = requestClose,
             state = windowState,
             title = windowTitle,
             undecorated = true,
+            onPreviewKeyEvent = { event ->
+                if (isCommandPaletteToggleKey(event)) {
+                    paletteToggleTick++
+                    true
+                } else {
+                    false
+                }
+            },
         ) {
             val windowManager = remember(window) { DesktopWindowManager(window) }
 
@@ -166,6 +180,7 @@ fun main() {
                             onClose = requestClose,
                         )
                     },
+                    paletteToggleTick = paletteToggleTick,
                 )
             }
         }

@@ -1,0 +1,460 @@
+@file:Suppress(
+    "FunctionNaming",
+    "LongMethod",
+    "LongParameterList",
+    "ktlint:standard:function-naming",
+)
+
+package com.github.adriianh.melo.ui.palette
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.update.UpdateState
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.nav_settings
+import com.github.adriianh.melo.resources.palette_cmd_check_updates
+import com.github.adriianh.melo.resources.palette_cmd_next_track
+import com.github.adriianh.melo.resources.palette_cmd_offline_disable
+import com.github.adriianh.melo.resources.palette_cmd_offline_enable
+import com.github.adriianh.melo.resources.palette_cmd_open_now_playing
+import com.github.adriianh.melo.resources.palette_cmd_open_settings
+import com.github.adriianh.melo.resources.palette_cmd_pause
+import com.github.adriianh.melo.resources.palette_cmd_play
+import com.github.adriianh.melo.resources.palette_cmd_prev_track
+import com.github.adriianh.melo.resources.palette_cmd_theme_dark
+import com.github.adriianh.melo.resources.palette_cmd_theme_light
+import com.github.adriianh.melo.resources.palette_cmd_toggle_favorite
+import com.github.adriianh.melo.resources.palette_cmd_toggle_mute
+import com.github.adriianh.melo.resources.palette_cmd_toggle_repeat
+import com.github.adriianh.melo.resources.palette_cmd_toggle_shuffle
+import com.github.adriianh.melo.resources.palette_section_go_to
+import com.github.adriianh.melo.resources.palette_section_quick_actions
+import com.github.adriianh.melo.ui.SidebarViewModel
+import com.github.adriianh.melo.ui.navigation.MainTab
+import com.github.adriianh.melo.ui.palette.providers.CommandsPaletteProvider
+import com.github.adriianh.melo.ui.palette.providers.NavigationDestination
+import com.github.adriianh.melo.ui.palette.providers.NavigationPaletteProvider
+import com.github.adriianh.melo.ui.palette.providers.NavigationPlaylistItem
+import com.github.adriianh.melo.ui.palette.providers.SettingsPaletteProvider
+import com.github.adriianh.melo.ui.player.PlayerViewModel
+import com.github.adriianh.melo.ui.settings.SettingsActions
+import com.github.adriianh.melo.ui.settings.SettingsCategory
+import com.github.adriianh.melo.ui.settings.rememberSettingEntries
+import com.github.adriianh.melo.util.getPlatform
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+private data class CommandLabels(
+    val playPause: String,
+    val nextTrack: String,
+    val prevTrack: String,
+    val toggleShuffle: String,
+    val toggleRepeat: String,
+    val toggleMute: String,
+    val toggleFavorite: String,
+    val openNowPlaying: String,
+    val toggleTheme: String,
+    val toggleOffline: String,
+    val checkUpdates: String,
+    val openSettings: String,
+)
+
+@Composable
+internal fun CommandPaletteHost(
+    settings: Settings,
+    updateState: UpdateState,
+    isLoggedIn: Boolean,
+    isDarkTheme: Boolean,
+    hasTrack: Boolean,
+    isPlaying: Boolean,
+    playerViewModel: PlayerViewModel,
+    onSelectTab: (MainTab) -> Unit,
+    onOpenPlaylist: (id: String, title: String, artwork: String?, author: String) -> Unit,
+    onOpenSettings: (category: SettingsCategory?, settingId: String?) -> Unit,
+    onOpenNowPlaying: () -> Unit,
+    onToggleTheme: () -> Unit,
+    onToggleOfflineMode: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onDismiss: () -> Unit,
+    sidebarViewModel: SidebarViewModel = koinViewModel(),
+) {
+    val platform = remember { getPlatform() }
+    val sidebarState by sidebarViewModel.uiState.collectAsState()
+    val noopSettingsActions =
+        remember {
+            SettingsActions(
+                onThemeModeSelected = {},
+                onThemePresetSelected = {},
+                onDynamicColorToggle = {},
+                onDataSaverToggle = {},
+                onAudioQualitySelected = {},
+                onOpenLogin = {},
+                onLogout = {},
+            )
+        }
+
+    val settingEntries =
+        rememberSettingEntries(
+            settings = settings,
+            isLoggedIn = isLoggedIn,
+            profiles = emptyList(),
+            activePageId = settings.accountPageId,
+            isLoadingProfiles = false,
+            isSwitchingProfile = false,
+            profilesError = null,
+            actions = noopSettingsActions,
+            platformType = platform.type,
+            updateState = updateState,
+            onCheckForUpdates = {},
+            onUpdateChannelSelected = {},
+            onStartUpdateDownload = { _, _ -> },
+            onCancelUpdateDownload = {},
+            onInstallUpdate = {},
+        )
+
+    val homeTitle = stringResource(MainTab.HOME.titleRes)
+    val exploreTitle = stringResource(MainTab.SEARCH.titleRes)
+    val libraryTitle = stringResource(MainTab.LIBRARY.titleRes)
+    val settingsNavTitle = stringResource(Res.string.nav_settings)
+    val goToSectionTitle = stringResource(Res.string.palette_section_go_to)
+    val quickActionsSectionTitle = stringResource(Res.string.palette_section_quick_actions)
+
+    val commandLabels =
+        CommandLabels(
+            playPause = stringResource(if (isPlaying) Res.string.palette_cmd_pause else Res.string.palette_cmd_play),
+            nextTrack = stringResource(Res.string.palette_cmd_next_track),
+            prevTrack = stringResource(Res.string.palette_cmd_prev_track),
+            toggleShuffle = stringResource(Res.string.palette_cmd_toggle_shuffle),
+            toggleRepeat = stringResource(Res.string.palette_cmd_toggle_repeat),
+            toggleMute = stringResource(Res.string.palette_cmd_toggle_mute),
+            toggleFavorite = stringResource(Res.string.palette_cmd_toggle_favorite),
+            openNowPlaying = stringResource(Res.string.palette_cmd_open_now_playing),
+            toggleTheme =
+                stringResource(
+                    if (isDarkTheme) Res.string.palette_cmd_theme_light else Res.string.palette_cmd_theme_dark,
+                ),
+            toggleOffline =
+                stringResource(
+                    if (settings.offlineMode) {
+                        Res.string.palette_cmd_offline_disable
+                    } else {
+                        Res.string.palette_cmd_offline_enable
+                    },
+                ),
+            checkUpdates = stringResource(Res.string.palette_cmd_check_updates),
+            openSettings = stringResource(Res.string.palette_cmd_open_settings),
+        )
+
+    val navigationProvider =
+        remember(homeTitle, exploreTitle, libraryTitle, settingsNavTitle, sidebarState.playlists) {
+            NavigationPaletteProvider(
+                destinations = {
+                    listOf(
+                        NavigationDestination(
+                            id = "home",
+                            title = homeTitle,
+                            keywords = listOf("home", "inicio", "principal"),
+                            icon = MainTab.HOME.icon,
+                            onOpen = { onSelectTab(MainTab.HOME) },
+                        ),
+                        NavigationDestination(
+                            id = "search",
+                            title = exploreTitle,
+                            keywords = listOf("search", "explore", "buscar", "explorar"),
+                            icon = MainTab.SEARCH.icon,
+                            onOpen = { onSelectTab(MainTab.SEARCH) },
+                        ),
+                        NavigationDestination(
+                            id = "library",
+                            title = libraryTitle,
+                            keywords = listOf("library", "biblioteca", "coleccion"),
+                            icon = MainTab.LIBRARY.icon,
+                            onOpen = { onSelectTab(MainTab.LIBRARY) },
+                        ),
+                        NavigationDestination(
+                            id = "settings",
+                            title = settingsNavTitle,
+                            keywords = listOf("settings", "ajustes", "preferencias", "configuracion"),
+                            icon = Icons.Default.Settings,
+                            onOpen = { onOpenSettings(null, null) },
+                        ),
+                    )
+                },
+                playlists = {
+                    sidebarState.playlists.map { playlist ->
+                        NavigationPlaylistItem(
+                            id = playlist.id,
+                            title = playlist.title,
+                            subtitle = playlist.author.ifBlank { null },
+                            artworkUrl = playlist.artworkUrl,
+                            onOpen = {
+                                onOpenPlaylist(
+                                    playlist.id,
+                                    playlist.title,
+                                    playlist.artworkUrl,
+                                    playlist.author,
+                                )
+                            },
+                        )
+                    }
+                },
+            )
+        }
+
+    val commandsProvider =
+        remember(commandLabels, isPlaying, hasTrack, isDarkTheme, settings.offlineMode) {
+            CommandsPaletteProvider(
+                commands = {
+                    buildAppCommands(
+                        labels = commandLabels,
+                        isPlaying = isPlaying,
+                        hasTrack = hasTrack,
+                        isDarkTheme = isDarkTheme,
+                        playerViewModel = playerViewModel,
+                        onOpenNowPlaying = onOpenNowPlaying,
+                        onToggleTheme = onToggleTheme,
+                        onToggleOfflineMode = onToggleOfflineMode,
+                        onCheckUpdates = onCheckUpdates,
+                        onOpenSettings = { onOpenSettings(null, null) },
+                    )
+                },
+                quickActionIds =
+                    listOf(
+                        "play_pause",
+                        "next_track",
+                        "toggle_theme",
+                        "toggle_offline",
+                        "check_updates",
+                    ),
+            )
+        }
+
+    val settingsProvider =
+        remember(settingEntries) {
+            SettingsPaletteProvider(
+                entries = { settingEntries },
+                onOpenSetting = { category, settingId ->
+                    onOpenSettings(category, settingId)
+                },
+            )
+        }
+
+    val engine =
+        remember(navigationProvider, commandsProvider, settingsProvider) {
+            PaletteSearchEngine(
+                providers = listOf(navigationProvider, commandsProvider, settingsProvider),
+            )
+        }
+
+    var query by remember { mutableStateOf("") }
+    var selectedIndex by remember { mutableIntStateOf(0) }
+    var isKeyboardSelection by remember { mutableStateOf(false) }
+    val queryInputFlow = remember { MutableStateFlow(PaletteQueryInput("")) }
+    var searchSnapshot by remember { mutableStateOf(PaletteSearchSnapshot()) }
+
+    LaunchedEffect(engine) {
+        engine.search(queryInputFlow).collect { snapshot ->
+            searchSnapshot = snapshot
+            selectedIndex = 0
+            isKeyboardSelection = false
+        }
+    }
+
+    val sectionTitles =
+        PaletteSectionKind.entries.associateWith { kind ->
+            stringResource(kind.titleRes())
+        }
+
+    val displaySections =
+        remember(
+            query,
+            searchSnapshot,
+            navigationProvider,
+            commandsProvider,
+            goToSectionTitle,
+            quickActionsSectionTitle,
+            sectionTitles,
+        ) {
+            if (query.isBlank()) {
+                buildList {
+                    val navItems = navigationProvider.emptyStateDestinations()
+                    if (navItems.isNotEmpty()) {
+                        add(PaletteDisplaySection(title = goToSectionTitle, items = navItems))
+                    }
+                    val quickActions = commandsProvider.emptyStateQuickActions()
+                    if (quickActions.isNotEmpty()) {
+                        add(PaletteDisplaySection(title = quickActionsSectionTitle, items = quickActions))
+                    }
+                }
+            } else {
+                searchSnapshot.sections.map { section ->
+                    PaletteDisplaySection(
+                        title = sectionTitles.getValue(section.kind),
+                        items = section.items,
+                    )
+                }
+            }
+        }
+
+    val uiState =
+        CommandPaletteUiState(
+            query = query,
+            sections = displaySections,
+            selectedIndex = selectedIndex,
+            isLoadingOnline = searchSnapshot.isLoadingOnline,
+            isKeyboardSelection = isKeyboardSelection,
+        )
+
+    val executeAndClose: (PaletteResult) -> Unit = { result ->
+        onDismiss()
+        result.defaultAction()
+    }
+
+    CommandPaletteOverlay(
+        state = uiState,
+        reduceMotion = settings.reduceMotion,
+        onQueryChange = { next ->
+            query = next
+            selectedIndex = 0
+            isKeyboardSelection = false
+            queryInputFlow.value = PaletteQueryInput(text = next, scope = PaletteScope.ALL)
+        },
+        onSelectIndex = { idx, fromKeyboard ->
+            selectedIndex = idx
+            isKeyboardSelection = fromKeyboard
+        },
+        onExecuteSelected = {
+            val flat = uiState.flatResults
+            flat.getOrNull(selectedIndex.coerceIn(0, (flat.size - 1).coerceAtLeast(0)))?.let(executeAndClose)
+        },
+        onExecuteResult = executeAndClose,
+        onDismiss = onDismiss,
+    )
+}
+
+private fun buildAppCommands(
+    labels: CommandLabels,
+    isPlaying: Boolean,
+    hasTrack: Boolean,
+    isDarkTheme: Boolean,
+    playerViewModel: PlayerViewModel,
+    onOpenNowPlaying: () -> Unit,
+    onToggleTheme: () -> Unit,
+    onToggleOfflineMode: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onOpenSettings: () -> Unit,
+): List<Command> =
+    listOf(
+        Command(
+            id = "play_pause",
+            title = labels.playPause,
+            keywords = listOf("play", "pause", "reproducir", "pausar", "musica"),
+            icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            visible = { hasTrack },
+            run = { playerViewModel.togglePlayPause() },
+        ),
+        Command(
+            id = "next_track",
+            title = labels.nextTrack,
+            keywords = listOf("next", "skip", "siguiente", "saltar"),
+            icon = Icons.Default.SkipNext,
+            visible = { hasTrack },
+            run = { playerViewModel.playNext() },
+        ),
+        Command(
+            id = "prev_track",
+            title = labels.prevTrack,
+            keywords = listOf("previous", "prev", "anterior"),
+            icon = Icons.Default.SkipPrevious,
+            visible = { hasTrack },
+            run = { playerViewModel.playPrevious() },
+        ),
+        Command(
+            id = "toggle_shuffle",
+            title = labels.toggleShuffle,
+            keywords = listOf("shuffle", "aleatorio", "mezclar"),
+            icon = Icons.Default.Shuffle,
+            run = { playerViewModel.toggleShuffle() },
+        ),
+        Command(
+            id = "toggle_repeat",
+            title = labels.toggleRepeat,
+            keywords = listOf("repeat", "repetir", "loop"),
+            icon = Icons.Default.Repeat,
+            run = { playerViewModel.toggleRepeat() },
+        ),
+        Command(
+            id = "toggle_mute",
+            title = labels.toggleMute,
+            keywords = listOf("mute", "silenciar", "volumen", "sonido"),
+            icon = Icons.AutoMirrored.Filled.VolumeOff,
+            run = { playerViewModel.toggleMute() },
+        ),
+        Command(
+            id = "toggle_favorite",
+            title = labels.toggleFavorite,
+            keywords = listOf("like", "favorite", "favorito", "corazon"),
+            icon = Icons.Default.Favorite,
+            visible = { hasTrack },
+            run = { playerViewModel.toggleFavorite() },
+        ),
+        Command(
+            id = "open_now_playing",
+            title = labels.openNowPlaying,
+            keywords = listOf("now playing", "reproductor", "pantalla completa", "letras"),
+            icon = Icons.Default.OpenInFull,
+            visible = { hasTrack },
+            run = onOpenNowPlaying,
+        ),
+        Command(
+            id = "toggle_theme",
+            title = labels.toggleTheme,
+            keywords = listOf("theme", "dark", "light", "tema", "oscuro", "claro"),
+            icon = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+            run = onToggleTheme,
+        ),
+        Command(
+            id = "toggle_offline",
+            title = labels.toggleOffline,
+            keywords = listOf("offline", "sin conexion", "desconectado", "red"),
+            icon = Icons.Default.CloudOff,
+            run = onToggleOfflineMode,
+        ),
+        Command(
+            id = "check_updates",
+            title = labels.checkUpdates,
+            keywords = listOf("update", "updates", "actualizar", "version"),
+            icon = Icons.Default.SystemUpdate,
+            run = onCheckUpdates,
+        ),
+        Command(
+            id = "open_settings",
+            title = labels.openSettings,
+            keywords = listOf("settings", "ajustes", "preferencias", "configuracion"),
+            icon = Icons.Default.Settings,
+            run = onOpenSettings,
+        ),
+    )

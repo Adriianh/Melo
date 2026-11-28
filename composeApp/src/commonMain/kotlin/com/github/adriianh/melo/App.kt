@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
@@ -70,6 +71,7 @@ import com.github.adriianh.melo.ui.login.LoginDialog
 import com.github.adriianh.melo.ui.login.LoginViewModel
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
+import com.github.adriianh.melo.ui.palette.CommandPaletteHost
 import com.github.adriianh.melo.ui.player.NowPlayingScreen
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.components.NowPlayingLyricsConfig
@@ -77,6 +79,7 @@ import com.github.adriianh.melo.ui.search.SearchScreen
 import com.github.adriianh.melo.ui.settings.ChangelogDialog
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsActions
+import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.SettingsModal
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.settings.hasAvailableUpdate
@@ -84,6 +87,8 @@ import com.github.adriianh.melo.util.LocalAnimationClock
 import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.SharedAnimationClock
 import com.github.adriianh.melo.util.SharedAnimationClockDriver
+import com.github.adriianh.melo.util.isCommandPaletteToggleKey
+import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -97,7 +102,10 @@ import kotlin.time.Duration.Companion.milliseconds
 expect fun InitImageLoader()
 
 @Composable
-fun App(titleBar: @Composable () -> Unit = {}) {
+fun App(
+    titleBar: @Composable () -> Unit = {},
+    paletteToggleTick: Int = 0,
+) {
     InitImageLoader()
 
     val playerViewModel: PlayerViewModel = koinViewModel()
@@ -175,12 +183,28 @@ fun App(titleBar: @Composable () -> Unit = {}) {
             else -> themeAccent
         }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var settingsInitialCategory by remember { mutableStateOf<SettingsCategory?>(null) }
+    var highlightedSettingId by remember { mutableStateOf<String?>(null) }
+    var showCommandPalette by remember { mutableStateOf(false) }
+    val windowSizeClass = rememberMeloWindowSizeClass()
     val snackbarState = remember { MeloSnackbarState() }
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var showLoginDialog by remember { mutableStateOf(false) }
     var isNowPlayingExpanded by remember { mutableStateOf(false) }
     val isSelectionMode = remember { mutableStateOf(false) }
     var navigationStack by remember { mutableStateOf(listOf<ScreenRoute>(ScreenRoute.Home)) }
+
+    LaunchedEffect(paletteToggleTick) {
+        if (paletteToggleTick > 0 && !windowSizeClass.isCompact) {
+            showCommandPalette = !showCommandPalette
+        }
+    }
+
+    LaunchedEffect(windowSizeClass.isCompact) {
+        if (windowSizeClass.isCompact && showCommandPalette) {
+            showCommandPalette = false
+        }
+    }
 
     LaunchedEffect(showSettingsSheet) {
         if (showSettingsSheet) {
@@ -244,7 +268,19 @@ fun App(titleBar: @Composable () -> Unit = {}) {
                         enabled = isAmbientCanvasEnabled,
                         animate = settings.ambientMotion && isPlaying,
                     ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .onPreviewKeyEvent { event ->
+                                        if (!windowSizeClass.isCompact && isCommandPaletteToggleKey(event)) {
+                                            showCommandPalette = !showCommandPalette
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
+                        ) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 titleBar()
                                 Box(
@@ -1130,7 +1166,79 @@ fun App(titleBar: @Composable () -> Unit = {}) {
                                     isSwitchingProfile = loginState.isSwitchingProfile,
                                     profilesError = loginState.profilesError,
                                     actions = settingsActions,
-                                    onDismiss = { showSettingsSheet = false },
+                                    initialCategory = settingsInitialCategory,
+                                    highlightedSettingId = highlightedSettingId,
+                                    onDismiss = {
+                                        showSettingsSheet = false
+                                        settingsInitialCategory = null
+                                        highlightedSettingId = null
+                                    },
+                                )
+                            }
+
+                            if (showCommandPalette && !windowSizeClass.isCompact) {
+                                CommandPaletteHost(
+                                    settings = settings,
+                                    updateState = updateState,
+                                    isLoggedIn = !settings.sessionCookies.isNullOrBlank(),
+                                    isDarkTheme = isDarkTheme,
+                                    hasTrack = hasTrack,
+                                    isPlaying = isPlaying,
+                                    playerViewModel = playerViewModel,
+                                    onSelectTab = { tab ->
+                                        showSettingsSheet = false
+                                        isNowPlayingExpanded = false
+                                        selectedTab = tab
+                                        navigationStack =
+                                            when (tab) {
+                                                MainTab.HOME -> listOf(ScreenRoute.Home)
+                                                MainTab.SEARCH -> listOf(ScreenRoute.Search)
+                                                MainTab.LIBRARY -> listOf(ScreenRoute.Library)
+                                            }
+                                    },
+                                    onOpenPlaylist = { id, title, artwork, author ->
+                                        showSettingsSheet = false
+                                        isNowPlayingExpanded = false
+                                        navigateTo(ScreenRoute.Playlist(id, title, artwork, author))
+                                    },
+                                    onOpenSettings = { category, settingId ->
+                                        isNowPlayingExpanded = false
+                                        settingsInitialCategory = category
+                                        highlightedSettingId = settingId
+                                        showSettingsSheet = true
+                                    },
+                                    onOpenNowPlaying = {
+                                        showSettingsSheet = false
+                                        isNowPlayingExpanded = true
+                                    },
+                                    onToggleTheme = {
+                                        coroutineScope.launch {
+                                            updateSettingsUseCase { current ->
+                                                val nextMode =
+                                                    when (current.themeMode) {
+                                                        ThemeMode.SYSTEM ->
+                                                            if (isSystemDark) ThemeMode.LIGHT else ThemeMode.DARK
+                                                        ThemeMode.LIGHT -> ThemeMode.DARK
+                                                        ThemeMode.DARK -> ThemeMode.LIGHT
+                                                    }
+                                                current.copy(themeMode = nextMode)
+                                            }
+                                        }
+                                    },
+                                    onToggleOfflineMode = {
+                                        coroutineScope.launch {
+                                            updateSettingsUseCase { current ->
+                                                current.copy(offlineMode = !current.offlineMode)
+                                            }
+                                        }
+                                    },
+                                    onCheckUpdates = {
+                                        updateViewModel.checkForUpdates(settings.updateChannel)
+                                        settingsInitialCategory = SettingsCategory.UPDATES
+                                        highlightedSettingId = null
+                                        showSettingsSheet = true
+                                    },
+                                    onDismiss = { showCommandPalette = false },
                                 )
                             }
 
