@@ -461,6 +461,12 @@ fun App(
                                                                 )
                                                             },
                                                             onOpenSettings = { showSettingsSheet = true },
+                                                            onOpenCompactPalette =
+                                                                if (windowSizeClass.isCompact) {
+                                                                    { showCommandPalette = true }
+                                                                } else {
+                                                                    null
+                                                                },
                                                             paddingValues = paddingValues,
                                                         )
 
@@ -1176,7 +1182,7 @@ fun App(
                                 )
                             }
 
-                            if (showCommandPalette && !windowSizeClass.isCompact) {
+                            if (showCommandPalette) {
                                 CommandPaletteHost(
                                     settings = settings,
                                     updateState = updateState,
@@ -1185,6 +1191,7 @@ fun App(
                                     isOfflineMode = isOfflineMode,
                                     hasTrack = hasTrack,
                                     isPlaying = isPlaying,
+                                    isCompact = windowSizeClass.isCompact,
                                     playerViewModel = playerViewModel,
                                     onSelectTab = { tab ->
                                         showSettingsSheet = false

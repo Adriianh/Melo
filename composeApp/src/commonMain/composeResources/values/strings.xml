@@ -896,4 +896,9 @@
     <string name="palette_cmd_offline_disable">Desactivar modo sin conexión</string>
     <string name="palette_cmd_check_updates">Buscar actualizaciones</string>
     <string name="palette_cmd_open_settings">Abrir Ajustes</string>
+    <string name="palette_filter_all">Todo</string>
+    <string name="palette_filter_music">Música</string>
+    <string name="palette_filter_settings">Ajustes</string>
+    <string name="palette_filter_commands">Comandos</string>
+    <string name="palette_back_a11y">Volver</string>
 </resources>

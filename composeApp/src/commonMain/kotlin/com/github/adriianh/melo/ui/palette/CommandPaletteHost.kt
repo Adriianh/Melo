@@ -102,6 +102,7 @@ internal fun CommandPaletteHost(
     isOfflineMode: Boolean,
     hasTrack: Boolean,
     isPlaying: Boolean,
+    isCompact: Boolean = false,
     playerViewModel: PlayerViewModel,
     onSelectTab: (MainTab) -> Unit,
     onOpenAlbum: (id: String, title: String, artwork: String?, author: String) -> Unit,
@@ -360,6 +361,7 @@ internal fun CommandPaletteHost(
         }
 
     var query by remember { mutableStateOf("") }
+    var compactFilter by remember { mutableStateOf(CompactPaletteFilter.ALL) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var isKeyboardSelection by remember { mutableStateOf(false) }
     val queryInputFlow = remember { MutableStateFlow(PaletteQueryInput("")) }
@@ -378,9 +380,12 @@ internal fun CommandPaletteHost(
             stringResource(kind.titleRes())
         }
 
+    val activeScope = if (isCompact) compactFilter.scope else PaletteScope.ALL
+
     val displaySections =
         remember(
             query,
+            activeScope,
             searchSnapshot,
             navigationProvider,
             commandsProvider,
@@ -390,13 +395,20 @@ internal fun CommandPaletteHost(
         ) {
             if (query.isBlank()) {
                 buildList {
-                    val navItems = navigationProvider.emptyStateDestinations()
-                    if (navItems.isNotEmpty()) {
-                        add(PaletteDisplaySection(title = goToSectionTitle, items = navItems))
+                    if (activeScope == PaletteScope.ALL || activeScope == PaletteScope.MUSIC) {
+                        val navItems =
+                            navigationProvider
+                                .emptyStateDestinations()
+                                .filter { activeScope.allows(it.kind) }
+                        if (navItems.isNotEmpty()) {
+                            add(PaletteDisplaySection(title = goToSectionTitle, items = navItems))
+                        }
                     }
-                    val quickActions = commandsProvider.emptyStateQuickActions()
-                    if (quickActions.isNotEmpty()) {
-                        add(PaletteDisplaySection(title = quickActionsSectionTitle, items = quickActions))
+                    if (activeScope == PaletteScope.ALL || activeScope == PaletteScope.COMMANDS) {
+                        val quickActions = commandsProvider.emptyStateQuickActions()
+                        if (quickActions.isNotEmpty()) {
+                            add(PaletteDisplaySection(title = quickActionsSectionTitle, items = quickActions))
+                        }
                     }
                 }
             } else {
@@ -409,40 +421,59 @@ internal fun CommandPaletteHost(
             }
         }
 
-    val uiState =
-        CommandPaletteUiState(
-            query = query,
-            sections = displaySections,
-            selectedIndex = selectedIndex,
-            isLoadingOnline = searchSnapshot.isLoadingOnline,
-            isKeyboardSelection = isKeyboardSelection,
-        )
-
     val executeAndClose: (PaletteResult) -> Unit = { result ->
         onDismiss()
         result.defaultAction()
     }
 
-    CommandPaletteOverlay(
-        state = uiState,
-        reduceMotion = settings.reduceMotion,
-        onQueryChange = { next ->
-            query = next
-            selectedIndex = 0
-            isKeyboardSelection = false
-            queryInputFlow.value = PaletteQueryInput(text = next, scope = PaletteScope.ALL)
-        },
-        onSelectIndex = { idx, fromKeyboard ->
-            selectedIndex = idx
-            isKeyboardSelection = fromKeyboard
-        },
-        onExecuteSelected = {
-            val flat = uiState.flatResults
-            flat.getOrNull(selectedIndex.coerceIn(0, (flat.size - 1).coerceAtLeast(0)))?.let(executeAndClose)
-        },
-        onExecuteResult = executeAndClose,
-        onDismiss = onDismiss,
-    )
+    if (isCompact) {
+        CompactPaletteSearchScreen(
+            query = query,
+            selectedFilter = compactFilter,
+            sections = displaySections,
+            isLoadingOnline = searchSnapshot.isLoadingOnline,
+            onQueryChange = { next ->
+                query = next
+                queryInputFlow.value = PaletteQueryInput(text = next, scope = compactFilter.scope)
+            },
+            onFilterSelected = { filter ->
+                compactFilter = filter
+                queryInputFlow.value = PaletteQueryInput(text = query, scope = filter.scope)
+            },
+            onExecuteResult = executeAndClose,
+            onBack = onDismiss,
+        )
+    } else {
+        val uiState =
+            CommandPaletteUiState(
+                query = query,
+                sections = displaySections,
+                selectedIndex = selectedIndex,
+                isLoadingOnline = searchSnapshot.isLoadingOnline,
+                isKeyboardSelection = isKeyboardSelection,
+            )
+
+        CommandPaletteOverlay(
+            state = uiState,
+            reduceMotion = settings.reduceMotion,
+            onQueryChange = { next ->
+                query = next
+                selectedIndex = 0
+                isKeyboardSelection = false
+                queryInputFlow.value = PaletteQueryInput(text = next, scope = PaletteScope.ALL)
+            },
+            onSelectIndex = { idx, fromKeyboard ->
+                selectedIndex = idx
+                isKeyboardSelection = fromKeyboard
+            },
+            onExecuteSelected = {
+                val flat = uiState.flatResults
+                flat.getOrNull(selectedIndex.coerceIn(0, (flat.size - 1).coerceAtLeast(0)))?.let(executeAndClose)
+            },
+            onExecuteResult = executeAndClose,
+            onDismiss = onDismiss,
+        )
+    }
 }
 
 private fun buildAppCommands(

@@ -264,6 +264,53 @@ internal fun PreviewCommandPaletteLargeFont() {
     PreviewCommandPaletteEmptyState()
 }
 
+@Preview(widthDp = 390, heightDp = 760)
+@Composable
+internal fun PreviewCommandPaletteCompact() {
+    MeloTheme(isDarkTheme = true) {
+        CompactPaletteSearchScreen(
+            query = "soda",
+            selectedFilter = CompactPaletteFilter.ALL,
+            isLoadingOnline = false,
+            sections =
+                listOf(
+                    PaletteDisplaySection(
+                        title = "Canciones",
+                        items =
+                            listOf(
+                                PaletteResult(
+                                    id = "song:1",
+                                    kind = ResultKind.Song,
+                                    title = "De Música Ligera",
+                                    subtitle = "Soda Stereo · Canción Animal",
+                                    icon = PaletteIcon.Vector(Icons.Default.MusicNote),
+                                    defaultAction = {},
+                                ),
+                            ),
+                    ),
+                    PaletteDisplaySection(
+                        title = "Ajustes",
+                        items =
+                            listOf(
+                                PaletteResult(
+                                    id = "setting:theme",
+                                    kind = ResultKind.Setting,
+                                    title = "Modo de tema",
+                                    subtitle = "Apariencia y tema",
+                                    icon = PaletteIcon.Vector(Icons.Default.ColorLens),
+                                    defaultAction = {},
+                                ),
+                            ),
+                    ),
+                ),
+            onQueryChange = {},
+            onFilterSelected = {},
+            onExecuteResult = {},
+            onBack = {},
+        )
+    }
+}
+
 @Preview(widthDp = 720)
 @Composable
 internal fun PreviewCommandPaletteLightTheme() {
