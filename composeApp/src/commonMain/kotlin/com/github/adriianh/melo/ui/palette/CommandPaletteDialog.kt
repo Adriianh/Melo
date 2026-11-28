@@ -14,8 +14,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +72,9 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -210,6 +217,7 @@ private data class PaletteKeyCallbacks(
     val onMoveActionSelection: (Int) -> Unit,
     val onExecuteSelectedAction: () -> Unit,
     val onClearPrefix: () -> Unit,
+    val onSectionAction: (() -> Unit)?,
     val onDismiss: () -> Unit,
 )
 
@@ -237,6 +245,7 @@ internal fun CommandPaletteOverlay(
     val listState = rememberLazyListState()
     val flatResults = remember(state.sections) { state.flatResults }
     val paneTitleText = stringResource(Res.string.palette_pane_title)
+    var suppressHoverUntilPointerMove by remember { mutableStateOf(false) }
     val safeSelectedIndex =
         if (flatResults.isEmpty()) {
             -1
@@ -244,6 +253,7 @@ internal fun CommandPaletteOverlay(
             state.selectedIndex.coerceIn(0, flatResults.lastIndex)
         }
     val selectedResult = flatResults.getOrNull(safeSelectedIndex)
+    val firstSectionAction = remember(state.sections) { state.sections.firstOrNull { it.onAction != null }?.onAction }
 
     LaunchedEffect(state.actionsTarget) {
         if (state.actionsTarget == null) {
@@ -266,27 +276,27 @@ internal fun CommandPaletteOverlay(
         }
     }
 
+    val restoreActiveFocus: () -> Unit = {
+        if (state.actionsTarget == null) {
+            focusRequester.requestFocus()
+        } else {
+            actionsFocusRequester.requestFocus()
+        }
+    }
+
     val keyCallbacks =
-        PaletteKeyCallbacks(
-            onMoveSelection = { next -> onSelectIndex(next, true) },
+        rememberPaletteKeyCallbacks(
+            state = state,
+            selectedResult = selectedResult,
+            firstSectionAction = firstSectionAction,
+            focusRequester = focusRequester,
+            onSuppressHover = { suppressHoverUntilPointerMove = true },
+            onSelectIndex = onSelectIndex,
             onExecuteSelected = onExecuteSelected,
-            onExecuteShortcutAction = { actionId ->
-                val target = state.actionsTarget ?: selectedResult
-                target?.actions?.firstOrNull { it.id == actionId && it.enabled }?.let(onExecuteAction)
-            },
-            onOpenActions = {
-                selectedResult?.takeIf { it.actions.isNotEmpty() }?.let(onOpenActions)
-            },
+            onExecuteAction = onExecuteAction,
+            onOpenActions = onOpenActions,
             onCloseActions = onCloseActions,
-            onMoveActionSelection = onSelectActionIndex,
-            onExecuteSelectedAction = {
-                val actions = state.actionsTarget?.actions.orEmpty()
-                val safeIdx = state.selectedActionIndex.coerceIn(0, (actions.size - 1).coerceAtLeast(0))
-                val action = actions.getOrNull(safeIdx)
-                if (action != null && action.enabled) {
-                    onExecuteAction(action)
-                }
-            },
+            onSelectActionIndex = onSelectActionIndex,
             onClearPrefix = onClearPrefix,
             onDismiss = onDismiss,
         )
@@ -296,11 +306,11 @@ internal fun CommandPaletteOverlay(
             modifier
                 .fillMaxSize()
                 .background(tokens.scrim)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                ).semantics { paneTitle = paneTitleText }
+                .pointerInput(Unit) {
+                    detectTapGestures { onDismiss() }
+                }.onRealPointerMove {
+                    suppressHoverUntilPointerMove = false
+                }.semantics { paneTitle = paneTitleText }
                 .onPreviewKeyEvent { event ->
                     handlePaletteKeyEvent(
                         event = event,
@@ -319,13 +329,28 @@ internal fun CommandPaletteOverlay(
             focusRequester = focusRequester,
             actionsFocusRequester = actionsFocusRequester,
             reduceMotion = effectiveReduceMotion,
-            onQueryChange = onQueryChange,
-            onClearPrefix = onClearPrefix,
-            onHoverIndex = { idx -> onSelectIndex(idx, false) },
+            onQueryChange = { next ->
+                onQueryChange(next)
+                focusRequester.requestFocus()
+            },
+            onClearPrefix = {
+                onClearPrefix()
+                focusRequester.requestFocus()
+            },
+            onHoverIndex = { idx ->
+                if (!suppressHoverUntilPointerMove) {
+                    onSelectIndex(idx, false)
+                }
+            },
             onExecuteResult = onExecuteResult,
             onCloseActions = onCloseActions,
-            onSelectActionIndex = onSelectActionIndex,
+            onSelectActionIndex = { idx ->
+                if (!suppressHoverUntilPointerMove) {
+                    onSelectActionIndex(idx)
+                }
+            },
             onExecuteAction = onExecuteAction,
+            onRestoreFocus = restoreActiveFocus,
             onDismiss = onDismiss,
             modifier = Modifier.padding(24.dp),
         )
@@ -348,6 +373,7 @@ internal fun CommandPaletteCard(
     onCloseActions: () -> Unit = {},
     onSelectActionIndex: (Int) -> Unit = {},
     onExecuteAction: (ResultAction) -> Unit = {},
+    onRestoreFocus: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val colors = MeloColors
@@ -367,11 +393,9 @@ internal fun CommandPaletteCard(
                 .widthIn(max = PALETTE_DIALOG_WIDTH)
                 .fillMaxWidth()
                 .shadow(elevation = 24.dp, shape = shape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
+                .pointerInput(Unit) {
+                    detectTapGestures { onRestoreFocus() }
+                },
         shape = shape,
         color = tokens.surface,
         border = BorderStroke(1.dp, tokens.border),
@@ -434,6 +458,7 @@ internal fun CommandPaletteCard(
                     listState = listState,
                     onHoverIndex = onHoverIndex,
                     onExecuteResult = onExecuteResult,
+                    onAfterSectionAction = onRestoreFocus,
                 )
 
                 HorizontalDivider(thickness = 1.dp, color = tokens.border)
@@ -783,6 +808,7 @@ private fun PaletteResultsList(
     listState: LazyListState,
     onHoverIndex: (Int) -> Unit,
     onExecuteResult: (PaletteResult) -> Unit,
+    onAfterSectionAction: () -> Unit = {},
 ) {
     val hasItems = sections.any { it.items.isNotEmpty() }
     val onlineTitle = stringResource(Res.string.palette_section_online)
@@ -807,7 +833,13 @@ private fun PaletteResultsList(
                 PaletteSectionHeader(
                     title = section.title,
                     actionLabel = section.actionLabel,
-                    onAction = section.onAction,
+                    onAction =
+                        section.onAction?.let { action ->
+                            {
+                                action()
+                                onAfterSectionAction()
+                            }
+                        },
                 )
             }
             section.items.forEach { result ->
@@ -862,17 +894,27 @@ private fun PaletteSectionHeader(
             modifier = Modifier.weight(1f),
         )
         if (!actionLabel.isNullOrBlank() && onAction != null) {
+            val shortcutHint = if (isMacOsPlatform()) "⌘⌫" else "Ctrl+⌫"
+            val interactionSource = remember { MutableInteractionSource() }
+            val isFocused by interactionSource.collectIsFocusedAsState()
+            val primary = MaterialTheme.colorScheme.primary
+            val shape = RoundedCornerShape(6.dp)
             Text(
-                text = actionLabel,
+                text = "$actionLabel · $shortcutHint",
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.primary,
+                color = primary,
                 modifier =
                     Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(role = Role.Button, onClick = onAction)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .clip(shape)
+                        .then(if (isFocused) Modifier.border(1.dp, primary, shape) else Modifier)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onAction,
+                        ).padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
     }
@@ -1211,19 +1253,21 @@ private fun handleResultsListKey(
     itemCount: Int,
     selectedIndex: Int,
     callbacks: PaletteKeyCallbacks,
-): Boolean {
-    val isClearPrefix = event.key == Key.Backspace && state.query.isEmpty() && state.activePrefix != null
-    val isOpenActions = event.key == Key.Tab || (event.key == Key.DirectionRight && state.query.isEmpty())
-    return when {
+): Boolean =
+    when {
         event.key == Key.Escape -> {
             callbacks.onDismiss()
             true
         }
-        isClearPrefix -> {
+        isClearRecentsKey(event, state, callbacks) -> {
+            callbacks.onSectionAction?.invoke()
+            true
+        }
+        isClearPrefixKey(event, state) -> {
             callbacks.onClearPrefix()
             true
         }
-        isOpenActions -> {
+        isOpenActionsKey(event, state) -> {
             callbacks.onOpenActions()
             true
         }
@@ -1241,7 +1285,98 @@ private fun handleResultsListKey(
         }
         else -> false
     }
+
+private fun isClearRecentsKey(
+    event: KeyEvent,
+    state: CommandPaletteUiState,
+    callbacks: PaletteKeyCallbacks,
+): Boolean {
+    val hasPrimaryMod = if (isMacOsPlatform()) event.isMetaPressed else event.isCtrlPressed
+    val isShortcut = (event.key == Key.Backspace && hasPrimaryMod) || event.key == Key.Delete
+    return state.query.isEmpty() && callbacks.onSectionAction != null && isShortcut
 }
+
+private fun isClearPrefixKey(
+    event: KeyEvent,
+    state: CommandPaletteUiState,
+): Boolean {
+    val hasPrimaryMod = if (isMacOsPlatform()) event.isMetaPressed else event.isCtrlPressed
+    return event.key == Key.Backspace && !hasPrimaryMod && state.query.isEmpty() && state.activePrefix != null
+}
+
+private fun isOpenActionsKey(
+    event: KeyEvent,
+    state: CommandPaletteUiState,
+): Boolean = event.key == Key.Tab || (event.key == Key.DirectionRight && state.query.isEmpty())
+
+private fun Modifier.onRealPointerMove(onMoved: () -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Move &&
+                    event.changes.any { it.position != it.previousPosition }
+                ) {
+                    onMoved()
+                }
+            }
+        }
+    }
+
+private fun rememberPaletteKeyCallbacks(
+    state: CommandPaletteUiState,
+    selectedResult: PaletteResult?,
+    firstSectionAction: (() -> Unit)?,
+    focusRequester: FocusRequester,
+    onSuppressHover: () -> Unit,
+    onSelectIndex: (index: Int, fromKeyboard: Boolean) -> Unit,
+    onExecuteSelected: () -> Unit,
+    onExecuteAction: (ResultAction) -> Unit,
+    onOpenActions: (PaletteResult) -> Unit,
+    onCloseActions: () -> Unit,
+    onSelectActionIndex: (Int) -> Unit,
+    onClearPrefix: () -> Unit,
+    onDismiss: () -> Unit,
+): PaletteKeyCallbacks =
+    PaletteKeyCallbacks(
+        onMoveSelection = { next ->
+            onSuppressHover()
+            onSelectIndex(next, true)
+        },
+        onExecuteSelected = onExecuteSelected,
+        onExecuteShortcutAction = { actionId ->
+            val target = state.actionsTarget ?: selectedResult
+            target?.actions?.firstOrNull { it.id == actionId && it.enabled }?.let(onExecuteAction)
+        },
+        onOpenActions = {
+            selectedResult?.takeIf { it.actions.isNotEmpty() }?.let(onOpenActions)
+        },
+        onCloseActions = onCloseActions,
+        onMoveActionSelection = { next ->
+            onSuppressHover()
+            onSelectActionIndex(next)
+        },
+        onExecuteSelectedAction = {
+            val actions = state.actionsTarget?.actions.orEmpty()
+            val safeIdx = state.selectedActionIndex.coerceIn(0, (actions.size - 1).coerceAtLeast(0))
+            val action = actions.getOrNull(safeIdx)
+            if (action != null && action.enabled) {
+                onExecuteAction(action)
+            }
+        },
+        onClearPrefix = {
+            onClearPrefix()
+            focusRequester.requestFocus()
+        },
+        onSectionAction =
+            firstSectionAction?.let { action ->
+                {
+                    action()
+                    focusRequester.requestFocus()
+                }
+            },
+        onDismiss = onDismiss,
+    )
 
 private fun moveIfNonEmpty(
     itemCount: Int,
