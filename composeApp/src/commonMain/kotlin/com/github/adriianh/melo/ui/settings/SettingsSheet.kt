@@ -62,6 +62,7 @@ internal fun SettingsModal(
     actions: SettingsActions,
     onDismiss: () -> Unit,
     initialCategory: SettingsCategory? = null,
+    highlightedSettingId: String? = null,
 ) {
     val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
@@ -99,6 +100,7 @@ internal fun SettingsModal(
             onSearchQueryChange = { searchQuery = it },
             isCompactSearchOpen = isCompactSearchOpen,
             onCompactSearchOpenChange = { isCompactSearchOpen = it },
+            highlightedSettingId = highlightedSettingId,
         )
     } else {
         SettingsFullScreenSurface(
@@ -118,6 +120,7 @@ internal fun SettingsModal(
             onSearchQueryChange = { searchQuery = it },
             isCompactSearchOpen = isCompactSearchOpen,
             onCompactSearchOpenChange = { isCompactSearchOpen = it },
+            highlightedSettingId = highlightedSettingId,
         )
     }
 }
@@ -141,6 +144,7 @@ internal fun SettingsFullScreenSurface(
     isCompactSearchOpen: Boolean? = null,
     onCompactSearchOpenChange: ((Boolean) -> Unit)? = null,
     updateState: UpdateState? = null,
+    highlightedSettingId: String? = null,
 ) {
     val settingsTitle = stringResource(Res.string.settings_title)
     Surface(
@@ -179,6 +183,7 @@ internal fun SettingsFullScreenSurface(
                 onCompactSearchOpenChange = onCompactSearchOpenChange,
                 onClose = onDismiss,
                 updateState = updateState,
+                highlightedSettingId = highlightedSettingId,
             )
         }
     }
@@ -203,6 +208,7 @@ internal fun SettingsDialog(
     onSearchQueryChange: ((String) -> Unit)? = null,
     isCompactSearchOpen: Boolean? = null,
     onCompactSearchOpenChange: ((Boolean) -> Unit)? = null,
+    highlightedSettingId: String? = null,
 ) {
     Dialog(
         onDismissRequest = {
@@ -232,6 +238,7 @@ internal fun SettingsDialog(
             onSearchQueryChange = onSearchQueryChange,
             isCompactSearchOpen = isCompactSearchOpen,
             onCompactSearchOpenChange = onCompactSearchOpenChange,
+            highlightedSettingId = highlightedSettingId,
         )
     }
 }
@@ -256,6 +263,7 @@ internal fun SettingsDialogSurface(
     isCompactSearchOpen: Boolean? = null,
     onCompactSearchOpenChange: ((Boolean) -> Unit)? = null,
     updateState: UpdateState? = null,
+    highlightedSettingId: String? = null,
 ) {
     val dialogShape = RoundedCornerShape(24.dp)
     Surface(
@@ -302,6 +310,7 @@ internal fun SettingsDialogSurface(
             onCompactSearchOpenChange = onCompactSearchOpenChange,
             onClose = onDismiss,
             updateState = updateState,
+            highlightedSettingId = highlightedSettingId,
         )
     }
 }

@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -91,10 +92,13 @@ import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.getPlatform
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Duration.Companion.milliseconds
 
 private val EXPANDED_SETTINGS_BREAKPOINT = 540.dp
+private const val SETTING_HIGHLIGHT_DURATION_MS = 1800L
 
 @Composable
 internal fun SettingsContent(
@@ -116,6 +120,7 @@ internal fun SettingsContent(
     onCompactSearchOpenChange: ((Boolean) -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     updateState: UpdateState? = null,
+    highlightedSettingId: String? = null,
 ) {
     val platform = remember { getPlatform() }
     val categories = remember(platform.type) { SettingsCategory.visibleFor(platform.type) }
@@ -196,38 +201,60 @@ internal fun SettingsContent(
             onInstallUpdate = { path -> updateViewModel?.installUpdate(path) },
         )
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isExpanded = maxWidth >= EXPANDED_SETTINGS_BREAKPOINT
+    var activeHighlightedSettingId by remember(highlightedSettingId) {
+        mutableStateOf(highlightedSettingId)
+    }
+    LaunchedEffect(highlightedSettingId) {
+        if (highlightedSettingId != null) {
+            activeHighlightedSettingId = highlightedSettingId
+            delay(SETTING_HIGHLIGHT_DURATION_MS.milliseconds)
+            activeHighlightedSettingId = null
+        }
+    }
 
-        if (isExpanded) {
-            SettingsExpandedLayout(
-                categories = categories,
-                entries = entries,
-                selectedCategory = selectedCategory,
-                searchQuery = activeSearchQuery,
-                isSearching = isSearching,
-                updateState = resolvedUpdateState,
-                onSelectCategory = selectCategoryAndClearSearch,
-                onSearchQueryChange = setSearchQuery,
-                onClose = onClose,
-            )
-        } else {
-            SettingsCompactLayout(
-                categories = categories,
-                entries = entries,
-                settings = settings,
-                isLoggedIn = isLoggedIn,
-                selectedCategory = selectedCategory,
-                searchQuery = activeSearchQuery,
-                isSearchOpen = activeCompactSearchOpen,
-                isSearching = isSearching,
-                updateState = resolvedUpdateState,
-                onSelectCategory = selectCategoryAndClearSearch,
-                onClearCategory = { setSelectedCategoryName(null) },
-                onSearchQueryChange = setSearchQuery,
-                onCompactSearchOpenChange = setCompactSearchOpen,
-                onClose = onClose,
-            )
+    CompositionLocalProvider(LocalHighlightedSettingId provides activeHighlightedSettingId) {
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            val isExpanded = maxWidth >= EXPANDED_SETTINGS_BREAKPOINT
+
+            if (isExpanded) {
+                SettingsExpandedLayout(
+                    categories = categories,
+                    entries = entries,
+                    selectedCategory = selectedCategory,
+                    searchQuery = activeSearchQuery,
+                    isSearching = isSearching,
+                    updateState = resolvedUpdateState,
+                    onSelectCategory = { category ->
+                        activeHighlightedSettingId = null
+                        selectCategoryAndClearSearch(category)
+                    },
+                    onSearchQueryChange = setSearchQuery,
+                    onClose = onClose,
+                )
+            } else {
+                SettingsCompactLayout(
+                    categories = categories,
+                    entries = entries,
+                    settings = settings,
+                    isLoggedIn = isLoggedIn,
+                    selectedCategory = selectedCategory,
+                    searchQuery = activeSearchQuery,
+                    isSearchOpen = activeCompactSearchOpen,
+                    isSearching = isSearching,
+                    updateState = resolvedUpdateState,
+                    onSelectCategory = { category ->
+                        activeHighlightedSettingId = null
+                        selectCategoryAndClearSearch(category)
+                    },
+                    onClearCategory = {
+                        activeHighlightedSettingId = null
+                        setSelectedCategoryName(null)
+                    },
+                    onSearchQueryChange = setSearchQuery,
+                    onCompactSearchOpenChange = setCompactSearchOpen,
+                    onClose = onClose,
+                )
+            }
         }
     }
 }
@@ -249,16 +276,12 @@ private fun SettingsExpandedLayout(
             Modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                        if (searchQuery.isNotEmpty()) {
-                            onSearchQueryChange("")
-                            true
-                        } else if (onClose != null) {
-                            onClose()
-                            true
-                        } else {
-                            false
-                        }
+                    event.type == KeyEventType.KeyDown && event.key == Key.Escape && if (searchQuery.isNotEmpty()) {
+                        onSearchQueryChange("")
+                        true
+                    } else if (onClose != null) {
+                        onClose()
+                        true
                     } else {
                         false
                     }
