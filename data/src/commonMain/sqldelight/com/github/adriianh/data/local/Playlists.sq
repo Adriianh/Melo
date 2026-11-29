@@ -1,15 +1,68 @@
 CREATE TABLE IF NOT EXISTS playlists (
-    id         INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-    name       TEXT    NOT NULL,
-    created_at INTEGER NOT NULL
+    id           INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name         TEXT    NOT NULL,
+    created_at   INTEGER NOT NULL,
+    description  TEXT    NOT NULL DEFAULT '',
+    tags_json    TEXT    NOT NULL DEFAULT '[]',
+    cover_mode   TEXT    NOT NULL DEFAULT 'AUTO',
+    cover_uri    TEXT,
+    accent_mode  TEXT    NOT NULL DEFAULT 'AUTO',
+    accent_value TEXT,
+    icon_type    TEXT,
+    icon_value   TEXT,
+    pinned       INTEGER NOT NULL DEFAULT 0,
+    pin_order    INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS playlist_identities (
+    playlist_id  TEXT    NOT NULL PRIMARY KEY,
+    description  TEXT    NOT NULL DEFAULT '',
+    tags_json    TEXT    NOT NULL DEFAULT '[]',
+    cover_mode   TEXT    NOT NULL DEFAULT 'AUTO',
+    cover_uri    TEXT,
+    accent_mode  TEXT    NOT NULL DEFAULT 'AUTO',
+    accent_value TEXT,
+    icon_type    TEXT,
+    icon_value   TEXT,
+    pinned       INTEGER NOT NULL DEFAULT 0,
+    pin_order    INTEGER NOT NULL DEFAULT 0
 );
 
 insertPlaylist:
-INSERT INTO playlists (name, created_at)
-VALUES (?, ?);
+INSERT INTO playlists (
+    name,
+    created_at,
+    description,
+    tags_json,
+    cover_mode,
+    cover_uri,
+    accent_mode,
+    accent_value,
+    icon_type,
+    icon_value,
+    pinned,
+    pin_order
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 renamePlaylist:
 UPDATE playlists SET name = ? WHERE id = ?;
+
+updatePlaylistIdentity:
+UPDATE playlists
+SET
+    name = ?,
+    description = ?,
+    tags_json = ?,
+    cover_mode = ?,
+    cover_uri = ?,
+    accent_mode = ?,
+    accent_value = ?,
+    icon_type = ?,
+    icon_value = ?,
+    pinned = ?,
+    pin_order = ?
+WHERE id = ?;
 
 deletePlaylist:
 DELETE FROM playlists WHERE id = ?;
@@ -19,6 +72,16 @@ SELECT
     p.id,
     p.name,
     p.created_at,
+    p.description,
+    p.tags_json,
+    p.cover_mode,
+    p.cover_uri,
+    p.accent_mode,
+    p.accent_value,
+    p.icon_type,
+    p.icon_value,
+    p.pinned,
+    p.pin_order,
     COUNT(pt.track_id) AS track_count,
     GROUP_CONCAT(pt.artwork_url) AS concatenated_artworks
 FROM playlists p
@@ -26,6 +89,39 @@ LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
 GROUP BY p.id
 ORDER BY p.created_at DESC;
 
+selectAllRemoteIdentities:
+SELECT
+    playlist_id,
+    description,
+    tags_json,
+    cover_mode,
+    cover_uri,
+    accent_mode,
+    accent_value,
+    icon_type,
+    icon_value,
+    pinned,
+    pin_order
+FROM playlist_identities;
+
+upsertRemoteIdentity:
+INSERT OR REPLACE INTO playlist_identities (
+    playlist_id,
+    description,
+    tags_json,
+    cover_mode,
+    cover_uri,
+    accent_mode,
+    accent_value,
+    icon_type,
+    icon_value,
+    pinned,
+    pin_order
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteRemoteIdentity:
+DELETE FROM playlist_identities WHERE playlist_id = ?;
+
 lastInsertId:
 SELECT last_insert_rowid();
-

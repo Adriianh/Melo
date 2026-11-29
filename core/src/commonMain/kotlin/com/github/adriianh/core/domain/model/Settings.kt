@@ -230,6 +230,8 @@ data class Settings(
     val sidebarAutoCollapse: Boolean = true,
     val sidebarShowPlaylistsWhenCollapsed: Boolean = true,
     val sidebarAtmosphericGlow: Boolean = true,
+    val sidebarPlaylistSort: SidebarPlaylistSort = SidebarPlaylistSort.RECENT,
+    val sidebarCustomOrderIds: List<String> = emptyList(),
     val paletteRecents: List<PaletteRecentEntry> = emptyList(),
 ) {
     fun resolvedLyricsFontScale(): Float =
@@ -453,4 +455,11 @@ enum class SidebarStartupBehavior {
     REMEMBER_LAST,
     EXPANDED,
     COLLAPSED,
+}
+
+@Serializable
+enum class SidebarPlaylistSort {
+    RECENT,
+    ALPHABETICAL,
+    CUSTOM,
 }
