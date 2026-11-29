@@ -84,16 +84,16 @@ private fun resolveSidebarSurfaceBrush(
             Brush.verticalGradient(
                 colors =
                     listOf(
-                        SidebarDarkSurfaceTop.copy(alpha = 0.72f),
-                        SidebarDarkSurfaceBottom.copy(alpha = 0.80f),
+                        SidebarDarkSurfaceTop.copy(alpha = 0.44f),
+                        SidebarDarkSurfaceBottom.copy(alpha = 0.58f),
                     ),
             )
         else ->
             Brush.verticalGradient(
                 colors =
                     listOf(
-                        SidebarLightSurfaceTop.copy(alpha = 0.78f),
-                        SidebarLightSurfaceBottom.copy(alpha = 0.86f),
+                        SidebarLightSurfaceTop.copy(alpha = 0.52f),
+                        SidebarLightSurfaceBottom.copy(alpha = 0.66f),
                     ),
             )
     }
@@ -111,9 +111,9 @@ private fun resolveSidebarBorderBrush(
             Brush.linearGradient(
                 colors =
                     listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        accent.copy(alpha = (0.16f * glowFactor).coerceAtMost(0.24f)),
-                        Color.White.copy(alpha = 0.06f),
+                        Color.White.copy(alpha = 0.16f),
+                        accent.copy(alpha = (0.18f * glowFactor).coerceAtMost(0.26f)),
+                        Color.White.copy(alpha = 0.08f),
                         Color.White.copy(alpha = 0.05f),
                     ),
             )
@@ -121,13 +121,28 @@ private fun resolveSidebarBorderBrush(
             Brush.linearGradient(
                 colors =
                     listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        accent.copy(alpha = (0.16f * glowFactor).coerceAtMost(0.22f)),
                         Color.Black.copy(alpha = 0.08f),
-                        accent.copy(alpha = (0.14f * glowFactor).coerceAtMost(0.20f)),
-                        Color.Black.copy(alpha = 0.06f),
                     ),
             )
-        isDarkTheme -> SolidColor(Color.White.copy(alpha = 0.07f))
-        else -> SolidColor(Color.Black.copy(alpha = 0.08f))
+        isDarkTheme ->
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = 0.15f),
+                        Color.White.copy(alpha = 0.07f),
+                        Color.White.copy(alpha = 0.04f),
+                    ),
+            )
+        else ->
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = 0.60f),
+                        Color.Black.copy(alpha = 0.09f),
+                    ),
+            )
     }
 
 @Suppress("LongParameterList")
@@ -154,11 +169,22 @@ internal fun Modifier.sidebarAtmosphericSurface(
         } else {
             (0.03f * glowFactor).coerceAtMost(0.06f)
         }
+    val sheenColor = if (isDarkTheme) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.30f)
 
     return this
         .clip(shape)
         .background(surfaceBrush)
         .drawBehind {
+            if (!reduceTransparency) {
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            colors = listOf(sheenColor, Color.Transparent),
+                            startY = 0f,
+                            endY = size.height * 0.28f,
+                        ),
+                )
+            }
             if (!reduceTransparency && glowFactor > 0f) {
                 drawRect(
                     brush =
