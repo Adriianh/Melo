@@ -2,12 +2,8 @@ package com.github.adriianh.melo.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.adriianh.core.domain.model.BrowseCategoryResult
-import com.github.adriianh.core.domain.model.DownloadStatus
 import com.github.adriianh.core.domain.model.HomeSection
 import com.github.adriianh.core.domain.model.HomeSectionType
-import com.github.adriianh.core.domain.model.MoodAndGenreGroup
-import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.usecase.library.GetRemoteHistoryUseCase
@@ -30,16 +26,6 @@ import com.github.adriianh.core.domain.usecase.search.SearchSummaryUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchTracksUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchVideosUseCase
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
-import com.github.adriianh.core.util.extractOfflineAlbums
-import com.github.adriianh.core.util.extractOfflineArtists
-import com.github.adriianh.core.util.extractOfflineSongs
-import com.github.adriianh.melo.resources.Res
-import com.github.adriianh.melo.resources.search_filter_albums
-import com.github.adriianh.melo.resources.search_filter_all
-import com.github.adriianh.melo.resources.search_filter_artists
-import com.github.adriianh.melo.resources.search_filter_playlists
-import com.github.adriianh.melo.resources.search_filter_songs
-import com.github.adriianh.melo.resources.search_filter_videos
 import com.github.adriianh.melo.ui.i18n.SectionTitleKeys
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,68 +36,18 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Duration.Companion.milliseconds
 
-enum class SearchFilterType(
-    val labelRes: StringResource,
-) {
-    ALL(Res.string.search_filter_all),
-    SONGS(Res.string.search_filter_songs),
-    ALBUMS(Res.string.search_filter_albums),
-    ARTISTS(Res.string.search_filter_artists),
-    PLAYLISTS(Res.string.search_filter_playlists),
-    VIDEOS(Res.string.search_filter_videos),
-}
-
-data class SearchUiState(
-    val query: String = "",
-    val selectedFilter: SearchFilterType = SearchFilterType.ALL,
-    val summarySections: List<HomeSection> = emptyList(),
-    val songResults: List<Track> = emptyList(),
-    val albumResults: List<SearchResult.Album> = emptyList(),
-    val artistResults: List<SearchResult.Artist> = emptyList(),
-    val playlistResults: List<SearchResult.Playlist> = emptyList(),
-    val videoResults: List<Track> = emptyList(),
-    val isSearching: Boolean = false,
-    val isLoadingMore: Boolean = false,
-    val continuation: String? = null,
-    val exploreSections: List<HomeSection> = emptyList(),
-    val isLoadingExplore: Boolean = true,
-    val moodAndGenres: List<MoodAndGenreGroup> = emptyList(),
-    val isLoadingMoodAndGenres: Boolean = true,
-    val recentSearches: List<String> = emptyList(),
-    val recentHistory: List<Track> = emptyList(),
-    val suggestions: List<String> = emptyList(),
-    val browseCategoryResult: BrowseCategoryResult? = null,
-    val isBrowsingCategory: Boolean = false,
-    val error: String? = null,
-    val isOffline: Boolean = false,
-    val isOfflineSearch: Boolean = false,
-) {
-    val hasResults: Boolean
-        get() =
-            when (selectedFilter) {
-                SearchFilterType.ALL -> summarySections.isNotEmpty()
-                SearchFilterType.SONGS -> songResults.isNotEmpty()
-                SearchFilterType.ALBUMS -> albumResults.isNotEmpty()
-                SearchFilterType.ARTISTS -> artistResults.isNotEmpty()
-                SearchFilterType.PLAYLISTS -> playlistResults.isNotEmpty()
-                SearchFilterType.VIDEOS -> videoResults.isNotEmpty()
-            }
-}
-
 class SearchViewModel(
-    private val searchTracksUseCase: SearchTracksUseCase,
-    private val searchAlbumsUseCase: SearchAlbumsUseCase,
-    private val searchArtistsUseCase: SearchArtistsUseCase,
-    private val searchPlaylistsUseCase: SearchPlaylistsUseCase,
-    private val searchVideosUseCase: SearchVideosUseCase,
-    private val searchSummaryUseCase: SearchSummaryUseCase,
+    searchTracksUseCase: SearchTracksUseCase,
+    searchAlbumsUseCase: SearchAlbumsUseCase,
+    searchArtistsUseCase: SearchArtistsUseCase,
+    searchPlaylistsUseCase: SearchPlaylistsUseCase,
+    searchVideosUseCase: SearchVideosUseCase,
+    searchSummaryUseCase: SearchSummaryUseCase,
     private val getExploreUseCase: GetExploreUseCase,
     private val getChartsUseCase: GetChartsUseCase,
     private val getTrendingUseCase: GetTrendingUseCase,
@@ -124,16 +60,48 @@ class SearchViewModel(
     private val getRemoteHistoryUseCase: GetRemoteHistoryUseCase,
     private val browseCategoryUseCase: BrowseCategoryUseCase,
     private val getSettingsUseCase: GetSettingsUseCase,
-    private val getOfflineTracksUseCase: GetOfflineTracksUseCase,
-    private val scanLocalTracksUseCase: ScanLocalTracksUseCase,
+    getOfflineTracksUseCase: GetOfflineTracksUseCase,
+    scanLocalTracksUseCase: ScanLocalTracksUseCase,
     private val networkMonitor: NetworkMonitor? = null,
 ) : ViewModel() {
+    private val filterDelegate =
+        SearchFilterDelegate(
+            searchTracksUseCase = searchTracksUseCase,
+            searchAlbumsUseCase = searchAlbumsUseCase,
+            searchArtistsUseCase = searchArtistsUseCase,
+            searchPlaylistsUseCase = searchPlaylistsUseCase,
+            searchVideosUseCase = searchVideosUseCase,
+            searchSummaryUseCase = searchSummaryUseCase,
+        )
+    private val offlineDelegate =
+        SearchOfflineDelegate(
+            getOfflineTracksUseCase = getOfflineTracksUseCase,
+            scanLocalTracksUseCase = scanLocalTracksUseCase,
+        )
+
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
     private var searchJob: Job = Job()
     private var loadMoreJob: Job? = null
     private var suggestionsJob: Job = Job()
+
+    init {
+        viewModelScope.launch {
+            val isOnlineFlow = networkMonitor?.isOnline ?: MutableStateFlow(true)
+            combine(
+                getSettingsUseCase().map { it.offlineMode },
+                isOnlineFlow,
+            ) { offlineSetting, isOnline ->
+                offlineSetting || !isOnline
+            }.distinctUntilChanged()
+                .collectLatest { offline ->
+                    handleOfflineModeChanged(offline)
+                }
+        }
+
+        loadRecentSearches()
+    }
 
     private fun resetResults() {
         val isOffline = isEffectivelyOffline()
@@ -161,23 +129,6 @@ class SearchViewModel(
         return isManualOffline || isNetworkDisconnected
     }
 
-    init {
-        viewModelScope.launch {
-            val isOnlineFlow = networkMonitor?.isOnline ?: MutableStateFlow(true)
-            combine(
-                getSettingsUseCase().map { it.offlineMode },
-                isOnlineFlow,
-            ) { offlineSetting, isOnline ->
-                offlineSetting || !isOnline
-            }.distinctUntilChanged()
-                .collectLatest { offline ->
-                    handleOfflineModeChanged(offline)
-                }
-        }
-
-        loadRecentSearches()
-    }
-
     private suspend fun handleOfflineModeChanged(isOffline: Boolean) {
         _uiState.update {
             it.copy(
@@ -185,40 +136,37 @@ class SearchViewModel(
                 isOfflineSearch = isOffline,
             )
         }
+        val currentQuery = _uiState.value.query
         if (isOffline) {
             if (_uiState.value.isBrowsingCategory || _uiState.value.browseCategoryResult != null) {
                 exitBrowsing()
             }
-            val currentQuery = _uiState.value.query
             if (currentQuery.isNotBlank()) {
-                searchJob.cancel()
-                loadMoreJob?.cancel()
-                suggestionsJob.cancel()
+                cancelActiveJobs()
                 performOfflineSearch(currentQuery)
             } else {
                 loadOfflineExplore()
                 loadRecentHistory(isOffline = true)
             }
+        } else if (currentQuery.isNotBlank()) {
+            cancelActiveJobs()
+            performSearch(currentQuery, _uiState.value.selectedFilter)
         } else {
-            val currentQuery = _uiState.value.query
-            if (currentQuery.isNotBlank()) {
-                searchJob.cancel()
-                loadMoreJob?.cancel()
-                suggestionsJob.cancel()
-                performSearch(currentQuery, _uiState.value.selectedFilter)
-            } else {
-                loadExplore()
-                loadMoodAndGenres()
-                loadRecentHistory(isOffline = false)
-            }
+            loadExplore()
+            loadMoodAndGenres()
+            loadRecentHistory(isOffline = false)
         }
+    }
+
+    private fun cancelActiveJobs() {
+        searchJob.cancel()
+        loadMoreJob?.cancel()
+        suggestionsJob.cancel()
     }
 
     fun onQueryChange(query: String) {
         _uiState.update { it.copy(query = query) }
-        searchJob.cancel()
-        loadMoreJob?.cancel()
-        suggestionsJob.cancel()
+        cancelActiveJobs()
 
         if (query.isBlank()) {
             _uiState.update { it.copy(query = "") }
@@ -261,9 +209,7 @@ class SearchViewModel(
     fun executeSearch(query: String) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return
-        searchJob.cancel()
-        loadMoreJob?.cancel()
-        suggestionsJob.cancel()
+        cancelActiveJobs()
         _uiState.update { it.copy(query = trimmed, suggestions = emptyList()) }
 
         searchJob =
@@ -283,111 +229,8 @@ class SearchViewModel(
         }
 
         try {
-            when (filter) {
-                SearchFilterType.ALL -> {
-                    val summary = searchSummaryUseCase(query)
-                    if (summary.isNotEmpty()) {
-                        _uiState.update {
-                            it.copy(
-                                summarySections = summary,
-                                isSearching = false,
-                                continuation = null,
-                                isOffline = false,
-                                isOfflineSearch = false,
-                            )
-                        }
-                    } else {
-                        val tracks = searchTracksUseCase.searchPage(query).items
-                        val fallbackSections =
-                            if (tracks.isNotEmpty()) {
-                                listOf(
-                                    HomeSection(
-                                        "Canciones",
-                                        HomeSectionType.SONGS,
-                                        tracks.map { SearchResult.Song(it) },
-                                        titleKey = SectionTitleKeys.SONGS,
-                                    ),
-                                )
-                            } else {
-                                emptyList()
-                            }
-                        _uiState.update {
-                            it.copy(
-                                summarySections = fallbackSections,
-                                isSearching = false,
-                                continuation = null,
-                                isOffline = false,
-                                isOfflineSearch = false,
-                            )
-                        }
-                    }
-                }
-
-                SearchFilterType.SONGS -> {
-                    val page = searchTracksUseCase.searchPage(query)
-                    _uiState.update {
-                        it.copy(
-                            songResults = page.items.distinctBy { track -> track.id },
-                            continuation = page.continuation,
-                            isSearching = false,
-                            isOffline = false,
-                            isOfflineSearch = false,
-                        )
-                    }
-                }
-
-                SearchFilterType.ALBUMS -> {
-                    val page = searchAlbumsUseCase.searchPage(query)
-                    _uiState.update {
-                        it.copy(
-                            albumResults = page.items.distinctBy { album -> album.id },
-                            continuation = page.continuation,
-                            isSearching = false,
-                            isOffline = false,
-                            isOfflineSearch = false,
-                        )
-                    }
-                }
-
-                SearchFilterType.ARTISTS -> {
-                    val page = searchArtistsUseCase.searchPage(query)
-                    _uiState.update {
-                        it.copy(
-                            artistResults = page.items.distinctBy { artist -> artist.id },
-                            continuation = page.continuation,
-                            isSearching = false,
-                            isOffline = false,
-                            isOfflineSearch = false,
-                        )
-                    }
-                }
-
-                SearchFilterType.PLAYLISTS -> {
-                    val page = searchPlaylistsUseCase.searchPage(query)
-                    _uiState.update {
-                        it.copy(
-                            playlistResults = page.items.distinctBy { playlist -> playlist.id },
-                            continuation = page.continuation,
-                            isSearching = false,
-                            isOffline = false,
-                            isOfflineSearch = false,
-                        )
-                    }
-                }
-
-                SearchFilterType.VIDEOS -> {
-                    val page = searchVideosUseCase.searchPage(query)
-                    _uiState.update {
-                        it.copy(
-                            videoResults = page.items.distinctBy { video -> video.id },
-                            continuation = page.continuation,
-                            isSearching = false,
-                            isOffline = false,
-                            isOfflineSearch = false,
-                        )
-                    }
-                }
-            }
+            val update = filterDelegate.searchInitial(query, filter)
+            _uiState.update(update)
             saveSearchQueryUseCase(query)
             loadRecentSearches()
         } catch (_: Exception) {
@@ -400,83 +243,30 @@ class SearchViewModel(
         val token = state.continuation ?: return
         val activeFilter = state.selectedFilter
         val activeQuery = state.query
-        val canLoadMore = canLoadMoreSearch(state)
-        if (!canLoadMore) return
+        if (!filterDelegate.canLoadMore(state)) return
 
         loadMoreJob?.cancel()
         loadMoreJob =
             viewModelScope.launch {
                 _uiState.update { it.copy(isLoadingMore = true) }
                 try {
-                    fetchMoreForFilter(activeQuery, activeFilter, token)
+                    val update = filterDelegate.fetchNextPage(activeQuery, activeFilter, token)
+                    _uiState.update { current ->
+                        if (current.query != activeQuery || current.selectedFilter != activeFilter) {
+                            current.copy(isLoadingMore = false)
+                        } else {
+                            update(current).copy(isLoadingMore = false)
+                        }
+                    }
                 } catch (_: Exception) {
                     _uiState.update { it.copy(isLoadingMore = false) }
                 }
             }
     }
 
-    private suspend fun fetchMoreForFilter(
-        query: String,
-        filter: SearchFilterType,
-        token: String,
-    ) {
-        val update =
-            fetchNextFilterPage(
-                query = query,
-                filter = filter,
-                token = token,
-                searchTracksUseCase = searchTracksUseCase,
-                searchAlbumsUseCase = searchAlbumsUseCase,
-                searchArtistsUseCase = searchArtistsUseCase,
-                searchPlaylistsUseCase = searchPlaylistsUseCase,
-                searchVideosUseCase = searchVideosUseCase,
-            )
-        _uiState.update { current ->
-            if (current.query != query || current.selectedFilter != filter) {
-                current.copy(isLoadingMore = false)
-            } else {
-                update(current).copy(isLoadingMore = false)
-            }
-        }
-    }
-
     private suspend fun performOfflineSearch(query: String) {
-        val downloaded =
-            try {
-                getOfflineTracksUseCase()
-                    .firstOrNull()
-                    ?.filter { it.downloadStatus == DownloadStatus.COMPLETED }
-                    ?.map { it.track } ?: emptyList()
-            } catch (_: Exception) {
-                emptyList()
-            }
-        val local =
-            try {
-                scanLocalTracksUseCase()
-            } catch (_: Exception) {
-                emptyList()
-            }
-        val allLocalTracks = (downloaded + local).distinctBy { it.id }
-        val matchingSongs = extractOfflineSongs(allLocalTracks, query)
-        val matchingAlbums = extractOfflineAlbums(allLocalTracks, query)
-        val matchingArtists = extractOfflineArtists(allLocalTracks, query)
-        val summarySections = buildOfflineSummarySections(matchingSongs, matchingAlbums, matchingArtists)
-
-        _uiState.update {
-            it.copy(
-                songResults = matchingSongs,
-                albumResults = matchingAlbums,
-                artistResults = matchingArtists,
-                playlistResults = emptyList(),
-                videoResults = emptyList(),
-                summarySections = summarySections,
-                isSearching = false,
-                isLoadingMore = false,
-                continuation = null,
-                isOffline = true,
-                isOfflineSearch = true,
-            )
-        }
+        val update = offlineDelegate.search(query)
+        _uiState.update(update)
         try {
             saveSearchQueryUseCase(query)
             loadRecentSearches()
@@ -490,9 +280,7 @@ class SearchViewModel(
     }
 
     fun clearQuery() {
-        searchJob.cancel()
-        loadMoreJob?.cancel()
-        suggestionsJob.cancel()
+        cancelActiveJobs()
         _uiState.update { it.copy(query = "") }
         resetResults()
         _uiState.update {
@@ -526,38 +314,17 @@ class SearchViewModel(
                         .first()
                         .map { it.track }
 
-                if (isOffline) {
-                    val downloadedIds =
-                        try {
-                            getOfflineTracksUseCase()
-                                .firstOrNull()
-                                ?.filter { it.downloadStatus == DownloadStatus.COMPLETED }
-                                ?.map { it.track.id }
-                                ?.toSet() ?: emptySet()
-                        } catch (_: Exception) {
-                            emptySet()
-                        }
-                    val localIds =
-                        try {
-                            scanLocalTracksUseCase().map { it.id }.toSet()
-                        } catch (_: Exception) {
-                            emptySet()
-                        }
-                    val offlineAvailableIds = downloadedIds + localIds
-                    val filtered = localTracks.filter { it.id in offlineAvailableIds }
-                    _uiState.update { it.copy(recentHistory = filtered) }
-                } else {
-                    if (localTracks.isNotEmpty()) {
-                        _uiState.update { it.copy(recentHistory = localTracks) }
-                    } else {
-                        val remoteTracks =
+                val history =
+                    when {
+                        isOffline -> offlineDelegate.filterOfflineAvailable(localTracks)
+                        localTracks.isNotEmpty() -> localTracks
+                        else ->
                             getRemoteHistoryUseCase()
                                 .getOrNull()
                                 .orEmpty()
                                 .map { it.track }
-                        _uiState.update { it.copy(recentHistory = remoteTracks) }
                     }
-                }
+                _uiState.update { it.copy(recentHistory = history) }
             } catch (_: Exception) {
             }
         }
@@ -645,46 +412,7 @@ class SearchViewModel(
                 error = null,
             )
         }
-        val downloaded =
-            try {
-                getOfflineTracksUseCase()
-                    .firstOrNull()
-                    ?.filter { it.downloadStatus == DownloadStatus.COMPLETED }
-                    ?.map { it.track } ?: emptyList()
-            } catch (_: Exception) {
-                emptyList()
-            }
-        val local =
-            try {
-                scanLocalTracksUseCase()
-            } catch (_: Exception) {
-                emptyList()
-            }
-
-        val offlineSections =
-            buildList {
-                if (downloaded.isNotEmpty()) {
-                    add(
-                        HomeSection(
-                            title = "Descargas",
-                            type = HomeSectionType.SONGS,
-                            items = downloaded.map { SearchResult.Song(it) },
-                            titleKey = SectionTitleKeys.DOWNLOADS,
-                        ),
-                    )
-                }
-                if (local.isNotEmpty()) {
-                    add(
-                        HomeSection(
-                            title = "Archivos locales",
-                            type = HomeSectionType.SONGS,
-                            items = local.map { SearchResult.Song(it) },
-                            titleKey = SectionTitleKeys.LOCAL_FILES,
-                        ),
-                    )
-                }
-            }
-
+        val offlineSections = offlineDelegate.loadExploreSections()
         _uiState.update {
             it.copy(
                 exploreSections = offlineSections,
@@ -702,9 +430,7 @@ class SearchViewModel(
         params: String?,
     ) {
         if (isEffectivelyOffline()) return
-        searchJob.cancel()
-        loadMoreJob?.cancel()
-        suggestionsJob.cancel()
+        cancelActiveJobs()
         resetResults()
         _uiState.update {
             it.copy(
@@ -742,115 +468,3 @@ class SearchViewModel(
         loadRecentHistory(isOffline = isEffectivelyOffline())
     }
 }
-
-private fun canLoadMoreSearch(state: SearchUiState): Boolean {
-    val isBusy = state.isLoadingMore || state.isSearching || state.isOfflineSearch
-    return !isBusy && state.query.isNotBlank() && state.selectedFilter != SearchFilterType.ALL
-}
-
-private suspend fun fetchNextFilterPage(
-    query: String,
-    filter: SearchFilterType,
-    token: String,
-    searchTracksUseCase: SearchTracksUseCase,
-    searchAlbumsUseCase: SearchAlbumsUseCase,
-    searchArtistsUseCase: SearchArtistsUseCase,
-    searchPlaylistsUseCase: SearchPlaylistsUseCase,
-    searchVideosUseCase: SearchVideosUseCase,
-): (SearchUiState) -> SearchUiState =
-    when (filter) {
-        SearchFilterType.SONGS -> {
-            val page = searchTracksUseCase.searchPage(query, continuation = token)
-            val transform: (SearchUiState) -> SearchUiState = { state ->
-                state.copy(
-                    songResults = (state.songResults + page.items).distinctBy { it.id },
-                    continuation = page.continuation,
-                )
-            }
-            transform
-        }
-
-        SearchFilterType.ALBUMS -> {
-            val page = searchAlbumsUseCase.searchPage(query, continuation = token)
-            val transform: (SearchUiState) -> SearchUiState = { state ->
-                state.copy(
-                    albumResults = (state.albumResults + page.items).distinctBy { it.id },
-                    continuation = page.continuation,
-                )
-            }
-            transform
-        }
-
-        SearchFilterType.ARTISTS -> {
-            val page = searchArtistsUseCase.searchPage(query, continuation = token)
-            val transform: (SearchUiState) -> SearchUiState = { state ->
-                state.copy(
-                    artistResults = (state.artistResults + page.items).distinctBy { it.id },
-                    continuation = page.continuation,
-                )
-            }
-            transform
-        }
-
-        SearchFilterType.PLAYLISTS -> {
-            val page = searchPlaylistsUseCase.searchPage(query, continuation = token)
-            val transform: (SearchUiState) -> SearchUiState = { state ->
-                state.copy(
-                    playlistResults = (state.playlistResults + page.items).distinctBy { it.id },
-                    continuation = page.continuation,
-                )
-            }
-            transform
-        }
-
-        SearchFilterType.VIDEOS -> {
-            val page = searchVideosUseCase.searchPage(query, continuation = token)
-            val transform: (SearchUiState) -> SearchUiState = { state ->
-                state.copy(
-                    videoResults = (state.videoResults + page.items).distinctBy { it.id },
-                    continuation = page.continuation,
-                )
-            }
-            transform
-        }
-
-        SearchFilterType.ALL -> { state -> state }
-    }
-
-private fun buildOfflineSummarySections(
-    songs: List<Track>,
-    albums: List<SearchResult.Album>,
-    artists: List<SearchResult.Artist>,
-): List<HomeSection> =
-    buildList {
-        if (songs.isNotEmpty()) {
-            add(
-                HomeSection(
-                    title = "Canciones",
-                    type = HomeSectionType.SONGS,
-                    items = songs.map { SearchResult.Song(it) },
-                    titleKey = SectionTitleKeys.SONGS,
-                ),
-            )
-        }
-        if (albums.isNotEmpty()) {
-            add(
-                HomeSection(
-                    title = "Álbumes",
-                    type = HomeSectionType.ALBUMS,
-                    items = albums,
-                    titleKey = SectionTitleKeys.ALBUMS,
-                ),
-            )
-        }
-        if (artists.isNotEmpty()) {
-            add(
-                HomeSection(
-                    title = "Artistas",
-                    type = HomeSectionType.ARTISTS,
-                    items = artists,
-                    titleKey = SectionTitleKeys.ARTISTS,
-                ),
-            )
-        }
-    }
