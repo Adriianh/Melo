@@ -9,9 +9,13 @@
 
 package com.github.adriianh.melo.ui.sidebar
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +23,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,13 +38,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
@@ -56,11 +61,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.github.adriianh.core.domain.model.SidebarPlaylistSort
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_clear_search
@@ -81,6 +97,9 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 private val HeaderActionSize = 40.dp
+private val SortMenuWidth = 196.dp
+private val SortMenuShape = RoundedCornerShape(12.dp)
+private val SortMenuRowShape = RoundedCornerShape(8.dp)
 
 @Composable
 internal fun SidebarPlaylistsSection(
@@ -288,45 +307,109 @@ private fun SidebarSortMenu(
     onDismiss: () -> Unit,
     onSelect: (SidebarPlaylistSort) -> Unit,
 ) {
+    if (!expanded) return
+
     val meloColors = LocalMeloColors.current
+    val accent = MaterialTheme.colorScheme.primary
+    val density = LocalDensity.current
+    val marginPx = with(density) { 6.dp.roundToPx() }
+    val positionProvider = remember(marginPx) { SortMenuPositionProvider(marginPx) }
+    val popupSurface = if (meloColors.isDark) meloColors.menuPopupSurface else meloColors.surface1
+    val popupBorder = if (meloColors.isDark) meloColors.menuPopupBorder else meloColors.borderStrong
+    val hoverColor =
+        if (meloColors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+
     val options =
         listOf(
             SidebarPlaylistSort.RECENT to Res.string.sidebar_sort_recent,
             SidebarPlaylistSort.ALPHABETICAL to Res.string.sidebar_sort_alpha,
             SidebarPlaylistSort.CUSTOM to Res.string.sidebar_sort_custom,
         )
-    DropdownMenu(
-        expanded = expanded,
+
+    Popup(
+        popupPositionProvider = positionProvider,
         onDismissRequest = onDismiss,
-        modifier = Modifier.background(if (meloColors.isDark) meloColors.menuPopupSurface else meloColors.surface1),
+        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
-        options.forEach { (sort, labelRes) ->
-            val selected = sort == currentSort
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = stringResource(labelRes),
-                        style = MeloType.body,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) MaterialTheme.colorScheme.primary else meloColors.textPrimary,
-                    )
-                },
-                trailingIcon =
-                    if (selected) {
-                        {
+        Surface(
+            modifier = Modifier.width(SortMenuWidth),
+            shape = SortMenuShape,
+            color = popupSurface,
+            border = BorderStroke(1.dp, popupBorder),
+            shadowElevation = 12.dp,
+        ) {
+            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                options.forEach { (sort, labelRes) ->
+                    val isSelected = sort == currentSort
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isHovered by interactionSource.collectIsHoveredAsState()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp)
+                                .heightIn(min = 36.dp)
+                                .clip(SortMenuRowShape)
+                                .background(
+                                    when {
+                                        isSelected -> accent.copy(alpha = 0.12f)
+                                        isHovered -> hoverColor
+                                        else -> Color.Transparent
+                                    },
+                                ).hoverable(interactionSource)
+                                .semantics { selected = isSelected }
+                                .clickable(role = Role.RadioButton) { onSelect(sort) }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MeloType.body.copy(fontSize = 13.5.sp),
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) accent else meloColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (isSelected) {
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = accent,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
-                    } else {
-                        null
-                    },
-                onClick = { onSelect(sort) },
-            )
+                    }
+                }
+            }
         }
+    }
+}
+
+private class SortMenuPositionProvider(
+    private val marginPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val x =
+            (anchorBounds.right - popupContentSize.width).coerceIn(
+                marginPx,
+                (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx),
+            )
+        val belowY = anchorBounds.bottom + marginPx
+        val y =
+            if (belowY + popupContentSize.height + marginPx <= windowSize.height) {
+                belowY
+            } else {
+                val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+                (anchorBounds.top - popupContentSize.height - marginPx).coerceIn(marginPx, maxY)
+            }
+        return IntOffset(x, y)
     }
 }
 

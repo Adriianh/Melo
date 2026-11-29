@@ -11,6 +11,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,12 +34,11 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -53,15 +55,25 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.github.adriianh.core.domain.model.MAX_PINNED_PLAYLISTS
 import com.github.adriianh.core.domain.model.PlaylistCoverMode
 import com.github.adriianh.core.domain.model.PlaylistIcon
@@ -90,6 +102,9 @@ import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
 private val CoverShape = RoundedCornerShape(16.dp)
+private val CoverMenuWidth = 224.dp
+private val CoverMenuShape = RoundedCornerShape(12.dp)
+private val CoverMenuRowShape = RoundedCornerShape(8.dp)
 private val WarningAmberColor = Color(0xFFE6A23C)
 
 @Composable
@@ -337,69 +352,169 @@ private fun ChangeCoverButtonWithMenu(
             )
         }
 
-        DropdownMenu(
-            expanded = menuOpen,
-            onDismissRequest = { menuOpen = false },
-            modifier = Modifier.background(if (meloColors.isDark) meloColors.menuPopupSurface else meloColors.surface1),
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.playlist_editor_cover_upload), style = MeloType.body) },
-                leadingIcon = {
-                    Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                },
-                onClick = {
+        if (menuOpen) {
+            CoverActionsContextMenu(
+                hasCustomCover = hasCustomCover,
+                onUploadClick = {
                     menuOpen = false
                     onUploadClick()
                 },
-            )
-            if (onCameraClick != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.playlist_editor_cover_camera), style = MeloType.body) },
-                    leadingIcon = {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                onCameraClick =
+                    onCameraClick?.let { action ->
+                        {
+                            menuOpen = false
+                            action()
+                        }
                     },
-                    onClick = {
-                        menuOpen = false
-                        onCameraClick()
-                    },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.playlist_editor_cover_auto), style = MeloType.body) },
-                leadingIcon = {
-                    Icon(Icons.Default.AutoAwesomeMosaic, contentDescription = null, modifier = Modifier.size(18.dp))
-                },
-                onClick = {
+                onUseAutoCover = {
                     menuOpen = false
                     onUseAutoCover()
                 },
+                onDismiss = { menuOpen = false },
             )
-            if (hasCustomCover) {
-                HorizontalDivider(color = meloColors.menuDivider)
-                val destructive = if (meloColors.isDark) meloColors.menuDestructive else MaterialTheme.colorScheme.error
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(Res.string.playlist_editor_cover_remove),
-                            style = MeloType.body,
-                            color = destructive,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.DeleteOutline,
-                            contentDescription = null,
-                            tint = destructive,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    onClick = {
-                        menuOpen = false
-                        onUseAutoCover()
-                    },
+        }
+    }
+}
+
+@Composable
+private fun CoverActionsContextMenu(
+    hasCustomCover: Boolean,
+    onUploadClick: () -> Unit,
+    onCameraClick: (() -> Unit)?,
+    onUseAutoCover: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val meloColors = LocalMeloColors.current
+    val density = LocalDensity.current
+    val marginPx = with(density) { 6.dp.roundToPx() }
+    val positionProvider = remember(marginPx) { CoverMenuPositionProvider(marginPx) }
+    val popupSurface = if (meloColors.isDark) meloColors.menuPopupSurface else meloColors.surface1
+    val popupBorder = if (meloColors.isDark) meloColors.menuPopupBorder else meloColors.borderStrong
+    val dividerColor = if (meloColors.isDark) meloColors.menuDivider else meloColors.border
+    val destructiveColor =
+        if (meloColors.isDark) meloColors.menuDestructive else MaterialTheme.colorScheme.error
+
+    Popup(
+        popupPositionProvider = positionProvider,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true),
+    ) {
+        Surface(
+            modifier = Modifier.width(CoverMenuWidth),
+            shape = CoverMenuShape,
+            color = popupSurface,
+            border = BorderStroke(1.dp, popupBorder),
+            shadowElevation = 12.dp,
+        ) {
+            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                CoverMenuRow(
+                    label = stringResource(Res.string.playlist_editor_cover_upload),
+                    icon = Icons.Default.Upload,
+                    contentColor = meloColors.textPrimary,
+                    iconTint = meloColors.textSecondary,
+                    onClick = onUploadClick,
                 )
+                if (onCameraClick != null) {
+                    CoverMenuRow(
+                        label = stringResource(Res.string.playlist_editor_cover_camera),
+                        icon = Icons.Default.CameraAlt,
+                        contentColor = meloColors.textPrimary,
+                        iconTint = meloColors.textSecondary,
+                        onClick = onCameraClick,
+                    )
+                }
+                CoverMenuRow(
+                    label = stringResource(Res.string.playlist_editor_cover_auto),
+                    icon = Icons.Default.AutoAwesomeMosaic,
+                    contentColor = meloColors.textPrimary,
+                    iconTint = meloColors.textSecondary,
+                    onClick = onUseAutoCover,
+                )
+                if (hasCustomCover) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        color = dividerColor,
+                    )
+                    CoverMenuRow(
+                        label = stringResource(Res.string.playlist_editor_cover_remove),
+                        icon = Icons.Default.DeleteOutline,
+                        contentColor = destructiveColor,
+                        iconTint = destructiveColor,
+                        onClick = onUseAutoCover,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun CoverMenuRow(
+    label: String,
+    icon: ImageVector,
+    contentColor: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+) {
+    val meloColors = LocalMeloColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val hoverColor =
+        if (meloColors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp)
+                .heightIn(min = 36.dp)
+                .clip(CoverMenuRowShape)
+                .background(if (isHovered) hoverColor else Color.Transparent)
+                .hoverable(interactionSource)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = label,
+            style = MeloType.body.copy(fontSize = 13.5.sp),
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private class CoverMenuPositionProvider(
+    private val marginPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val x =
+            anchorBounds.left.coerceIn(
+                marginPx,
+                (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx),
+            )
+        val belowY = anchorBounds.bottom + marginPx
+        val y =
+            if (belowY + popupContentSize.height + marginPx <= windowSize.height) {
+                belowY
+            } else {
+                val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+                (anchorBounds.top - popupContentSize.height - marginPx).coerceIn(marginPx, maxY)
+            }
+        return IntOffset(x, y)
     }
 }
 
