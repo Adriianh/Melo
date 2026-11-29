@@ -5,6 +5,19 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.SidebarStartupBehavior
+import com.github.adriianh.melo.util.MeloWindowSizeClass
+
+internal enum class NavigationChromeMode {
+    COMPACT_BOTTOM_BAR,
+    SIDEBAR,
+}
+
+internal fun resolveNavigationChromeMode(windowSizeClass: MeloWindowSizeClass): NavigationChromeMode =
+    if (windowSizeClass.isCompact) {
+        NavigationChromeMode.COMPACT_BOTTOM_BAR
+    } else {
+        NavigationChromeMode.SIDEBAR
+    }
 
 internal val SidebarExpandedCardWidth = 256.dp
 internal val SidebarCollapsedCardWidth = 72.dp
