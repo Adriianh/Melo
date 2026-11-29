@@ -177,7 +177,11 @@ internal fun PlaylistEditorDialog(
             if (isCompact) {
                 Modifier.fillMaxSize().statusBarsPadding()
             } else {
-                Modifier.widthIn(max = 760.dp).fillMaxWidth(0.92f).heightIn(max = 720.dp)
+                Modifier
+                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    .widthIn(max = 880.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 760.dp)
             }
 
         Surface(
@@ -185,12 +189,12 @@ internal fun PlaylistEditorDialog(
                 surfaceModifier.onPreviewKeyEvent { ev ->
                     if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     val isPrimaryMod = if (isMacOsPlatform()) ev.isMetaPressed else ev.isCtrlPressed
-                    when {
-                        ev.key == Key.Escape -> {
+                    when (ev.key) {
+                        Key.Escape -> {
                             controller.requestClose()
                             true
                         }
-                        ev.key == Key.Enter && isPrimaryMod && state.step is PlaylistEditorStep.Form -> {
+                        Key.Enter if isPrimaryMod && state.step is PlaylistEditorStep.Form -> {
                             controller.save()
                             true
                         }
