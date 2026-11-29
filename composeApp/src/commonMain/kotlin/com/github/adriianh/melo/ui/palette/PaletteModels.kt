@@ -1,6 +1,7 @@
 package com.github.adriianh.melo.ui.palette
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.github.adriianh.melo.ui.i18n.UiText
 import kotlinx.coroutines.flow.Flow
 
 interface PaletteProvider {
@@ -83,7 +84,7 @@ sealed interface PaletteIcon {
 
 data class ResultAction(
     val id: String,
-    val label: String,
+    val label: UiText,
     val icon: ImageVector,
     val shortcutHint: String? = null,
     val isDestructive: Boolean = false,

@@ -128,6 +128,7 @@ class OnlineMusicPaletteProvider(
             subtitle = subtitle,
             icon = PaletteIcon.Cover(url = artworkUrl, fallback = Icons.Default.Album),
             defaultAction = { callbacks.onOpenAlbum(id, title, artworkUrl, author) },
+            actions = callbacks.albumActionsBuilder(id, title, artworkUrl, author),
             score = score,
             isOnline = true,
         )
@@ -147,6 +148,7 @@ class OnlineMusicPaletteProvider(
             subtitle = subscriberCountText,
             icon = PaletteIcon.Cover(url = artworkUrl, fallback = Icons.Default.Person),
             defaultAction = { callbacks.onOpenArtist(id, name, artworkUrl) },
+            actions = callbacks.artistActionsBuilder(id, name, artworkUrl),
             score = score,
             isOnline = true,
         )
@@ -167,6 +169,7 @@ class OnlineMusicPaletteProvider(
             subtitle = subtitle,
             icon = PaletteIcon.Cover(url = artworkUrl, fallback = Icons.AutoMirrored.Filled.QueueMusic),
             defaultAction = { callbacks.onOpenPlaylist(id, title, artworkUrl, author) },
+            actions = callbacks.playlistActionsBuilder(id, title, artworkUrl, author),
             score = score,
             isOnline = true,
         )

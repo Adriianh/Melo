@@ -114,6 +114,17 @@ enum class CacheSizeLimit(
 }
 
 @Serializable
+data class PaletteRecentEntry(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val subtitle: String? = null,
+    val artworkUrl: String? = null,
+    val useCount: Int = 1,
+    val lastUsedEpochMs: Long = 0L,
+)
+
+@Serializable
 data class Settings(
     val theme: ThemePreset = ThemePreset.DEFAULT,
     val volume: Int = 75,
@@ -213,6 +224,7 @@ data class Settings(
     val dockExpandQueueByDefault: Boolean = false,
     val dockShowSuggestions: Boolean = true,
     val dockCollapsedArtworkMode: DockedCollapsedArtworkMode = DockedCollapsedArtworkMode.COMPACT,
+    val paletteRecents: List<PaletteRecentEntry> = emptyList(),
 ) {
     fun resolvedLyricsFontScale(): Float =
         when (lyricsFontScale) {

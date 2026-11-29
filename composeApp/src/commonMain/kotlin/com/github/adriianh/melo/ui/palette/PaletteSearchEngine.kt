@@ -54,6 +54,7 @@ class PaletteSearchEngine(
     providers: List<PaletteProvider>,
     private val onlineDebounceMs: Long = DEFAULT_ONLINE_DEBOUNCE_MS,
     private val maxItemsPerGroup: Int = DEFAULT_MAX_ITEMS_PER_GROUP,
+    private val frecencyBoost: (ResultKind, String) -> Float = { _, _ -> 0f },
 ) {
     private val localProviders: List<PaletteProvider> = providers.filterNot { it.isRemote }
     private val remoteProviders: List<PaletteProvider> = providers.filter { it.isRemote }
@@ -124,7 +125,10 @@ class PaletteSearchEngine(
     ): PaletteSearchSnapshot {
         val dedupedLocal =
             localResults
-                .sortedByDescending { it.score }
+                .map { result ->
+                    val boost = frecencyBoost(result.kind, result.id)
+                    if (boost > 0f) result.copy(score = result.score + boost) else result
+                }.sortedByDescending { it.score }
                 .distinctBy { it.kind to it.id }
 
         val bestMatch =

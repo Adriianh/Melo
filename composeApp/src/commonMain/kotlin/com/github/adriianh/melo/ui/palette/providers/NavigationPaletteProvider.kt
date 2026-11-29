@@ -8,6 +8,7 @@ import com.github.adriianh.melo.ui.palette.PaletteMatcher
 import com.github.adriianh.melo.ui.palette.PaletteProvider
 import com.github.adriianh.melo.ui.palette.PaletteResult
 import com.github.adriianh.melo.ui.palette.PaletteScope
+import com.github.adriianh.melo.ui.palette.ResultAction
 import com.github.adriianh.melo.ui.palette.ResultKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -29,6 +30,7 @@ data class NavigationPlaylistItem(
     val title: String,
     val subtitle: String? = null,
     val artworkUrl: String? = null,
+    val actions: List<ResultAction> = emptyList(),
     val onOpen: () -> Unit,
 )
 
@@ -108,6 +110,7 @@ class NavigationPaletteProvider(
                     fallback = Icons.AutoMirrored.Filled.QueueMusic,
                 ),
             defaultAction = onOpen,
+            actions = actions,
             score = score,
         )
 }
