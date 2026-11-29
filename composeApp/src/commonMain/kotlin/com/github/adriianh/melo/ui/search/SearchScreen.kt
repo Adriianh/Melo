@@ -59,6 +59,7 @@ fun SearchScreen(
     onPlaylistClick: (String, String, String?, String) -> Unit = { _, _, _, _ -> },
     onArtistClick: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenCompactPalette: (() -> Unit)? = null,
     paddingValues: PaddingValues = PaddingValues(0.dp),
     viewModel: SearchViewModel = koinViewModel(),
     queueViewModel: QueueViewModel = koinViewModel(),
@@ -153,9 +154,14 @@ fun SearchScreen(
             onOpenSettings = onOpenSettings,
             onFocusChanged = { focused ->
                 if (focused) {
-                    isSearchActive = true
-                    if (uiState.query.isNotBlank()) {
-                        viewModel.onQueryChange(uiState.query)
+                    if (onOpenCompactPalette != null) {
+                        focusManager.clearFocus()
+                        onOpenCompactPalette()
+                    } else {
+                        isSearchActive = true
+                        if (uiState.query.isNotBlank()) {
+                            viewModel.onQueryChange(uiState.query)
+                        }
                     }
                 }
             },
