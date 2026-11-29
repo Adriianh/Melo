@@ -185,6 +185,19 @@
     <string name="nav_settings">Ajustes</string>
     <string name="nav_settings_update_available">Ajustes (actualización disponible)</string>
     <string name="sidebar_section_playlists">PLAYLISTS</string>
+    <string name="sidebar_search">Buscar</string>
+    <string name="sidebar_collapse_tooltip">Colapsar barra lateral (%1$s)</string>
+    <string name="sidebar_expand_tooltip">Expandir barra lateral (%1$s)</string>
+    <string name="sidebar_search_tooltip">Buscar (%1$s)</string>
+    <string name="sidebar_nav_landmark">Navegación principal</string>
+    <string name="sidebar_playlists_landmark">Playlists</string>
+    <string name="sidebar_state_expanded">Expandida</string>
+    <string name="sidebar_state_collapsed">Colapsada</string>
+    <string name="sidebar_account_sign_in">Iniciar sesión</string>
+    <string name="sidebar_account_profile">Perfil y cuenta</string>
+    <string name="sidebar_account_theme_light">Cambiar a tema claro</string>
+    <string name="sidebar_account_theme_dark">Cambiar a tema oscuro</string>
+    <string name="sidebar_account_sign_out">Cerrar sesión</string>
 
     <!-- Aplicación -->
     <string name="app_offline_disabled_snackbar">Modo sin conexión desactivado</string>

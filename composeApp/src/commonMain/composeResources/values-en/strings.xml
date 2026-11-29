@@ -185,6 +185,19 @@
     <string name="nav_settings">Settings</string>
     <string name="nav_settings_update_available">Settings (update available)</string>
     <string name="sidebar_section_playlists">PLAYLISTS</string>
+    <string name="sidebar_search">Search</string>
+    <string name="sidebar_collapse_tooltip">Collapse sidebar (%1$s)</string>
+    <string name="sidebar_expand_tooltip">Expand sidebar (%1$s)</string>
+    <string name="sidebar_search_tooltip">Search (%1$s)</string>
+    <string name="sidebar_nav_landmark">Main navigation</string>
+    <string name="sidebar_playlists_landmark">Playlists</string>
+    <string name="sidebar_state_expanded">Expanded</string>
+    <string name="sidebar_state_collapsed">Collapsed</string>
+    <string name="sidebar_account_sign_in">Sign in</string>
+    <string name="sidebar_account_profile">Profile &amp; account</string>
+    <string name="sidebar_account_theme_light">Switch to light theme</string>
+    <string name="sidebar_account_theme_dark">Switch to dark theme</string>
+    <string name="sidebar_account_sign_out">Sign out</string>
 
     <!-- Application -->
     <string name="app_offline_disabled_snackbar">Offline mode turned off</string>
