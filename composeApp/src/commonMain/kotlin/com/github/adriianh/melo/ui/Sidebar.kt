@@ -11,6 +11,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -115,6 +116,16 @@ internal fun MainSidebar(
                 },
             label = "sidebarWidth",
         )
+    val effectiveGlowFactor by animateFloatAsState(
+        targetValue = if (collapsed) 0f else glowFactor,
+        animationSpec =
+            if (effectiveReduceMotion) {
+                snap()
+            } else {
+                tween(durationMillis = WIDTH_ANIM_MS, easing = FastOutSlowInEasing)
+            },
+        label = "sidebarGlowFactor",
+    )
 
     Column(
         modifier =
@@ -137,7 +148,7 @@ internal fun MainSidebar(
                     reduceTransparency = meloColors.reduceTransparency,
                     fallbackSurface = meloColors.surface0,
                     fallbackBorder = meloColors.border,
-                    glowFactor = glowFactor,
+                    glowFactor = effectiveGlowFactor,
                 ),
     ) {
         Crossfade(
