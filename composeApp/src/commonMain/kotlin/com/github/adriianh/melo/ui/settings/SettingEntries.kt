@@ -8,24 +8,36 @@
 
 package com.github.adriianh.melo.ui.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccountProfile
 import com.github.adriianh.core.domain.model.AppLanguage
@@ -410,6 +422,11 @@ internal fun SettingsCategoryEntriesPane(
     SettingsEntriesSections(entries = visibleEntries, modifier = modifier)
 }
 
+private const val SETTING_HIGHLIGHT_BG_ALPHA = 0.18f
+private const val SETTING_HIGHLIGHT_ANIM_MS = 350
+
+internal val LocalHighlightedSettingId = compositionLocalOf<String?> { null }
+
 @Composable
 internal fun SettingsEntriesSections(
     entries: List<SettingEntry>,
@@ -428,15 +445,56 @@ internal fun SettingsEntriesSections(
                         if (index > 0) {
                             SettingsRowDivider()
                         }
-                        entry.content()
+                        HighlightableSettingEntryBox(entryId = entry.id) {
+                            entry.content()
+                        }
                     }
                 }
             } else {
                 sectionEntries.forEach { entry ->
-                    entry.content()
+                    HighlightableSettingEntryBox(entryId = entry.id) {
+                        entry.content()
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HighlightableSettingEntryBox(
+    entryId: String,
+    content: @Composable () -> Unit,
+) {
+    val highlightedId = LocalHighlightedSettingId.current
+    val isHighlighted = highlightedId == entryId
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val highlightColor by animateColorAsState(
+        targetValue =
+            if (isHighlighted) {
+                MaterialTheme.colorScheme.primary.copy(alpha = SETTING_HIGHLIGHT_BG_ALPHA)
+            } else {
+                Color.Transparent
+            },
+        animationSpec = tween(durationMillis = SETTING_HIGHLIGHT_ANIM_MS),
+        label = "settingEntryHighlight",
+    )
+
+    LaunchedEffect(isHighlighted) {
+        if (isHighlighted) {
+            bringIntoViewRequester.bringIntoView()
+        }
+    }
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .clip(RoundedCornerShape(12.dp))
+                .background(highlightColor),
+    ) {
+        content()
     }
 }
 
