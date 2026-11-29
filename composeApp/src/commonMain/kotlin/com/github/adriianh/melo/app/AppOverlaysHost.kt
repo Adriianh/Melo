@@ -23,6 +23,7 @@ import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.repository.OfflineRepository
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.util.MeloVersion
+import com.github.adriianh.melo.ui.SidebarUiState
 import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarHost
 import com.github.adriianh.melo.ui.login.LoginDialog
@@ -130,20 +131,7 @@ private fun PlaylistEditorOverlay(
             is PlaylistEditorTarget.EditLocal -> "local:${target.playlist.id}"
             is PlaylistEditorTarget.EditRemote -> target.playlist.id
         }
-    val pinnedPlaylists =
-        buildList {
-            sidebarState.localPlaylists
-                .filter { it.pinned }
-                .forEach { add(it.pinOrder to PinnedPlaylistSummary("local:${it.id}", it.name, true, it.id)) }
-            sidebarState.playlists.forEach { remote ->
-                val identity = sidebarState.remoteIdentities[remote.id]
-                if (identity?.pinned == true) {
-                    add(identity.pinOrder to PinnedPlaylistSummary(remote.id, remote.title, false, null))
-                }
-            }
-        }.sortedWith(compareBy<Pair<Int, PinnedPlaylistSummary>> { it.first }.thenBy { it.second.title.lowercase() })
-            .map { it.second }
-            .filterNot { it.id == currentEditedId }
+    val pinnedPlaylists = buildPinnedPlaylistSummaries(sidebarState, excludedId = currentEditedId)
 
     PlaylistEditorDialog(
         target = target,
@@ -167,6 +155,52 @@ private fun PlaylistEditorOverlay(
         onDismiss = appState::closePlaylistEditor,
     )
 }
+
+private fun buildPinnedPlaylistSummaries(
+    sidebarState: SidebarUiState,
+    excludedId: String?,
+): List<PinnedPlaylistSummary> =
+    buildList {
+        sidebarState.localPlaylists
+            .filter { it.pinned }
+            .forEach { playlist ->
+                add(
+                    playlist.pinOrder to
+                        PinnedPlaylistSummary(
+                            id = "local:${playlist.id}",
+                            title = playlist.name,
+                            isLocal = true,
+                            localId = playlist.id,
+                            coverMode = playlist.coverMode,
+                            coverUri = playlist.coverUri,
+                            autoArtworks = playlist.artworks,
+                            accent = playlist.accent,
+                            icon = playlist.icon,
+                        ),
+                )
+            }
+        sidebarState.playlists.forEach { remote ->
+            val identity = sidebarState.remoteIdentities[remote.id]
+            if (identity?.pinned == true) {
+                add(
+                    identity.pinOrder to
+                        PinnedPlaylistSummary(
+                            id = remote.id,
+                            title = remote.title,
+                            isLocal = false,
+                            localId = null,
+                            coverMode = identity.coverMode,
+                            coverUri = identity.coverUri,
+                            autoArtworks = listOfNotNull(remote.artworkUrl),
+                            accent = identity.accent,
+                            icon = identity.icon,
+                        ),
+                )
+            }
+        }
+    }.sortedWith(compareBy<Pair<Int, PinnedPlaylistSummary>> { it.first }.thenBy { it.second.title.lowercase() })
+        .map { it.second }
+        .filterNot { it.id == excludedId }
 
 @Composable
 private fun SettingsModalOverlay(

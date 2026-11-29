@@ -34,7 +34,15 @@ data class PinnedPlaylistSummary(
     val title: String,
     val isLocal: Boolean,
     val localId: Long? = null,
-)
+    val coverMode: PlaylistCoverMode = PlaylistCoverMode.AUTO,
+    val coverUri: String? = null,
+    val autoArtworks: List<String> = emptyList(),
+    val accent: PlaylistAccent = PlaylistAccent.Auto,
+    val icon: PlaylistIcon? = null,
+) {
+    val hasCustomCover: Boolean
+        get() = coverMode == PlaylistCoverMode.CUSTOM && !coverUri.isNullOrBlank()
+}
 
 sealed interface PlaylistEditorStep {
     data object Form : PlaylistEditorStep

@@ -2,6 +2,7 @@
     "FunctionNaming",
     "LongMethod",
     "LongParameterList",
+    "TooManyFunctions",
     "ktlint:standard:function-naming",
 )
 
@@ -28,13 +29,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.AutoAwesomeMosaic
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -611,21 +612,16 @@ private fun PinnedPlaylistChipRow(
     val shape = RoundedCornerShape(8.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
                 .background(meloColors.textPrimary.copy(alpha = 0.05f))
                 .border(1.dp, meloColors.border, shape)
-                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     ) {
-        Icon(
-            imageVector = Icons.Default.PushPin,
-            contentDescription = null,
-            tint = meloColors.textMuted,
-            modifier = Modifier.size(13.dp),
-        )
+        PinnedPlaylistThumb(item = item)
         Text(
             text = item.title,
             style = MeloType.labelSmall.copy(fontSize = 12.sp),
@@ -648,6 +644,58 @@ private fun PinnedPlaylistChipRow(
                 tint = meloColors.textMuted,
                 modifier = Modifier.size(14.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun PinnedPlaylistThumb(item: PinnedPlaylistSummary) {
+    val meloColors = LocalMeloColors.current
+    val itemAccent = resolvePlaylistAccentColor(item.accent, MaterialTheme.colorScheme.primary)
+    val thumbShape = RoundedCornerShape(5.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(22.dp)
+                .clip(thumbShape)
+                .background(
+                    if (!item.hasCustomCover && item.icon != null) {
+                        itemAccent.copy(alpha = 0.22f)
+                    } else {
+                        meloColors.surface2
+                    },
+                ),
+    ) {
+        when {
+            item.hasCustomCover ->
+                MeloAsyncImage(url = item.coverUri, contentDescription = null, size = 22.dp, shape = thumbShape)
+
+            item.icon != null ->
+                PlaylistIconGlyph(icon = item.icon, tint = itemAccent, iconSize = 13.dp, emojiSizeSp = 12.sp)
+
+            item.autoArtworks.size > 1 ->
+                PlaylistMosaicCover(
+                    artworks = item.autoArtworks,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = thumbShape,
+                )
+
+            item.autoArtworks.size == 1 ->
+                MeloAsyncImage(
+                    url = item.autoArtworks.first(),
+                    contentDescription = null,
+                    size = 22.dp,
+                    shape = thumbShape,
+                )
+
+            else ->
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    contentDescription = null,
+                    tint = meloColors.textMuted,
+                    modifier = Modifier.size(13.dp),
+                )
         }
     }
 }
