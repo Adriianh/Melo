@@ -12,10 +12,17 @@ import androidx.compose.ui.input.key.type
 
 expect fun isMacOsPlatform(): Boolean
 
-fun isCommandPaletteToggleKey(event: KeyEvent): Boolean {
+fun isCommandPaletteToggleKey(event: KeyEvent): Boolean = isPrimaryShortcutKey(event, Key.K)
+
+fun isSidebarToggleKey(event: KeyEvent): Boolean = isPrimaryShortcutKey(event, Key.B)
+
+private fun isPrimaryShortcutKey(
+    event: KeyEvent,
+    targetKey: Key,
+): Boolean {
     val isValidKey =
         event.type == KeyEventType.KeyDown &&
-            event.key == Key.K &&
+            event.key == targetKey &&
             !event.isAltPressed &&
             !event.isShiftPressed
     val hasPrimaryModifier =
@@ -28,3 +35,5 @@ fun isCommandPaletteToggleKey(event: KeyEvent): Boolean {
 }
 
 fun commandPaletteShortcutLabel(): String = if (isMacOsPlatform()) "⌘K" else "Ctrl+K"
+
+fun sidebarToggleShortcutLabel(): String = if (isMacOsPlatform()) "⌘B" else "Ctrl+B"

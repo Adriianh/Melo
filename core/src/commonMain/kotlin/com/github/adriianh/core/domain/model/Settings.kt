@@ -224,6 +224,8 @@ data class Settings(
     val dockExpandQueueByDefault: Boolean = false,
     val dockShowSuggestions: Boolean = true,
     val dockCollapsedArtworkMode: DockedCollapsedArtworkMode = DockedCollapsedArtworkMode.COMPACT,
+    val sidebarCollapsed: Boolean = false,
+    val sidebarUserPinnedExpanded: Boolean = false,
     val paletteRecents: List<PaletteRecentEntry> = emptyList(),
 ) {
     fun resolvedLyricsFontScale(): Float =
