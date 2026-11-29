@@ -1,0 +1,72 @@
+{
+  "categories": [
+    {
+      "id": "music",
+      "emojis": [
+        { "char": "🎵", "keywords": ["music", "note", "musica", "nota"] },
+        { "char": "🎶", "keywords": ["music", "notes", "melody", "musica", "melodia"] },
+        { "char": "🎧", "keywords": ["headphones", "audio", "auriculares", "cascos"] },
+        { "char": "🎤", "keywords": ["mic", "microphone", "karaoke", "microfono", "cantar"] },
+        { "char": "🎸", "keywords": ["guitar", "rock", "indie", "guitarra"] },
+        { "char": "🎹", "keywords": ["piano", "keys", "jazz", "teclado"] },
+        { "char": "🥁", "keywords": ["drums", "beat", "bateria", "ritmo"] },
+        { "char": "🎷", "keywords": ["sax", "saxophone", "jazz", "saxofon"] },
+        { "char": "🎺", "keywords": ["trumpet", "brass", "trompeta"] },
+        { "char": "🎻", "keywords": ["violin", "classical", "clasica"] },
+        { "char": "💿", "keywords": ["cd", "album", "disc", "disco"] },
+        { "char": "📻", "keywords": ["radio", "retro", "fm"] }
+      ]
+    },
+    {
+      "id": "mood",
+      "emojis": [
+        { "char": "🔥", "keywords": ["fire", "hot", "hype", "fuego", "energia"] },
+        { "char": "⚡", "keywords": ["bolt", "energy", "power", "rayo", "energia"] },
+        { "char": "✨", "keywords": ["sparkles", "magic", "brillo", "especial"] },
+        { "char": "💜", "keywords": ["heart", "purple", "love", "corazon", "amor"] },
+        { "char": "❤️‍🔥", "keywords": ["heart", "passion", "fuego", "pasion"] },
+        { "char": "💔", "keywords": ["sad", "heartbreak", "triste", "desamor"] },
+        { "char": "😌", "keywords": ["chill", "relax", "calm", "tranquilo"] },
+        { "char": "🥳", "keywords": ["party", "celebrate", "fiesta"] },
+        { "char": "🤯", "keywords": ["mindblown", "intense", "intenso"] },
+        { "char": "🌧️", "keywords": ["rain", "melancholy", "lluvia", "triste"] },
+        { "char": "🌙", "keywords": ["moon", "night", "sleep", "noche", "luna"] },
+        { "char": "☀️", "keywords": ["sun", "happy", "morning", "sol", "mañana"] }
+      ]
+    },
+    {
+      "id": "activity",
+      "emojis": [
+        { "char": "🚗", "keywords": ["car", "drive", "roadtrip", "coche", "viaje"] },
+        { "char": "✈️", "keywords": ["plane", "flight", "travel", "avion", "viaje"] },
+        { "char": "🏋️", "keywords": ["gym", "workout", "fitness", "entrenar"] },
+        { "char": "🏃", "keywords": ["run", "running", "cardio", "correr"] },
+        { "char": "🚴", "keywords": ["bike", "cycling", "bici", "ciclismo"] },
+        { "char": "☕", "keywords": ["coffee", "cafe", "study", "foco", "estudio"] },
+        { "char": "📚", "keywords": ["study", "books", "focus", "leer", "estudio"] },
+        { "char": "🎮", "keywords": ["gaming", "games", "videojuegos", "jugar"] },
+        { "char": "💻", "keywords": ["code", "work", "focus", "trabajo", "programar"] },
+        { "char": "🍳", "keywords": ["cooking", "kitchen", "cocinar"] },
+        { "char": "🪩", "keywords": ["disco", "dance", "club", "baile", "fiesta"] },
+        { "char": "🧘", "keywords": ["yoga", "meditate", "zen", "relax"] }
+      ]
+    },
+    {
+      "id": "nature_symbols",
+      "emojis": [
+        { "char": "🌊", "keywords": ["wave", "ocean", "beach", "mar", "playa"] },
+        { "char": "🌴", "keywords": ["palm", "summer", "tropical", "verano"] },
+        { "char": "🏔️", "keywords": ["mountain", "nature", "montaña"] },
+        { "char": "🌸", "keywords": ["flower", "spring", "flor", "primavera"] },
+        { "char": "🌌", "keywords": ["galaxy", "space", "ambient", "espacio"] },
+        { "char": "🚀", "keywords": ["rocket", "launch", "cohete"] },
+        { "char": "👑", "keywords": ["crown", "top", "best", "corona", "favoritas"] },
+        { "char": "💎", "keywords": ["diamond", "gem", "diamante", "joyas"] },
+        { "char": "🌈", "keywords": ["rainbow", "color", "arcoiris"] },
+        { "char": "⭐", "keywords": ["star", "favorite", "estrella"] },
+        { "char": "🎯", "keywords": ["target", "focus", "objetivo"] },
+        { "char": "🕶️", "keywords": ["cool", "vibes", "gafas", "estilo"] }
+      ]
+    }
+  ]
+}

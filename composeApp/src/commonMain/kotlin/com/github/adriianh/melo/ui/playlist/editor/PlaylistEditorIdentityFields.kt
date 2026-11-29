@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,20 +27,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,8 +64,6 @@ import com.github.adriianh.core.domain.model.PlaylistIcon
 import com.github.adriianh.core.domain.model.PlaylistTag
 import com.github.adriianh.core.domain.model.PlaylistTagGroup
 import com.github.adriianh.melo.resources.Res
-import com.github.adriianh.melo.resources.common_action_cancel
-import com.github.adriianh.melo.resources.common_action_save
 import com.github.adriianh.melo.resources.playlist_editor_accent_auto
 import com.github.adriianh.melo.resources.playlist_editor_accent_custom
 import com.github.adriianh.melo.resources.playlist_editor_accent_label
@@ -87,8 +75,6 @@ import com.github.adriianh.melo.resources.playlist_editor_destination_youtube
 import com.github.adriianh.melo.resources.playlist_editor_icon_label
 import com.github.adriianh.melo.resources.playlist_editor_icon_more
 import com.github.adriianh.melo.resources.playlist_editor_icon_none
-import com.github.adriianh.melo.resources.playlist_editor_icon_tab_emojis
-import com.github.adriianh.melo.resources.playlist_editor_icon_tab_icons
 import com.github.adriianh.melo.resources.playlist_editor_name_duplicate_warning
 import com.github.adriianh.melo.resources.playlist_editor_name_label
 import com.github.adriianh.melo.resources.playlist_editor_name_placeholder
@@ -367,12 +353,14 @@ internal fun PlaylistAccentAndIconPickers(
     accent: PlaylistAccent,
     icon: PlaylistIcon?,
     resolvedAccent: Color,
+    isCompact: Boolean = false,
     onSelectAccent: (PlaylistAccent) -> Unit,
     onSelectIcon: (PlaylistIcon?) -> Unit,
 ) {
     val meloColors = LocalMeloColors.current
-    var showCustomColorDialog by remember { mutableStateOf(false) }
-    var showMoreIconsDialog by remember { mutableStateOf(false) }
+    var showCustomColorPicker by remember { mutableStateOf(false) }
+    var accentBeforePicker by remember { mutableStateOf<PlaylistAccent?>(null) }
+    var showMoreIconsPicker by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -416,34 +404,63 @@ internal fun PlaylistAccentAndIconPickers(
                 }
                 val customLabel = stringResource(Res.string.playlist_editor_accent_custom)
                 val isCustom = accent is PlaylistAccent.Custom
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(if (isCustom) resolvedAccent else Color.Transparent)
-                            .drawBehind {
-                                drawCircle(
-                                    color = if (isCustom) Color.White else meloColors.textMuted.copy(alpha = 0.6f),
-                                    style =
-                                        Stroke(
-                                            width = if (isCustom) 2.dp.toPx() else 1.2.dp.toPx(),
-                                            pathEffect =
-                                                if (isCustom) null else PathEffect.dashPathEffect(floatArrayOf(6f, 5f)),
-                                        ),
-                                )
-                            }.semantics {
-                                contentDescription = customLabel
-                                selected = isCustom
-                            }.clickable(role = Role.RadioButton) { showCustomColorDialog = true },
-                ) {
-                    Icon(
-                        imageVector = if (isCustom) Icons.Default.Check else Icons.Default.Add,
-                        contentDescription = null,
-                        tint = if (isCustom) Color.Black else meloColors.textSecondary,
-                        modifier = Modifier.size(16.dp),
-                    )
+                Box {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(if (isCustom) resolvedAccent else Color.Transparent)
+                                .drawBehind {
+                                    drawCircle(
+                                        color = if (isCustom) Color.White else meloColors.textMuted.copy(alpha = 0.6f),
+                                        style =
+                                            Stroke(
+                                                width = if (isCustom) 2.dp.toPx() else 1.2.dp.toPx(),
+                                                pathEffect =
+                                                    if (isCustom) {
+                                                        null
+                                                    } else {
+                                                        PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
+                                                    },
+                                            ),
+                                    )
+                                }.semantics {
+                                    contentDescription = customLabel
+                                    selected = isCustom
+                                }.clickable(role = Role.RadioButton) {
+                                    accentBeforePicker = accent
+                                    showCustomColorPicker = true
+                                },
+                    ) {
+                        Icon(
+                            imageVector = if (isCustom) Icons.Default.Check else Icons.Default.Add,
+                            contentDescription = null,
+                            tint = if (isCustom) Color.Black else meloColors.textSecondary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+
+                    if (showCustomColorPicker) {
+                        PlaylistColorPickerPopover(
+                            initialColor = resolvedAccent,
+                            isCompact = isCompact,
+                            onPreviewColor = { color ->
+                                onSelectAccent(PlaylistAccent.Custom(color.toArgb().toLong() and 0xFFFFFFFFL))
+                            },
+                            onConfirm = { color ->
+                                onSelectAccent(PlaylistAccent.Custom(color.toArgb().toLong() and 0xFFFFFFFFL))
+                                accentBeforePicker = null
+                                showCustomColorPicker = false
+                            },
+                            onDismiss = {
+                                accentBeforePicker?.let(onSelectAccent)
+                                accentBeforePicker = null
+                                showCustomColorPicker = false
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -492,51 +509,44 @@ internal fun PlaylistAccentAndIconPickers(
                 val isExtraSelected =
                     icon is PlaylistIcon.Emoji ||
                         (icon is PlaylistIcon.Vector && PLAYLIST_QUICK_ICONS.none { it.id == icon.id })
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .heightIn(min = 38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isExtraSelected) resolvedAccent.copy(alpha = 0.16f) else Color.Transparent)
-                            .border(
-                                width = 1.dp,
-                                color = if (isExtraSelected) resolvedAccent else meloColors.borderStrong,
-                                shape = RoundedCornerShape(10.dp),
-                            ).clickable { showMoreIconsDialog = true }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = if (icon is PlaylistIcon.Emoji) "${icon.value} $moreLabel" else moreLabel,
-                        style = MeloType.labelSmall.copy(fontSize = 12.5.sp),
-                        color = if (isExtraSelected) resolvedAccent else meloColors.textSecondary,
-                    )
+                Box {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .heightIn(min = 38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isExtraSelected) resolvedAccent.copy(alpha = 0.16f) else Color.Transparent,
+                                ).border(
+                                    width = 1.dp,
+                                    color = if (isExtraSelected) resolvedAccent else meloColors.borderStrong,
+                                    shape = RoundedCornerShape(10.dp),
+                                ).clickable { showMoreIconsPicker = true }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = if (icon is PlaylistIcon.Emoji) "${icon.value} $moreLabel" else moreLabel,
+                            style = MeloType.labelSmall.copy(fontSize = 12.5.sp),
+                            color = if (isExtraSelected) resolvedAccent else meloColors.textSecondary,
+                        )
+                    }
+
+                    if (showMoreIconsPicker) {
+                        PlaylistIconPickerPopover(
+                            selectedIcon = icon,
+                            accent = resolvedAccent,
+                            isCompact = isCompact,
+                            onSelect = { chosen ->
+                                onSelectIcon(chosen)
+                                showMoreIconsPicker = false
+                            },
+                            onDismiss = { showMoreIconsPicker = false },
+                        )
+                    }
                 }
             }
         }
-    }
-
-    if (showCustomColorDialog) {
-        CustomAccentColorDialog(
-            initialColor = resolvedAccent,
-            onConfirm = { color ->
-                onSelectAccent(PlaylistAccent.Custom(color.toArgb().toLong() and 0xFFFFFFFFL))
-                showCustomColorDialog = false
-            },
-            onDismiss = { showCustomColorDialog = false },
-        )
-    }
-
-    if (showMoreIconsDialog) {
-        MoreIconsAndEmojiDialog(
-            selectedIcon = icon,
-            accent = resolvedAccent,
-            onSelect = { chosen ->
-                onSelectIcon(chosen)
-                showMoreIconsDialog = false
-            },
-            onDismiss = { showMoreIconsDialog = false },
-        )
     }
 }
 
@@ -609,163 +619,4 @@ private fun IconOptionTile(
     ) {
         content()
     }
-}
-
-@Composable
-private fun CustomAccentColorDialog(
-    initialColor: Color,
-    onConfirm: (Color) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val meloColors = LocalMeloColors.current
-    var red by remember { mutableFloatStateOf(initialColor.red) }
-    var green by remember { mutableFloatStateOf(initialColor.green) }
-    var blue by remember { mutableFloatStateOf(initialColor.blue) }
-    val previewColor = Color(red, green, blue, 1f)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = meloColors.surface1,
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(
-                text = stringResource(Res.string.playlist_editor_accent_custom),
-                style = MeloType.titleMedium,
-                color = meloColors.textPrimary,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(previewColor)
-                            .border(1.dp, meloColors.border, RoundedCornerShape(12.dp)),
-                )
-                ColorChannelSlider("R", red, Color(0xFFEF4444)) { red = it }
-                ColorChannelSlider("G", green, Color(0xFF22C55E)) { green = it }
-                ColorChannelSlider("B", blue, Color(0xFF3B82F6)) { blue = it }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(previewColor) }) {
-                Text(stringResource(Res.string.common_action_save), color = previewColor)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.common_action_cancel), color = meloColors.textSecondary)
-            }
-        },
-    )
-}
-
-@Composable
-private fun ColorChannelSlider(
-    label: String,
-    value: Float,
-    color: Color,
-    onChange: (Float) -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(text = label, style = MeloType.labelSmall, color = color)
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            colors = SliderDefaults.colors(thumbColor = color, activeTrackColor = color),
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MoreIconsAndEmojiDialog(
-    selectedIcon: PlaylistIcon?,
-    accent: Color,
-    onSelect: (PlaylistIcon) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val meloColors = LocalMeloColors.current
-    var tabIndex by remember { mutableIntStateOf(if (selectedIcon is PlaylistIcon.Emoji) 1 else 0) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = meloColors.surface1,
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(
-                text = stringResource(Res.string.playlist_editor_icon_label),
-                style = MeloType.titleMedium,
-                color = meloColors.textPrimary,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryTabRow(
-                    selectedTabIndex = tabIndex,
-                    containerColor = Color.Transparent,
-                    contentColor = accent,
-                ) {
-                    Tab(
-                        selected = tabIndex == 0,
-                        onClick = { tabIndex = 0 },
-                        text = { Text(stringResource(Res.string.playlist_editor_icon_tab_icons)) },
-                    )
-                    Tab(
-                        selected = tabIndex == 1,
-                        onClick = { tabIndex = 1 },
-                        text = { Text(stringResource(Res.string.playlist_editor_icon_tab_emojis)) },
-                    )
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (tabIndex == 0) {
-                        PLAYLIST_ALL_ICONS.forEach { option ->
-                            val isSelected = selectedIcon is PlaylistIcon.Vector && selectedIcon.id == option.id
-                            IconOptionTile(
-                                label = stringResource(option.labelRes),
-                                isSelected = isSelected,
-                                accent = accent,
-                                onClick = { onSelect(PlaylistIcon.Vector(option.id)) },
-                            ) {
-                                Icon(
-                                    imageVector = option.icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) accent else meloColors.textSecondary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    } else {
-                        PLAYLIST_EMOJI_OPTIONS.forEach { emoji ->
-                            val isSelected = selectedIcon is PlaylistIcon.Emoji && selectedIcon.value == emoji
-                            IconOptionTile(
-                                label = emoji,
-                                isSelected = isSelected,
-                                accent = accent,
-                                onClick = { onSelect(PlaylistIcon.Emoji(emoji)) },
-                            ) {
-                                Text(text = emoji, fontSize = 18.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.common_action_cancel), color = meloColors.textSecondary)
-            }
-        },
-    )
 }

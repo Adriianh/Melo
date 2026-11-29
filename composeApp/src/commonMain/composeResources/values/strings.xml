@@ -261,6 +261,9 @@
     <string name="playlist_editor_icon_more">Más…</string>
     <string name="playlist_editor_icon_tab_icons">Iconos</string>
     <string name="playlist_editor_icon_tab_emojis">Emojis</string>
+    <string name="playlist_editor_icon_search_placeholder">Buscar icono o emoji…</string>
+    <string name="playlist_editor_custom_emoji_placeholder">Pega o escribe tu emoji…</string>
+    <string name="playlist_editor_custom_emoji_apply">Usar</string>
     <string name="playlist_editor_pin_label">Fijar en la barra lateral</string>
     <string name="playlist_editor_pin_count">%1$d/%2$d fijadas</string>
     <string name="playlist_editor_pin_limit_hint">%1$d/%2$d fijadas. Quita una para fijar esta.</string>

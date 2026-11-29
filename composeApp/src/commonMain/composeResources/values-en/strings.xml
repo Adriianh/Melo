@@ -261,6 +261,9 @@
     <string name="playlist_editor_icon_more">More…</string>
     <string name="playlist_editor_icon_tab_icons">Icons</string>
     <string name="playlist_editor_icon_tab_emojis">Emojis</string>
+    <string name="playlist_editor_icon_search_placeholder">Search icon or emoji…</string>
+    <string name="playlist_editor_custom_emoji_placeholder">Paste or type your emoji…</string>
+    <string name="playlist_editor_custom_emoji_apply">Use</string>
     <string name="playlist_editor_pin_label">Pin to sidebar</string>
     <string name="playlist_editor_pin_count">%1$d/%2$d pinned</string>
     <string name="playlist_editor_pin_limit_hint">%1$d/%2$d pinned. Unpin one to pin this.</string>
