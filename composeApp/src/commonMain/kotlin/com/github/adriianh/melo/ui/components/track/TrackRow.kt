@@ -54,6 +54,7 @@ import com.github.adriianh.melo.resources.a11y_not_selected
 import com.github.adriianh.melo.resources.a11y_now_playing
 import com.github.adriianh.melo.resources.a11y_selected
 import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
+import com.github.adriianh.melo.ui.components.drag.desktopTrackDragSource
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -108,7 +109,10 @@ fun TrackRow(
                 .alpha(if (isEnabled) 1f else 0.45f)
                 .background(backgroundColor)
                 .hoverable(hoverSource)
-                .onGloballyPositioned { rowBounds = it.boundsInWindow() }
+                .desktopTrackDragSource(
+                    track = track,
+                    enabled = isDesktop && isEnabled && !isSelectionMode,
+                ).onGloballyPositioned { rowBounds = it.boundsInWindow() }
                 .songMenuRightClick(
                     enabled = isEnabled && !isSelectionMode && hasContextMenu,
                     onOpenMenu = { anchor ->

@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +69,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -98,6 +101,8 @@ import com.github.adriianh.melo.resources.sidebar_playlist_playing_a11y
 import com.github.adriianh.melo.resources.sidebar_playlist_reorder_a11y
 import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
 import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
+import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
+import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistIconGlyph
 import com.github.adriianh.melo.ui.playlist.editor.resolvePlaylistAccentColor
 import com.github.adriianh.melo.util.LocalMeloColors
@@ -222,6 +227,13 @@ internal fun SidebarPlaylistItemRow(
     val playingLabel = stringResource(Res.string.sidebar_playlist_playing_a11y)
     val moreLabel = stringResource(Res.string.a11y_more_options)
     val reorderLabel = stringResource(Res.string.sidebar_playlist_reorder_a11y)
+    val dragController = LocalTrackDragController.current
+    val acceptsDrop = entry.isLocal || entry.isLikedMusic || entry.isEditable
+    val isDropHovered = dragController?.state?.hoveredTargetId == entry.id
+
+    DisposableEffect(dragController, entry.id) {
+        onDispose { dragController?.unregisterTarget(entry.id) }
+    }
 
     Box(modifier = modifier.fillMaxWidth()) {
         SidebarTooltip(text = entry.title, anchor = TooltipAnchorPosition.End) {
@@ -232,12 +244,28 @@ internal fun SidebarPlaylistItemRow(
                     Modifier
                         .fillMaxWidth()
                         .height(SidebarNavItemHeight)
-                        .clip(SidebarPlaylistRowShape)
+                        .onGloballyPositioned { coords ->
+                            dragController?.registerTarget(
+                                TrackDropTarget(
+                                    id = entry.id,
+                                    title = entry.title,
+                                    boundsInRoot = coords.boundsInRoot(),
+                                    acceptsDrop = acceptsDrop,
+                                ),
+                            )
+                        }.clip(SidebarPlaylistRowShape)
                         .background(
                             when {
+                                isDropHovered -> itemAccent.copy(alpha = 0.22f)
                                 isPlaying -> itemAccent.copy(alpha = 0.12f)
                                 isHovered || menuOpen -> meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
                                 else -> Color.Transparent
+                            },
+                        ).then(
+                            if (isDropHovered) {
+                                Modifier.border(1.5.dp, itemAccent, SidebarPlaylistRowShape)
+                            } else {
+                                Modifier
                             },
                         ).sidebarFocusRing(isFocused, itemAccent, SidebarPlaylistRowShape)
                         .hoverable(interactionSource)
