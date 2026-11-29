@@ -1,0 +1,289 @@
+@file:Suppress(
+    "FunctionNaming",
+    "LongParameterList",
+    "ktlint:standard:function-naming",
+)
+
+package com.github.adriianh.melo.app
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.update.AppRelease
+import com.github.adriianh.core.domain.repository.OfflineRepository
+import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
+import com.github.adriianh.core.util.MeloVersion
+import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarHost
+import com.github.adriianh.melo.ui.login.LoginDialog
+import com.github.adriianh.melo.ui.login.LoginViewModel
+import com.github.adriianh.melo.ui.navigation.ScreenRoute
+import com.github.adriianh.melo.ui.palette.CommandPaletteHost
+import com.github.adriianh.melo.ui.player.NowPlayingScreen
+import com.github.adriianh.melo.ui.player.PlayerViewModel
+import com.github.adriianh.melo.ui.player.components.NowPlayingLyricsConfig
+import com.github.adriianh.melo.ui.settings.ChangelogDialog
+import com.github.adriianh.melo.ui.settings.SettingsCategory
+import com.github.adriianh.melo.ui.settings.SettingsModal
+import com.github.adriianh.melo.ui.settings.UpdateViewModel
+import com.github.adriianh.melo.ui.settings.rememberSettingsActions
+import com.github.adriianh.melo.util.MeloMotion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun AppOverlaysHost(
+    titleBar: @Composable () -> Unit,
+    appState: AppState,
+    overlayState: AppOverlayState,
+    coroutineScope: CoroutineScope,
+    playerViewModel: PlayerViewModel,
+    loginViewModel: LoginViewModel,
+    updateViewModel: UpdateViewModel,
+    updateSettingsUseCase: UpdateSettingsUseCase,
+    offlineRepository: OfflineRepository,
+    onToggleTheme: () -> Unit,
+) {
+    NowPlayingOverlay(
+        titleBar = titleBar,
+        appState = appState,
+        settings = overlayState.settings,
+        coroutineScope = coroutineScope,
+        updateSettingsUseCase = updateSettingsUseCase,
+    )
+
+    LoginOrChangelogOverlay(
+        appState = appState,
+        postUpdateRelease = overlayState.postUpdateRelease,
+        loginViewModel = loginViewModel,
+        updateViewModel = updateViewModel,
+        coroutineScope = coroutineScope,
+        updateSettingsUseCase = updateSettingsUseCase,
+    )
+
+    if (appState.showSettingsSheet) {
+        SettingsModalOverlay(
+            appState = appState,
+            overlayState = overlayState,
+            coroutineScope = coroutineScope,
+            loginViewModel = loginViewModel,
+            updateSettingsUseCase = updateSettingsUseCase,
+            offlineRepository = offlineRepository,
+        )
+    }
+
+    if (appState.showCommandPalette) {
+        AppCommandPaletteOverlay(
+            appState = appState,
+            overlayState = overlayState,
+            coroutineScope = coroutineScope,
+            playerViewModel = playerViewModel,
+            updateViewModel = updateViewModel,
+            updateSettingsUseCase = updateSettingsUseCase,
+            onToggleTheme = onToggleTheme,
+        )
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        MeloSnackbarHost(state = appState.snackbarState)
+    }
+}
+
+@Composable
+private fun SettingsModalOverlay(
+    appState: AppState,
+    overlayState: AppOverlayState,
+    coroutineScope: CoroutineScope,
+    loginViewModel: LoginViewModel,
+    updateSettingsUseCase: UpdateSettingsUseCase,
+    offlineRepository: OfflineRepository,
+) {
+    val settingsActions =
+        rememberSettingsActions(
+            coroutineScope = coroutineScope,
+            updateSettingsUseCase = updateSettingsUseCase,
+            offlineRepository = offlineRepository,
+            loginViewModel = loginViewModel,
+            snackbarState = appState.snackbarState,
+            onOpenLogin = {
+                appState.showSettingsSheet = false
+                appState.showLoginDialog = true
+            },
+            onLogout = {
+                appState.showSettingsSheet = false
+                loginViewModel.logout()
+            },
+        )
+    SettingsModal(
+        settings = overlayState.settings,
+        isLoggedIn = !overlayState.settings.sessionCookies.isNullOrBlank(),
+        profiles = overlayState.loginState.profiles,
+        activePageId = overlayState.loginState.activePageId,
+        isLoadingProfiles = overlayState.loginState.isLoadingProfiles,
+        isSwitchingProfile = overlayState.loginState.isSwitchingProfile,
+        profilesError = overlayState.loginState.profilesError,
+        actions = settingsActions,
+        initialCategory = appState.settingsInitialCategory,
+        highlightedSettingId = appState.highlightedSettingId,
+        onDismiss = appState::closeSettings,
+    )
+}
+
+@Composable
+private fun NowPlayingOverlay(
+    titleBar: @Composable () -> Unit,
+    appState: AppState,
+    settings: Settings,
+    coroutineScope: CoroutineScope,
+    updateSettingsUseCase: UpdateSettingsUseCase,
+) {
+    AnimatedVisibility(
+        visible = appState.isNowPlayingExpanded,
+        enter =
+            slideInVertically(initialOffsetY = { it }, animationSpec = MeloMotion.slow()) +
+                fadeIn(animationSpec = MeloMotion.medium()),
+        exit =
+            slideOutVertically(targetOffsetY = { it }, animationSpec = MeloMotion.slow()) +
+                fadeOut(animationSpec = MeloMotion.medium()),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        NowPlayingScreen(
+            titleBar = titleBar,
+            blurEnabled = settings.nowPlayingBlur,
+            blurIntensity = settings.nowPlayingBlurIntensity,
+            backdropScrim = settings.nowPlayingBackdropScrim,
+            reduceMotion = settings.reduceMotion,
+            artworkCornerRadiusDp = settings.resolvedArtworkCornerRadiusDp(),
+            initialPanel = settings.nowPlayingInitialPanel,
+            showRemainingTime = settings.playerShowRemainingTime,
+            onToggleShowRemainingTime = {
+                coroutineScope.launch {
+                    updateSettingsUseCase { current ->
+                        current.copy(playerShowRemainingTime = !current.playerShowRemainingTime)
+                    }
+                }
+            },
+            lyricsConfig = settings.toNowPlayingLyricsConfig(),
+            idleHideDelayMs = settings.resolvedFullscreenIdleHideDelayMs(),
+            keepScreenOn = settings.nowPlayingKeepScreenOn,
+            onCollapse = { appState.isNowPlayingExpanded = false },
+            onArtistClick = { id -> appState.navigateFromOverlay(ScreenRoute.Artist(id)) },
+            onAlbumClick = { id -> appState.navigateFromOverlay(ScreenRoute.Album(id)) },
+            onAlbumWithArtistClick = { album, artist ->
+                appState.navigateFromOverlay(ScreenRoute.Album(id = album, title = album, author = artist))
+            },
+            onPlaylistClick = { id -> appState.navigateFromOverlay(ScreenRoute.Playlist(id)) },
+        )
+    }
+}
+
+@Composable
+private fun LoginOrChangelogOverlay(
+    appState: AppState,
+    postUpdateRelease: AppRelease?,
+    loginViewModel: LoginViewModel,
+    updateViewModel: UpdateViewModel,
+    coroutineScope: CoroutineScope,
+    updateSettingsUseCase: UpdateSettingsUseCase,
+) {
+    if (appState.showLoginDialog) {
+        LoginDialog(
+            viewModel = loginViewModel,
+            onDismiss = { appState.showLoginDialog = false },
+        )
+    } else {
+        postUpdateRelease?.let { release ->
+            ChangelogDialog(
+                release = release,
+                isInstalledVersion = true,
+                onDismiss = {
+                    updateViewModel.dismissPostUpdateChangelog()
+                    coroutineScope.launch {
+                        updateSettingsUseCase { current ->
+                            current.copy(
+                                lastSeenVersion = MeloVersion.CURRENT,
+                                pendingPostUpdateVersion = null,
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppCommandPaletteOverlay(
+    appState: AppState,
+    overlayState: AppOverlayState,
+    coroutineScope: CoroutineScope,
+    playerViewModel: PlayerViewModel,
+    updateViewModel: UpdateViewModel,
+    updateSettingsUseCase: UpdateSettingsUseCase,
+    onToggleTheme: () -> Unit,
+) {
+    CommandPaletteHost(
+        settings = overlayState.settings,
+        updateState = overlayState.updateState,
+        isLoggedIn = !overlayState.settings.sessionCookies.isNullOrBlank(),
+        isDarkTheme = overlayState.isDarkTheme,
+        isOfflineMode = overlayState.isOfflineMode,
+        hasTrack = overlayState.hasTrack,
+        isPlaying = overlayState.isPlaying,
+        isCompact = overlayState.isCompact,
+        appScope = coroutineScope,
+        playerViewModel = playerViewModel,
+        onSelectTab = appState::selectTabFromOverlay,
+        onOpenAlbum = { id, title, artwork, author ->
+            appState.navigateFromOverlay(ScreenRoute.Album(id, title, artwork, author))
+        },
+        onOpenArtist = { id, name, artwork ->
+            appState.navigateFromOverlay(ScreenRoute.Artist(id, name, artwork))
+        },
+        onOpenPlaylist = { id, title, artwork, author ->
+            appState.navigateFromOverlay(ScreenRoute.Playlist(id, title, artwork, author))
+        },
+        onOpenSettings = appState::openSettings,
+        onOpenNowPlaying = appState::openNowPlaying,
+        onToggleTheme = onToggleTheme,
+        onToggleOfflineMode = {
+            coroutineScope.launch {
+                updateSettingsUseCase { current -> current.copy(offlineMode = !current.offlineMode) }
+            }
+        },
+        onCheckUpdates = {
+            updateViewModel.checkForUpdates(overlayState.settings.updateChannel)
+            appState.openSettings(category = SettingsCategory.UPDATES)
+        },
+        onDismiss = { appState.showCommandPalette = false },
+    )
+}
+
+internal fun Settings.toNowPlayingLyricsConfig(): NowPlayingLyricsConfig =
+    NowPlayingLyricsConfig(
+        blurEnabled = lyricsBlurEnabled,
+        activeLineZoom = lyricsActiveLineZoom,
+        fontScaleFactor = resolvedLyricsFontScale(),
+        lineSpacingDp = resolvedLyricsLineSpacingDp(),
+        activeLineWeight = lyricsActiveLineWeight,
+        inactiveOpacity = resolvedLyricsInactiveOpacity(),
+        alignment = lyricsAlignment,
+        activeLineColor = lyricsActiveLineColor,
+        anchorPosition = lyricsAnchorPosition,
+        syncOffsetMs = lyricsSyncOffsetMs,
+        showSourceBadge = lyricsShowSourceBadge,
+        showInstrumentalBreaks = lyricsShowInstrumentalBreaks,
+        showCompactPreviewLine = lyricsShowCompactPreviewLine,
+        autoResumeDelayMs = resolvedLyricsAutoResumeDelayMs(),
+        keepSyncButtonOnIdle = lyricsKeepSyncButtonOnIdle,
+    )

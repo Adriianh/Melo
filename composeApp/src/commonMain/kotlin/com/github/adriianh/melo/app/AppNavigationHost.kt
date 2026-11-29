@@ -1,0 +1,134 @@
+@file:Suppress(
+    "FunctionNaming",
+    "ktlint:standard:function-naming",
+)
+
+package com.github.adriianh.melo.app
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
+import com.github.adriianh.melo.ui.detail.AlbumDetailScreen
+import com.github.adriianh.melo.ui.detail.ArtistDetailScreen
+import com.github.adriianh.melo.ui.detail.PlaylistDetailScreen
+import com.github.adriianh.melo.ui.home.HomeScreen
+import com.github.adriianh.melo.ui.library.LibraryScreen
+import com.github.adriianh.melo.ui.navigation.ScreenRoute
+import com.github.adriianh.melo.ui.search.SearchScreen
+
+@Composable
+internal fun AppNavigationHost(
+    currentScreen: ScreenRoute,
+    isCompact: Boolean,
+    paddingValues: PaddingValues,
+    appState: AppState,
+) {
+    when (currentScreen) {
+        ScreenRoute.Home -> AppHomeRoute(paddingValues = paddingValues, appState = appState)
+        ScreenRoute.Search ->
+            AppSearchRoute(
+                isCompact = isCompact,
+                paddingValues = paddingValues,
+                appState = appState,
+            )
+        ScreenRoute.Library -> AppLibraryRoute(paddingValues = paddingValues, appState = appState)
+        is ScreenRoute.Album ->
+            AlbumDetailScreen(
+                albumId = currentScreen.id,
+                initialTitle = currentScreen.title,
+                initialArtwork = currentScreen.artwork,
+                initialAuthor = currentScreen.author,
+                bottomPadding = paddingValues,
+                onBack = appState::navigateBack,
+                onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id = id, name = id)) },
+                onAlbumClick = { id -> appState.navigateTo(ScreenRoute.Album(id)) },
+            )
+        is ScreenRoute.Playlist ->
+            PlaylistDetailScreen(
+                playlistId = currentScreen.id,
+                initialTitle = currentScreen.title,
+                initialArtwork = currentScreen.artwork,
+                initialAuthor = currentScreen.author,
+                bottomPadding = paddingValues,
+                onBack = appState::navigateBack,
+                onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },
+                onAlbumClick = { id -> appState.navigateTo(ScreenRoute.Album(id)) },
+                onAlbumWithArtistClick = { album, artist ->
+                    appState.navigateTo(ScreenRoute.Album(id = album, title = album, author = artist))
+                },
+            )
+        is ScreenRoute.Artist ->
+            ArtistDetailScreen(
+                artistId = currentScreen.id,
+                initialName = currentScreen.name,
+                initialArtwork = currentScreen.artwork,
+                bottomPadding = paddingValues,
+                onBack = appState::navigateBack,
+                onAlbumClick = { id, title, artwork, author ->
+                    appState.navigateTo(ScreenRoute.Album(id, title, artwork, author))
+                },
+                onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },
+                onPlaylistClick = { id, title, artwork, author ->
+                    appState.navigateTo(ScreenRoute.Playlist(id, title, artwork, author))
+                },
+            )
+    }
+}
+
+@Composable
+private fun AppHomeRoute(
+    paddingValues: PaddingValues,
+    appState: AppState,
+) {
+    HomeScreen(
+        onAlbumClick = { id, title, artwork, author ->
+            appState.navigateTo(ScreenRoute.Album(id, title, artwork, author))
+        },
+        onPlaylistClick = { id, title, artwork, author ->
+            appState.navigateTo(ScreenRoute.Playlist(id, title, artwork, author))
+        },
+        onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },
+        onOpenSettings = { appState.showSettingsSheet = true },
+        paddingValues = paddingValues,
+    )
+}
+
+@Composable
+private fun AppSearchRoute(
+    isCompact: Boolean,
+    paddingValues: PaddingValues,
+    appState: AppState,
+) {
+    SearchScreen(
+        onAlbumClick = { id -> appState.navigateTo(ScreenRoute.Album(id)) },
+        onAlbumWithArtistClick = { album, artist ->
+            appState.navigateTo(ScreenRoute.Album(id = album, title = album, author = artist))
+        },
+        onPlaylistClick = { id, title, artwork, author ->
+            appState.navigateTo(ScreenRoute.Playlist(id, title, artwork, author))
+        },
+        onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },
+        onOpenSettings = { appState.showSettingsSheet = true },
+        onOpenCompactPalette = if (isCompact) ({ appState.showCommandPalette = true }) else null,
+        paddingValues = paddingValues,
+    )
+}
+
+@Composable
+private fun AppLibraryRoute(
+    paddingValues: PaddingValues,
+    appState: AppState,
+) {
+    LibraryScreen(
+        onOpenSettings = { appState.showSettingsSheet = true },
+        onAlbumClick = { id, title, artwork, author ->
+            appState.navigateTo(ScreenRoute.Album(id, title, artwork, author))
+        },
+        onPlaylistClick = { id, title, artwork, author ->
+            appState.navigateTo(ScreenRoute.Playlist(id, title, artwork, author))
+        },
+        onArtistClick = { id, name, artwork ->
+            appState.navigateTo(ScreenRoute.Artist(id = id, name = name, artwork = artwork))
+        },
+        paddingValues = paddingValues,
+    )
+}
