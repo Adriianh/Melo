@@ -432,6 +432,7 @@ private fun RailAccountButton(
         SidebarAccountMenu(
             expanded = menuExpanded,
             isLoggedIn = isLoggedIn,
+            profile = profile,
             isDarkTheme = isDarkTheme,
             onDismiss = { menuExpanded = false },
             onOpenAccountSettings = onOpenAccountSettings,
