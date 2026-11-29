@@ -32,6 +32,7 @@ import com.github.adriianh.melo.ui.palette.CommandPaletteHost
 import com.github.adriianh.melo.ui.player.NowPlayingScreen
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.components.NowPlayingLyricsConfig
+import com.github.adriianh.melo.ui.playlist.editor.PinnedPlaylistSummary
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorDialog
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.ui.settings.ChangelogDialog
@@ -123,6 +124,27 @@ private fun PlaylistEditorOverlay(
 ) {
     val sidebarViewModel: SidebarViewModel = koinViewModel()
     val sidebarState by sidebarViewModel.uiState.collectAsState()
+    val currentEditedId =
+        when (target) {
+            is PlaylistEditorTarget.Create -> null
+            is PlaylistEditorTarget.EditLocal -> "local:${target.playlist.id}"
+            is PlaylistEditorTarget.EditRemote -> target.playlist.id
+        }
+    val pinnedPlaylists =
+        buildList {
+            sidebarState.localPlaylists
+                .filter { it.pinned }
+                .forEach { add(it.pinOrder to PinnedPlaylistSummary("local:${it.id}", it.name, true, it.id)) }
+            sidebarState.playlists.forEach { remote ->
+                val identity = sidebarState.remoteIdentities[remote.id]
+                if (identity?.pinned == true) {
+                    add(identity.pinOrder to PinnedPlaylistSummary(remote.id, remote.title, false, null))
+                }
+            }
+        }.sortedWith(compareBy<Pair<Int, PinnedPlaylistSummary>> { it.first }.thenBy { it.second.title.lowercase() })
+            .map { it.second }
+            .filterNot { it.id == currentEditedId }
+
     PlaylistEditorDialog(
         target = target,
         isLoggedIn = !overlayState.settings.sessionCookies.isNullOrBlank(),
@@ -130,6 +152,10 @@ private fun PlaylistEditorOverlay(
         reduceMotion = overlayState.settings.reduceMotion,
         existingNames = sidebarState.allExistingPlaylistNames,
         totalPinnedCount = sidebarState.totalUserPinnedCount,
+        pinnedPlaylists = pinnedPlaylists,
+        onUnpinPlaylist = { item ->
+            sidebarViewModel.unpinPlaylist(id = item.id, isLocal = item.isLocal, localId = item.localId)
+        },
         onSaved = {
             appState.closePlaylistEditor()
             sidebarViewModel.refreshLibrary()

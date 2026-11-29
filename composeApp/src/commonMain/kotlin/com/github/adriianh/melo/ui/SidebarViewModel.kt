@@ -276,6 +276,29 @@ class SidebarViewModel(
         }
     }
 
+    fun unpinPlaylist(
+        id: String,
+        isLocal: Boolean,
+        localId: Long?,
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            if (isLocal && localId != null) {
+                val local = _uiState.value.localPlaylists.firstOrNull { it.id == localId } ?: return@launch
+                updatePlaylistIdentityUseCase?.invoke(
+                    id = local.id,
+                    name = local.name,
+                    identity = local.identity.copy(pinned = false, pinOrder = 0),
+                )
+            } else {
+                val existing = _uiState.value.remoteIdentities[id] ?: PlaylistIdentity()
+                upsertRemotePlaylistIdentityUseCase?.invoke(
+                    playlistId = id,
+                    identity = existing.copy(pinned = false, pinOrder = 0),
+                )
+            }
+        }
+    }
+
     fun playPlaylist(entry: SidebarPlaylistEntry) {
         val manager = playbackManager ?: return
         viewModelScope.launch(ioDispatcher) {

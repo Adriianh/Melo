@@ -30,9 +30,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesomeMosaic
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -94,6 +96,7 @@ import com.github.adriianh.melo.resources.playlist_editor_pin_count
 import com.github.adriianh.melo.resources.playlist_editor_pin_label
 import com.github.adriianh.melo.resources.playlist_editor_pin_limit_hint
 import com.github.adriianh.melo.resources.playlist_editor_preview_label
+import com.github.adriianh.melo.resources.sidebar_playlist_action_unpin
 import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
 import com.github.adriianh.melo.util.CoverValidationError
 import com.github.adriianh.melo.util.LocalMeloColors
@@ -111,10 +114,12 @@ private val WarningAmberColor = Color(0xFFE6A23C)
 internal fun PlaylistEditorCoverColumn(
     state: PlaylistEditorState,
     resolvedAccent: Color,
+    pinnedPlaylists: List<PinnedPlaylistSummary>,
     onUploadClick: () -> Unit,
     onCameraClick: (() -> Unit)?,
     onUseAutoCover: () -> Unit,
     onTogglePin: (Boolean) -> Unit,
+    onUnpinPlaylist: (PinnedPlaylistSummary) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -146,7 +151,9 @@ internal fun PlaylistEditorCoverColumn(
         PlaylistPinSwitchRow(
             state = state,
             resolvedAccent = resolvedAccent,
+            pinnedPlaylists = pinnedPlaylists,
             onTogglePin = onTogglePin,
+            onUnpinPlaylist = onUnpinPlaylist,
         )
     }
 }
@@ -520,12 +527,15 @@ private class CoverMenuPositionProvider(
 
 @Composable
 internal fun PlaylistPinSwitchRow(
+    modifier: Modifier = Modifier,
     state: PlaylistEditorState,
     resolvedAccent: Color,
+    pinnedPlaylists: List<PinnedPlaylistSummary> = emptyList(),
     onTogglePin: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
+    onUnpinPlaylist: (PinnedPlaylistSummary) -> Unit = {},
 ) {
     val meloColors = LocalMeloColors.current
+    val unpinLabel = stringResource(Res.string.sidebar_playlist_action_unpin)
     val countLabel =
         if (state.isPinLimitReached && !state.pinned) {
             stringResource(Res.string.playlist_editor_pin_limit_hint, state.totalPinnedCount, MAX_PINNED_PLAYLISTS)
@@ -572,6 +582,73 @@ internal fun PlaylistPinSwitchRow(
             style = MeloType.labelSmall,
             color = if (state.isPinLimitReached && !state.pinned) WarningAmberColor else meloColors.textMuted,
         )
+
+        if (pinnedPlaylists.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                pinnedPlaylists.forEach { item ->
+                    PinnedPlaylistChipRow(
+                        item = item,
+                        unpinLabel = unpinLabel,
+                        onUnpin = { onUnpinPlaylist(item) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinnedPlaylistChipRow(
+    item: PinnedPlaylistSummary,
+    unpinLabel: String,
+    onUnpin: () -> Unit,
+) {
+    val meloColors = LocalMeloColors.current
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(meloColors.textPrimary.copy(alpha = 0.05f))
+                .border(1.dp, meloColors.border, shape)
+                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Default.PushPin,
+            contentDescription = null,
+            tint = meloColors.textMuted,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = item.title,
+            style = MeloType.labelSmall.copy(fontSize = 12.sp),
+            color = meloColors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(role = Role.Button, onClick = onUnpin),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "$unpinLabel ${item.title}",
+                tint = meloColors.textMuted,
+                modifier = Modifier.size(14.dp),
+            )
+        }
     }
 }
 

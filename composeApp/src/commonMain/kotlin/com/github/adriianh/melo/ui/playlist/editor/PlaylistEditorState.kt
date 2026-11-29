@@ -29,6 +29,13 @@ sealed interface PlaylistEditorTarget {
     ) : PlaylistEditorTarget
 }
 
+data class PinnedPlaylistSummary(
+    val id: String,
+    val title: String,
+    val isLocal: Boolean,
+    val localId: Long? = null,
+)
+
 sealed interface PlaylistEditorStep {
     data object Form : PlaylistEditorStep
 

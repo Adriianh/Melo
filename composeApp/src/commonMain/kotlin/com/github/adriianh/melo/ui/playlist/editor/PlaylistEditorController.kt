@@ -96,6 +96,10 @@ internal class PlaylistEditorController(
 
     fun onCancelCrop() = _state.update { it.copy(step = PlaylistEditorStep.Form) }
 
+    fun onTotalPinnedCountChanged(count: Int) {
+        _state.update { it.copy(totalPinnedCount = count) }
+    }
+
     fun onApplyCrop() {
         val crop = _state.value.step as? PlaylistEditorStep.Crop ?: return
         if (crop.isApplying) return

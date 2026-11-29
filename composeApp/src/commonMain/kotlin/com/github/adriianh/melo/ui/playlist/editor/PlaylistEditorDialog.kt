@@ -110,6 +110,8 @@ internal fun PlaylistEditorDialog(
     reduceMotion: Boolean,
     existingNames: List<String>,
     totalPinnedCount: Int,
+    pinnedPlaylists: List<PinnedPlaylistSummary> = emptyList(),
+    onUnpinPlaylist: (PinnedPlaylistSummary) -> Unit = {},
     onSaved: () -> Unit,
     onDeleted: () -> Unit,
     onDismiss: () -> Unit,
@@ -156,6 +158,10 @@ internal fun PlaylistEditorDialog(
     val defaultAccent = MaterialTheme.colorScheme.primary
     val resolvedAccent = resolvePlaylistAccentColor(state.accent, defaultAccent)
     val nameFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(totalPinnedCount) {
+        controller.onTotalPinnedCountChanged(totalPinnedCount)
+    }
 
     LaunchedEffect(state.step) {
         if (state.step is PlaylistEditorStep.Form && state.canEditName) {
@@ -224,19 +230,23 @@ internal fun PlaylistEditorDialog(
                             CompactEditorForm(
                                 state = state,
                                 resolvedAccent = resolvedAccent,
+                                pinnedPlaylists = pinnedPlaylists,
                                 nameFocusRequester = nameFocusRequester,
                                 controller = controller,
                                 onUploadClick = pickImage,
                                 onCameraClick = takePhoto,
+                                onUnpinPlaylist = onUnpinPlaylist,
                             )
                         } else {
                             ExpandedEditorForm(
                                 state = state,
                                 resolvedAccent = resolvedAccent,
+                                pinnedPlaylists = pinnedPlaylists,
                                 nameFocusRequester = nameFocusRequester,
                                 controller = controller,
                                 onUploadClick = pickImage,
                                 onCameraClick = takePhoto,
+                                onUnpinPlaylist = onUnpinPlaylist,
                             )
                         }
 
@@ -282,10 +292,12 @@ internal fun PlaylistEditorDialog(
 private fun ExpandedEditorForm(
     state: PlaylistEditorState,
     resolvedAccent: Color,
+    pinnedPlaylists: List<PinnedPlaylistSummary>,
     nameFocusRequester: FocusRequester,
     controller: PlaylistEditorController,
     onUploadClick: () -> Unit,
     onCameraClick: (() -> Unit)?,
+    onUnpinPlaylist: (PinnedPlaylistSummary) -> Unit,
 ) {
     val meloColors = LocalMeloColors.current
     val titleRes =
@@ -326,10 +338,12 @@ private fun ExpandedEditorForm(
             PlaylistEditorCoverColumn(
                 state = state,
                 resolvedAccent = resolvedAccent,
+                pinnedPlaylists = pinnedPlaylists,
                 onUploadClick = onUploadClick,
                 onCameraClick = onCameraClick,
                 onUseAutoCover = controller::onUseAutoCover,
                 onTogglePin = controller::onTogglePin,
+                onUnpinPlaylist = onUnpinPlaylist,
             )
 
             Column(
@@ -360,6 +374,7 @@ private fun ExpandedEditorForm(
                     accent = state.accent,
                     icon = state.icon,
                     resolvedAccent = resolvedAccent,
+                    isCompact = false,
                     onSelectAccent = controller::onSelectAccent,
                     onSelectIcon = controller::onSelectIcon,
                 )
@@ -437,10 +452,12 @@ private fun ExpandedEditorForm(
 private fun CompactEditorForm(
     state: PlaylistEditorState,
     resolvedAccent: Color,
+    pinnedPlaylists: List<PinnedPlaylistSummary>,
     nameFocusRequester: FocusRequester,
     controller: PlaylistEditorController,
     onUploadClick: () -> Unit,
     onCameraClick: (() -> Unit)?,
+    onUnpinPlaylist: (PinnedPlaylistSummary) -> Unit,
 ) {
     val meloColors = LocalMeloColors.current
     var tagsExpanded by remember { mutableStateOf(true) }
@@ -548,6 +565,7 @@ private fun CompactEditorForm(
                     accent = state.accent,
                     icon = state.icon,
                     resolvedAccent = resolvedAccent,
+                    isCompact = true,
                     onSelectAccent = controller::onSelectAccent,
                     onSelectIcon = controller::onSelectIcon,
                 )
@@ -558,7 +576,9 @@ private fun CompactEditorForm(
             PlaylistPinSwitchRow(
                 state = state,
                 resolvedAccent = resolvedAccent,
+                pinnedPlaylists = pinnedPlaylists,
                 onTogglePin = controller::onTogglePin,
+                onUnpinPlaylist = onUnpinPlaylist,
             )
 
             state.saveError?.let { err ->
