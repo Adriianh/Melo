@@ -35,8 +35,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +67,127 @@ internal const val SIDEBAR_ACTIVE_PILL_ALPHA = 0.14f
 internal const val SIDEBAR_HOVER_BG_ALPHA = 0.08f
 internal val SidebarNavItemShape = RoundedCornerShape(12.dp)
 internal val SidebarPlaylistRowShape = RoundedCornerShape(10.dp)
+
+private val SidebarDarkSurfaceTop = Color(0xFF12141C)
+private val SidebarDarkSurfaceBottom = Color(0xFF0A0B10)
+private val SidebarLightSurfaceTop = Color(0xFFF3F5F9)
+private val SidebarLightSurfaceBottom = Color(0xFFE7EBF2)
+
+private fun resolveSidebarSurfaceBrush(
+    isDarkTheme: Boolean,
+    reduceTransparency: Boolean,
+    fallbackSurface: Color,
+): Brush =
+    when {
+        reduceTransparency -> SolidColor(fallbackSurface)
+        isDarkTheme ->
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        SidebarDarkSurfaceTop.copy(alpha = 0.72f),
+                        SidebarDarkSurfaceBottom.copy(alpha = 0.80f),
+                    ),
+            )
+        else ->
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        SidebarLightSurfaceTop.copy(alpha = 0.78f),
+                        SidebarLightSurfaceBottom.copy(alpha = 0.86f),
+                    ),
+            )
+    }
+
+private fun resolveSidebarBorderBrush(
+    accent: Color,
+    isDarkTheme: Boolean,
+    reduceTransparency: Boolean,
+    fallbackBorder: Color,
+    glowFactor: Float,
+): Brush =
+    when {
+        reduceTransparency -> SolidColor(fallbackBorder)
+        glowFactor > 0f && isDarkTheme ->
+            Brush.linearGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = 0.12f),
+                        accent.copy(alpha = (0.16f * glowFactor).coerceAtMost(0.24f)),
+                        Color.White.copy(alpha = 0.06f),
+                        Color.White.copy(alpha = 0.05f),
+                    ),
+            )
+        glowFactor > 0f ->
+            Brush.linearGradient(
+                colors =
+                    listOf(
+                        Color.Black.copy(alpha = 0.08f),
+                        accent.copy(alpha = (0.14f * glowFactor).coerceAtMost(0.20f)),
+                        Color.Black.copy(alpha = 0.06f),
+                    ),
+            )
+        isDarkTheme -> SolidColor(Color.White.copy(alpha = 0.07f))
+        else -> SolidColor(Color.Black.copy(alpha = 0.08f))
+    }
+
+@Suppress("LongParameterList")
+internal fun Modifier.sidebarAtmosphericSurface(
+    shape: RoundedCornerShape,
+    accent: Color,
+    isDarkTheme: Boolean,
+    reduceTransparency: Boolean,
+    fallbackSurface: Color,
+    fallbackBorder: Color,
+    glowFactor: Float,
+): Modifier {
+    val surfaceBrush = resolveSidebarSurfaceBrush(isDarkTheme, reduceTransparency, fallbackSurface)
+    val borderBrush = resolveSidebarBorderBrush(accent, isDarkTheme, reduceTransparency, fallbackBorder, glowFactor)
+    val primaryGlowAlpha =
+        if (isDarkTheme) {
+            (0.14f * glowFactor).coerceAtMost(0.24f)
+        } else {
+            (0.09f * glowFactor).coerceAtMost(0.16f)
+        }
+    val secondaryGlowAlpha =
+        if (isDarkTheme) {
+            (0.05f * glowFactor).coerceAtMost(0.10f)
+        } else {
+            (0.03f * glowFactor).coerceAtMost(0.06f)
+        }
+
+    return this
+        .clip(shape)
+        .background(surfaceBrush)
+        .drawBehind {
+            if (!reduceTransparency && glowFactor > 0f) {
+                drawRect(
+                    brush =
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    accent.copy(alpha = primaryGlowAlpha),
+                                    accent.copy(alpha = secondaryGlowAlpha),
+                                    Color.Transparent,
+                                ),
+                            center = Offset(x = size.width * 0.25f, y = size.height * 0.12f),
+                            radius = size.width * 1.35f,
+                        ),
+                )
+                drawRect(
+                    brush =
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    accent.copy(alpha = secondaryGlowAlpha),
+                                    Color.Transparent,
+                                ),
+                            center = Offset(x = size.width * 0.8f, y = size.height * 0.88f),
+                            radius = size.width * 1.1f,
+                        ),
+                )
+            }
+        }.border(1.dp, borderBrush, shape)
+}
 
 internal fun Modifier.sidebarFocusRing(
     isFocused: Boolean,

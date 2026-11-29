@@ -198,6 +198,23 @@
     <string name="sidebar_account_theme_light">Cambiar a tema claro</string>
     <string name="sidebar_account_theme_dark">Cambiar a tema oscuro</string>
     <string name="sidebar_account_sign_out">Cerrar sesión</string>
+    <string name="settings_section_sidebar">Barra lateral</string>
+    <string name="settings_sidebar_startup_title">Estado al iniciar</string>
+    <string name="settings_sidebar_startup_desc">Elige si la barra lateral recuerda el último estado o arranca expandida o colapsada.</string>
+    <string name="settings_kw_sidebar_startup">barra lateral inicio expandir colapsar rail</string>
+    <string name="settings_sidebar_startup_remember">Recordar último</string>
+    <string name="settings_sidebar_startup_expanded">Expandida</string>
+    <string name="settings_sidebar_startup_collapsed">Colapsada</string>
+    <string name="settings_sidebar_auto_collapse_title">Auto-colapsar en ventanas estrechas</string>
+    <string name="settings_sidebar_auto_collapse_desc">Colapsa automáticamente la barra lateral en ancho medio o al abrir el panel derecho.</string>
+    <string name="settings_kw_sidebar_auto_collapse">barra lateral auto colapsar dock responsivo</string>
+    <string name="settings_sidebar_collapsed_playlists_title">Mostrar playlists al estar colapsada</string>
+    <string name="settings_sidebar_collapsed_playlists_desc">Muestra las portadas de tus playlists y el acceso rápido en el rail colapsado.</string>
+    <string name="settings_kw_sidebar_collapsed_playlists">barra lateral rail playlists ocultar portadas</string>
+    <string name="settings_sidebar_atmospheric_glow_title">Efecto atmosférico en la barra lateral</string>
+    <string name="settings_sidebar_atmospheric_glow_desc">Aplica un degradado cristalino y brillo suave con el color dinámico, igual que el panel de reproducción.</string>
+    <string name="settings_kw_sidebar_atmospheric_glow">barra lateral blur glass cristal brillo atmosferico</string>
+    <string name="palette_cmd_toggle_sidebar">Alternar barra lateral</string>
 
     <!-- Aplicación -->
     <string name="app_offline_disabled_snackbar">Modo sin conexión desactivado</string>

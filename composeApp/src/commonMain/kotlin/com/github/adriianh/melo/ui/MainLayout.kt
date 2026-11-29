@@ -147,6 +147,7 @@ private fun DesktopMainLayout(
         }
     var isDesktopPaneVisible by remember { mutableStateOf(initialSettings.dockShowOnStartup) }
     var desktopPaneSection by remember { mutableStateOf(initialSection) }
+    var sidebarPreference by remember { mutableStateOf(resolveInitialSidebarPreference(initialSettings)) }
 
     fun selectDockedSection(section: PanelSection) {
         desktopPaneSection = section
@@ -157,16 +158,12 @@ private fun DesktopMainLayout(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableWidth = maxWidth
-        val collapsePreference =
-            SidebarCollapsePreference(
-                collapsed = settings.sidebarCollapsed,
-                userPinnedExpanded = settings.sidebarUserPinnedExpanded,
-            )
         val effectiveSidebarCollapsed =
             resolveEffectiveSidebarCollapsed(
                 availableWidth = availableWidth,
                 isDockVisible = isDesktopPaneVisible,
-                preference = collapsePreference,
+                preference = sidebarPreference,
+                autoCollapseEnabled = settings.sidebarAutoCollapse,
             )
 
         fun toggleSidebarCollapsed() {
@@ -175,7 +172,9 @@ private fun DesktopMainLayout(
                     currentlyEffectiveCollapsed = effectiveSidebarCollapsed,
                     availableWidth = availableWidth,
                     isDockVisible = isDesktopPaneVisible,
+                    autoCollapseEnabled = settings.sidebarAutoCollapse,
                 )
+            sidebarPreference = next
             scope.launch {
                 updateSettingsUseCase { current ->
                     current.copy(
@@ -202,6 +201,8 @@ private fun DesktopMainLayout(
                     onToggleCollapsed = ::toggleSidebarCollapsed,
                     isDarkTheme = isDarkTheme,
                     reduceMotion = reduceMotion,
+                    glowFactor = settings.resolveSidebarGlowFactor(),
+                    showPlaylistsWhenCollapsed = settings.sidebarShowPlaylistsWhenCollapsed,
                     onToggleTheme = onToggleTheme,
                     onOpenSettings = onOpenSettings,
                     onOpenAccountSettings = onOpenAccountSettings,

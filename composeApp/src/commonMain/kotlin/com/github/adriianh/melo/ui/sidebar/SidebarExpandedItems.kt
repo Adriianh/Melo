@@ -65,7 +65,6 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SidebarExpandedHeader(
-    instanceLabel: String?,
     onLogoClick: () -> Unit,
     onToggleCollapsed: () -> Unit,
 ) {

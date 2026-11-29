@@ -8,12 +8,11 @@
 package com.github.adriianh.melo.ui
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,14 +29,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +55,7 @@ import com.github.adriianh.melo.ui.sidebar.SidebarExpandedHeader
 import com.github.adriianh.melo.ui.sidebar.SidebarNavItem
 import com.github.adriianh.melo.ui.sidebar.SidebarPlaylistRow
 import com.github.adriianh.melo.ui.sidebar.SidebarSearchButton
+import com.github.adriianh.melo.ui.sidebar.sidebarAtmosphericSurface
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -64,13 +63,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 private val SidebarCardShape = RoundedCornerShape(20.dp)
-private val SidebarDarkCardSurface = Color(0xA6101114)
-private val SidebarLightCardSurface = Color(0xC4EFF2F6)
-private val SidebarDarkCardBorder = Color.White.copy(alpha = 0.07f)
-private val SidebarLightCardBorder = Color.Black.copy(alpha = 0.08f)
 private val PlaylistsHeaderActionSize = 40.dp
 private const val WIDTH_ANIM_MS = 220
 private const val CONTENT_CROSSFADE_MS = 140
+private const val ACCENT_ANIM_MS = 450
 
 @Composable
 internal fun MainSidebar(
@@ -82,6 +78,8 @@ internal fun MainSidebar(
     onToggleCollapsed: () -> Unit,
     isDarkTheme: Boolean = true,
     reduceMotion: Boolean = false,
+    glowFactor: Float = 1.0f,
+    showPlaylistsWhenCollapsed: Boolean = true,
     onToggleTheme: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenAccountSettings: () -> Unit = onOpenSettings,
@@ -92,8 +90,17 @@ internal fun MainSidebar(
 ) {
     val state by viewModel.uiState.collectAsState()
     val meloColors = LocalMeloColors.current
-    val instanceLabel = LocalInstanceLabel.current
     val effectiveReduceMotion = reduceMotion || rememberPrefersReducedMotion()
+    val animatedAccent by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.primary,
+        animationSpec =
+            if (effectiveReduceMotion) {
+                snap()
+            } else {
+                tween(durationMillis = ACCENT_ANIM_MS, easing = FastOutSlowInEasing)
+            },
+        label = "sidebarAccent",
+    )
 
     val targetTotalWidth =
         (if (collapsed) SidebarCollapsedCardWidth else SidebarExpandedCardWidth) + SidebarPanelGutter
@@ -109,14 +116,6 @@ internal fun MainSidebar(
             label = "sidebarWidth",
         )
 
-    val cardBackground =
-        when {
-            meloColors.reduceTransparency -> meloColors.surface0
-            isDarkTheme -> SidebarDarkCardSurface
-            else -> SidebarLightCardSurface
-        }
-    val cardBorder = if (isDarkTheme) SidebarDarkCardBorder else SidebarLightCardBorder
-
     Column(
         modifier =
             modifier
@@ -131,9 +130,15 @@ internal fun MainSidebar(
                     }
                 }.fillMaxHeight()
                 .padding(top = SidebarPanelGutter, bottom = SidebarPanelGutter, start = SidebarPanelGutter)
-                .clip(SidebarCardShape)
-                .background(cardBackground)
-                .border(1.dp, cardBorder, SidebarCardShape),
+                .sidebarAtmosphericSurface(
+                    shape = SidebarCardShape,
+                    accent = animatedAccent,
+                    isDarkTheme = isDarkTheme,
+                    reduceTransparency = meloColors.reduceTransparency,
+                    fallbackSurface = meloColors.surface0,
+                    fallbackBorder = meloColors.border,
+                    glowFactor = glowFactor,
+                ),
     ) {
         Crossfade(
             targetState = collapsed,
@@ -145,6 +150,7 @@ internal fun MainSidebar(
                 SidebarCollapsedRail(
                     selectedTab = selectedTab,
                     playlists = state.playlists,
+                    showPlaylists = showPlaylistsWhenCollapsed,
                     isLoggedIn = state.isLoggedIn,
                     profile = state.profile,
                     isDarkTheme = isDarkTheme,
@@ -161,7 +167,6 @@ internal fun MainSidebar(
                 )
             } else {
                 SidebarExpandedContent(
-                    instanceLabel = instanceLabel,
                     selectedTab = selectedTab,
                     state = state,
                     isDarkTheme = isDarkTheme,
@@ -184,7 +189,6 @@ internal fun MainSidebar(
 
 @Composable
 private fun SidebarExpandedContent(
-    instanceLabel: String?,
     selectedTab: MainTab,
     state: SidebarUiState,
     isDarkTheme: Boolean,
@@ -205,7 +209,6 @@ private fun SidebarExpandedContent(
 
     Column(modifier = Modifier.fillMaxHeight()) {
         SidebarExpandedHeader(
-            instanceLabel = instanceLabel,
             onLogoClick = onLogoClick,
             onToggleCollapsed = onToggleCollapsed,
         )

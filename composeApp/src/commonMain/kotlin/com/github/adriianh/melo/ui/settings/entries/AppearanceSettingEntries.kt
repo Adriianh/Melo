@@ -44,12 +44,14 @@ import com.github.adriianh.melo.ui.settings.SettingsActions
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.addEntry
 import com.github.adriianh.melo.ui.settings.addToggleEntry
+import com.github.adriianh.melo.util.PlatformType
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun MutableList<SettingEntry>.addAppearanceEntries(
     settings: Settings,
     actions: SettingsActions,
+    platformType: PlatformType = PlatformType.DESKTOP,
 ) {
     val categoryTitle = stringResource(SettingsCategory.APPEARANCE.titleRes)
     addThemeColorEntries(
@@ -72,6 +74,13 @@ internal fun MutableList<SettingEntry>.addAppearanceEntries(
                 section = stringResource(Res.string.settings_section_effects),
             ),
     )
+    if (platformType == PlatformType.DESKTOP) {
+        addSidebarEntries(
+            settings = settings,
+            actions = actions,
+            categoryTitle = categoryTitle,
+        )
+    }
 }
 
 @Composable

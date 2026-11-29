@@ -44,6 +44,7 @@ import com.github.adriianh.melo.resources.palette_cmd_toggle_favorite
 import com.github.adriianh.melo.resources.palette_cmd_toggle_mute
 import com.github.adriianh.melo.resources.palette_cmd_toggle_repeat
 import com.github.adriianh.melo.resources.palette_cmd_toggle_shuffle
+import com.github.adriianh.melo.resources.palette_cmd_toggle_sidebar
 import com.github.adriianh.melo.resources.palette_recents_clear
 import com.github.adriianh.melo.resources.palette_section_go_to
 import com.github.adriianh.melo.resources.palette_section_quick_actions
@@ -101,6 +102,7 @@ internal fun CommandPaletteHost(
     onOpenSettings: (category: SettingsCategory?, settingId: String?) -> Unit,
     onOpenNowPlaying: () -> Unit,
     onToggleTheme: () -> Unit,
+    onToggleSidebar: () -> Unit = {},
     onToggleOfflineMode: () -> Unit,
     onCheckUpdates: () -> Unit,
     onDismiss: () -> Unit,
@@ -173,6 +175,7 @@ internal fun CommandPaletteHost(
                 stringResource(
                     if (isDarkTheme) Res.string.palette_cmd_theme_light else Res.string.palette_cmd_theme_dark,
                 ),
+            toggleSidebar = stringResource(Res.string.palette_cmd_toggle_sidebar),
             toggleOffline =
                 stringResource(
                     if (settings.offlineMode) {
@@ -292,8 +295,9 @@ internal fun CommandPaletteHost(
             )
         }
 
+    val canToggleSidebar = !isCompact && platform.type == com.github.adriianh.melo.util.PlatformType.DESKTOP
     val commandsProvider =
-        remember(commandLabels, isPlaying, hasTrack, isDarkTheme, settings.offlineMode) {
+        remember(commandLabels, isPlaying, hasTrack, isDarkTheme, settings.offlineMode, canToggleSidebar) {
             CommandsPaletteProvider(
                 commands = {
                     buildAppCommands(
@@ -304,6 +308,8 @@ internal fun CommandPaletteHost(
                         playerViewModel = playerViewModel,
                         onOpenNowPlaying = onOpenNowPlaying,
                         onToggleTheme = onToggleTheme,
+                        canToggleSidebar = canToggleSidebar,
+                        onToggleSidebar = onToggleSidebar,
                         onToggleOfflineMode = onToggleOfflineMode,
                         onCheckUpdates = onCheckUpdates,
                         onOpenSettings = { onOpenSettings(null, null) },

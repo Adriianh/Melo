@@ -76,6 +76,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SidebarCollapsedRail(
     selectedTab: MainTab,
     playlists: List<SearchResult.Playlist>,
+    showPlaylists: Boolean,
     isLoggedIn: Boolean,
     profile: AccountProfile?,
     isDarkTheme: Boolean,
@@ -139,42 +140,46 @@ internal fun SidebarCollapsedRail(
             }
         }
 
-        HorizontalDivider(
-            color = dividerColor,
-            thickness = 1.dp,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-        )
+        if (showPlaylists) {
+            HorizontalDivider(
+                color = dividerColor,
+                thickness = 1.dp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            )
 
-        RailDashedAddButton(
-            tooltip = newPlaylistLabel,
-            onClick = onCreatePlaylistClick,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
+            RailDashedAddButton(
+                tooltip = newPlaylistLabel,
+                onClick = onCreatePlaylistClick,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .semantics { contentDescription = playlistsLandmark },
-        ) {
-            playlists.forEach { playlist ->
-                RailPlaylistItem(
-                    title = playlist.title,
-                    artworkUrl = playlist.artworkUrl,
-                    onClick = {
-                        onPlaylistClick(
-                            playlist.id,
-                            playlist.title,
-                            playlist.artworkUrl,
-                            playlist.author,
-                        )
-                    },
-                )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .semantics { contentDescription = playlistsLandmark },
+            ) {
+                playlists.forEach { playlist ->
+                    RailPlaylistItem(
+                        title = playlist.title,
+                        artworkUrl = playlist.artworkUrl,
+                        onClick = {
+                            onPlaylistClick(
+                                playlist.id,
+                                playlist.title,
+                                playlist.artworkUrl,
+                                playlist.author,
+                            )
+                        },
+                    )
+                }
             }
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
         }
 
         HorizontalDivider(

@@ -309,6 +309,7 @@ fun App(
                             updateSettingsUseCase = updateSettingsUseCase,
                             offlineRepository = offlineRepository,
                             onToggleTheme = onToggleTheme,
+                            onToggleSidebar = { localSidebarToggleTick++ },
                         )
                     }
                 }

@@ -198,6 +198,23 @@
     <string name="sidebar_account_theme_light">Switch to light theme</string>
     <string name="sidebar_account_theme_dark">Switch to dark theme</string>
     <string name="sidebar_account_sign_out">Sign out</string>
+    <string name="settings_section_sidebar">Sidebar</string>
+    <string name="settings_sidebar_startup_title">Startup state</string>
+    <string name="settings_sidebar_startup_desc">Choose whether the sidebar remembers its last state or starts expanded or collapsed.</string>
+    <string name="settings_kw_sidebar_startup">sidebar startup expand collapse rail</string>
+    <string name="settings_sidebar_startup_remember">Remember last</string>
+    <string name="settings_sidebar_startup_expanded">Expanded</string>
+    <string name="settings_sidebar_startup_collapsed">Collapsed</string>
+    <string name="settings_sidebar_auto_collapse_title">Auto-collapse on narrow windows</string>
+    <string name="settings_sidebar_auto_collapse_desc">Automatically collapses the sidebar at medium widths or when the right dock opens.</string>
+    <string name="settings_kw_sidebar_auto_collapse">sidebar auto collapse dock responsive</string>
+    <string name="settings_sidebar_collapsed_playlists_title">Show playlists when collapsed</string>
+    <string name="settings_sidebar_collapsed_playlists_desc">Shows playlist artwork and the quick-create button in the collapsed rail.</string>
+    <string name="settings_kw_sidebar_collapsed_playlists">sidebar rail playlists hide artwork</string>
+    <string name="settings_sidebar_atmospheric_glow_title">Sidebar atmospheric glass</string>
+    <string name="settings_sidebar_atmospheric_glow_desc">Applies a translucent glass gradient and subtle dynamic-color glow matching the docked panel.</string>
+    <string name="settings_kw_sidebar_atmospheric_glow">sidebar blur glass glow atmospheric</string>
+    <string name="palette_cmd_toggle_sidebar">Toggle sidebar</string>
 
     <!-- Application -->
     <string name="app_offline_disabled_snackbar">Offline mode turned off</string>

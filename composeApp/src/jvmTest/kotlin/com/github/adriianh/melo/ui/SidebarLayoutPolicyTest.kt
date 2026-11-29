@@ -1,6 +1,9 @@
 package com.github.adriianh.melo.ui
 
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
+import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.SidebarStartupBehavior
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -99,5 +102,59 @@ class SidebarLayoutPolicyTest {
                 preference = SidebarCollapsePreference(collapsed = true, userPinnedExpanded = false),
             )
         assertTrue(collapsed)
+    }
+
+    @Test
+    fun `auto collapse disabled keeps sidebar expanded at medium width and with dock`() {
+        val collapsed =
+            resolveEffectiveSidebarCollapsed(
+                availableWidth = 960.dp,
+                isDockVisible = true,
+                preference = SidebarCollapsePreference(collapsed = false, userPinnedExpanded = false),
+                autoCollapseEnabled = false,
+            )
+        assertFalse(collapsed)
+    }
+
+    @Test
+    fun `startup behavior resolves expanded, collapsed, and remember last`() {
+        val savedCollapsed =
+            Settings(
+                sidebarCollapsed = true,
+                sidebarUserPinnedExpanded = false,
+                sidebarStartupBehavior = SidebarStartupBehavior.REMEMBER_LAST,
+            )
+        assertEquals(
+            SidebarCollapsePreference(collapsed = true, userPinnedExpanded = false),
+            resolveInitialSidebarPreference(savedCollapsed),
+        )
+        assertEquals(
+            SidebarCollapsePreference(collapsed = false, userPinnedExpanded = false),
+            resolveInitialSidebarPreference(savedCollapsed.copy(sidebarStartupBehavior = SidebarStartupBehavior.EXPANDED)),
+        )
+        assertEquals(
+            SidebarCollapsePreference(collapsed = true, userPinnedExpanded = false),
+            resolveInitialSidebarPreference(
+                Settings(
+                    sidebarCollapsed = false,
+                    sidebarStartupBehavior = SidebarStartupBehavior.COLLAPSED,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `sidebar glow factor respects atmospheric toggle, reduceTransparency, and blur intensity`() {
+        assertEquals(0f, Settings(sidebarAtmosphericGlow = false).resolveSidebarGlowFactor())
+        assertEquals(0f, Settings(reduceTransparency = true).resolveSidebarGlowFactor())
+        assertEquals(0f, Settings(nowPlayingBlur = false).resolveSidebarGlowFactor())
+        assertEquals(
+            0.55f,
+            Settings(nowPlayingBlurIntensity = NowPlayingBlurIntensity.SOFT).resolveSidebarGlowFactor(),
+        )
+        assertEquals(
+            1.45f,
+            Settings(nowPlayingBlurIntensity = NowPlayingBlurIntensity.INTENSE).resolveSidebarGlowFactor(),
+        )
     }
 }
