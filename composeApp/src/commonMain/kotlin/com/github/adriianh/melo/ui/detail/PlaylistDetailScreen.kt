@@ -61,6 +61,7 @@ import com.github.adriianh.melo.resources.detail_type_playlist
 import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.resources.selection_count
 import com.github.adriianh.melo.ui.LocalSelectionMode
+import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
 import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
@@ -165,6 +166,14 @@ fun PlaylistDetailScreen(
                 it.id.removePrefix("local:") == playlistId.removePrefix("local:")
         }
     val songs = remember(playlist) { playlist?.songs.orEmpty() }
+    val selectedTracks =
+        remember(songs, selectedTrackIds) {
+            if (selectedTrackIds.isEmpty()) emptyList() else songs.filter { it.id in selectedTrackIds }
+        }
+    BindBatchSelectionForDrag(
+        selectedTracks = selectedTracks,
+        onClearSelection = { selectedTrackIds = emptySet() },
+    )
     val fallbackTitle =
         stringResource(
             if (isCustomPlaylist) Res.string.detail_my_playlist else Res.string.detail_type_playlist,

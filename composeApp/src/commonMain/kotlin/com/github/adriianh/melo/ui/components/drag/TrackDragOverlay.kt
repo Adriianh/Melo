@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -29,15 +30,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.selection_count
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloType
+import org.jetbrains.compose.resources.pluralStringResource
 import kotlin.math.roundToInt
 
 private val GhostCardShape = RoundedCornerShape(12.dp)
@@ -88,43 +93,71 @@ internal fun TrackDragGhostOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (!track.artworkUrl.isNullOrBlank()) {
-                        MeloAsyncImage(
-                            url = track.artworkUrl,
-                            contentDescription = null,
-                            size = 32.dp,
-                            shape = GhostThumbShape,
-                        )
-                    } else {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier =
-                                Modifier
-                                    .size(32.dp)
-                                    .clip(GhostThumbShape)
-                                    .background(meloColors.surface2),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MusicNote,
+                    Box {
+                        if (!track.artworkUrl.isNullOrBlank()) {
+                            MeloAsyncImage(
+                                url = track.artworkUrl,
                                 contentDescription = null,
-                                tint = meloColors.textMuted,
-                                modifier = Modifier.size(16.dp),
+                                size = 32.dp,
+                                shape = GhostThumbShape,
                             )
+                        } else {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier =
+                                    Modifier
+                                        .size(32.dp)
+                                        .clip(GhostThumbShape)
+                                        .background(meloColors.surface2),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MusicNote,
+                                    contentDescription = null,
+                                    tint = meloColors.textMuted,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        if (payload.count > 1) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 5.dp, y = (-5).dp)
+                                        .clip(CircleShape)
+                                        .background(accent)
+                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                            ) {
+                                Text(
+                                    text = "${payload.count}",
+                                    style = MeloType.labelSmall.copy(fontSize = 10.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black,
+                                )
+                            }
                         }
                     }
 
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
-                            text = track.title,
+                            text =
+                                if (payload.count > 1) {
+                                    pluralStringResource(Res.plurals.selection_count, payload.count, payload.count)
+                                } else {
+                                    track.title
+                                },
                             style = MeloType.body.copy(fontSize = 13.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = meloColors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (track.artist.isNotBlank()) {
+                        val subtitle =
+                            if (payload.count > 1) track.title else track.artist
+                        if (subtitle.isNotBlank()) {
                             Text(
-                                text = track.artist,
+                                text = subtitle,
                                 style = MeloType.labelSmall.copy(fontSize = 11.5.sp),
                                 color = meloColors.textMuted,
                                 maxLines = 1,

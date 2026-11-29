@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.detail
 
 import androidx.compose.foundation.background
@@ -63,6 +65,7 @@ import com.github.adriianh.melo.resources.detail_type_album
 import com.github.adriianh.melo.resources.selection_count
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
+import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
 import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
@@ -519,6 +522,14 @@ fun AlbumDetailScreen(
                         }
                     }
                 }
+
+                BindBatchSelectionForDrag(
+                    selectedTracks =
+                        remember(songs, selectedTrackIds) {
+                            if (selectedTrackIds.isEmpty()) emptyList() else songs.filter { it.id in selectedTrackIds }
+                        },
+                    onClearSelection = { selectedTrackIds = emptySet() },
+                )
 
                 BatchSelectionBottomBar(
                     isVisible = isSelectionMode,

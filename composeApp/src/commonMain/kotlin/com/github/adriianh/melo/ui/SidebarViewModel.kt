@@ -59,6 +59,7 @@ import kotlin.time.Duration.Companion.milliseconds
 sealed interface SidebarDropResult {
     data class Added(
         val targetTitle: String,
+        val addedCount: Int = 1,
         val undo: (() -> Unit)? = null,
     ) : SidebarDropResult
 
@@ -362,56 +363,76 @@ class SidebarViewModel(
         }
     }
 
-    suspend fun dropTrackOnPlaylist(
+    suspend fun dropTracksOnPlaylist(
         targetId: String,
         targetTitle: String,
-        track: Track,
+        tracks: List<Track>,
     ): SidebarDropResult =
         withContext(ioDispatcher) {
+            val uniqueTracks = tracks.distinctBy { it.id }
             when {
-                targetId == SIDEBAR_LIKED_MUSIC_ID -> dropTrackOnLikedMusic(targetTitle, track)
-                targetId.startsWith("local:") -> dropTrackOnLocalPlaylist(targetId, targetTitle, track)
-                else -> dropTrackOnRemotePlaylist(targetId, targetTitle, track)
+                uniqueTracks.isEmpty() -> SidebarDropResult.Failed(targetTitle)
+                targetId == SIDEBAR_LIKED_MUSIC_ID -> dropTracksOnLikedMusic(targetTitle, uniqueTracks)
+                targetId.startsWith("local:") -> dropTracksOnLocalPlaylist(targetId, targetTitle, uniqueTracks)
+                else -> dropTracksOnRemotePlaylist(targetId, targetTitle, uniqueTracks)
             }
         }
 
-    private suspend fun dropTrackOnLikedMusic(
+    private suspend fun dropTracksOnLikedMusic(
         targetTitle: String,
-        track: Track,
+        tracks: List<Track>,
     ): SidebarDropResult {
         val currentLikes = getFavoritesUseCase?.invoke()?.firstOrNull().orEmpty()
-        if (currentLikes.any { it.id == track.id }) {
+        val currentLikeIds = currentLikes.map { it.id }.toSet()
+        val toAdd = tracks.filterNot { it.id in currentLikeIds }
+        if (toAdd.isEmpty()) {
             return SidebarDropResult.AlreadyPresent(targetTitle)
         }
         val isLoggedIn = _uiState.value.isLoggedIn
-        val sourceId = track.sourceId
-        addFavoriteUseCase?.invoke(track)
-        if (isLoggedIn && !sourceId.isNullOrBlank()) {
-            toggleLikeTrackUseCase?.invoke(sourceId, true)
+        toAdd.forEach { track ->
+            addFavoriteUseCase?.invoke(track)
+            val sourceId = track.sourceId
+            if (isLoggedIn && !sourceId.isNullOrBlank()) {
+                toggleLikeTrackUseCase?.invoke(sourceId, true)
+            }
         }
         return SidebarDropResult.Added(
             targetTitle = targetTitle,
+            addedCount = toAdd.size,
             undo = {
                 viewModelScope.launch(ioDispatcher) {
-                    removeFavoriteUseCase?.invoke(track.id)
-                    if (isLoggedIn && !sourceId.isNullOrBlank()) {
-                        toggleLikeTrackUseCase?.invoke(sourceId, false)
+                    toAdd.forEach { track ->
+                        removeFavoriteUseCase?.invoke(track.id)
+                        val sourceId = track.sourceId
+                        if (isLoggedIn && !sourceId.isNullOrBlank()) {
+                            toggleLikeTrackUseCase?.invoke(sourceId, false)
+                        }
                     }
                 }
             },
         )
     }
 
-    private suspend fun dropTrackOnLocalPlaylist(
+    private suspend fun dropTracksOnLocalPlaylist(
         targetId: String,
         targetTitle: String,
-        track: Track,
+        tracks: List<Track>,
     ): SidebarDropResult {
         val localId = targetId.removePrefix("local:").toLongOrNull()
         val addUseCase = addTracksToPlaylistUseCase
+        val existingIds =
+            if (localId != null) {
+                runCatching { getPlaylistTracksUseCase?.invoke(localId)?.firstOrNull().orEmpty() }
+                    .getOrDefault(emptyList())
+                    .map { it.id }
+                    .toSet()
+            } else {
+                emptySet()
+            }
+        val newlyAddedIds = tracks.filterNot { it.id in existingIds }.map { it.id }
         val addedCount =
             if (localId != null && addUseCase != null) {
-                runCatching { addUseCase(localId, listOf(track), skipDuplicates = true) }.getOrNull()
+                runCatching { addUseCase(localId, tracks, skipDuplicates = true) }.getOrNull()
             } else {
                 null
             }
@@ -421,34 +442,49 @@ class SidebarViewModel(
             else ->
                 SidebarDropResult.Added(
                     targetTitle = targetTitle,
+                    addedCount = addedCount,
                     undo = {
                         viewModelScope.launch(ioDispatcher) {
-                            removeTrackFromPlaylistUseCase?.invoke(localId, track.id)
+                            newlyAddedIds.forEach { trackId ->
+                                removeTrackFromPlaylistUseCase?.invoke(localId, trackId)
+                            }
                         }
                     },
                 )
         }
     }
 
-    private suspend fun dropTrackOnRemotePlaylist(
+    private suspend fun dropTracksOnRemotePlaylist(
         targetId: String,
         targetTitle: String,
-        track: Track,
+        tracks: List<Track>,
     ): SidebarDropResult {
-        val addRemote = addTrackToRemotePlaylistUseCase
-        val videoId = track.sourceId ?: track.id.removePrefix("piped:")
-        val result = addRemote?.invoke(targetId, videoId)
-        return if (result == null || result.isFailure) {
+        val addRemote = addTrackToRemotePlaylistUseCase ?: return SidebarDropResult.Failed(targetTitle)
+        val addedPairs = mutableListOf<Pair<String, String?>>()
+        tracks.forEach { track ->
+            val videoId = track.sourceId ?: track.id.removePrefix("piped:")
+            val res = addRemote(targetId, videoId)
+            if (res.isSuccess) {
+                addedPairs += videoId to res.getOrNull()
+            }
+        }
+        return if (addedPairs.isEmpty()) {
             SidebarDropResult.Failed(targetTitle)
         } else {
-            val setVideoId = result.getOrNull()
+            val undoable =
+                addedPairs.mapNotNull { (vid, setVid) ->
+                    setVid?.takeIf { it.isNotBlank() }?.let { vid to it }
+                }
             SidebarDropResult.Added(
                 targetTitle = targetTitle,
+                addedCount = addedPairs.size,
                 undo =
-                    if (!setVideoId.isNullOrBlank()) {
+                    if (undoable.isNotEmpty()) {
                         {
                             viewModelScope.launch(ioDispatcher) {
-                                removeTrackFromRemotePlaylistUseCase?.invoke(targetId, videoId, setVideoId)
+                                undoable.forEach { (videoId, setVideoId) ->
+                                    removeTrackFromRemotePlaylistUseCase?.invoke(targetId, videoId, setVideoId)
+                                }
                             }
                         }
                     } else {

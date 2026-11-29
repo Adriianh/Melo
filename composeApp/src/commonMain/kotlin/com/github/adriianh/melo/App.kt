@@ -42,6 +42,7 @@ import com.github.adriianh.melo.app.rememberAppState
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.app_offline_disabled_snackbar
 import com.github.adriianh.melo.resources.common_action_undo
+import com.github.adriianh.melo.resources.sidebar_drop_added_many_to_playlist
 import com.github.adriianh.melo.resources.sidebar_drop_added_to_playlist
 import com.github.adriianh.melo.resources.sidebar_drop_already_in_playlist
 import com.github.adriianh.melo.resources.sidebar_drop_failed
@@ -214,50 +215,69 @@ fun App(
 
             val trackDragController =
                 remember(sidebarViewModel, coroutineScope, appState.snackbarState, finalAccent) {
-                    TrackDragController(
-                        onDrop = { payload, target ->
-                            val track = payload.primaryTrack ?: return@TrackDragController
-                            coroutineScope.launch {
-                                when (
-                                    val result =
-                                        sidebarViewModel.dropTrackOnPlaylist(target.id, target.title, track)
-                                ) {
-                                    is SidebarDropResult.Added ->
-                                        appState.snackbarState.show(
-                                            msg =
-                                                UiText.Resource(
-                                                    Res.string.sidebar_drop_added_to_playlist,
-                                                    listOf(result.targetTitle),
-                                                ),
-                                            action =
-                                                result.undo?.let {
-                                                    UiText.Resource(Res.string.common_action_undo)
-                                                },
-                                            actionColor = finalAccent,
-                                            onAction = result.undo,
-                                        )
+                    lateinit var controllerRef: TrackDragController
+                    controllerRef =
+                        TrackDragController(
+                            onDrop = { payload, target ->
+                                if (payload.tracks.isEmpty()) return@TrackDragController
+                                coroutineScope.launch {
+                                    when (
+                                        val result =
+                                            sidebarViewModel.dropTracksOnPlaylist(
+                                                target.id,
+                                                target.title,
+                                                payload.tracks,
+                                            )
+                                    ) {
+                                        is SidebarDropResult.Added -> {
+                                            if (payload.clearSelectionAfterDrop) {
+                                                controllerRef.onClearBatchSelection?.invoke()
+                                            }
+                                            val msg =
+                                                if (result.addedCount > 1) {
+                                                    UiText.Resource(
+                                                        Res.string.sidebar_drop_added_many_to_playlist,
+                                                        listOf(result.addedCount, result.targetTitle),
+                                                    )
+                                                } else {
+                                                    UiText.Resource(
+                                                        Res.string.sidebar_drop_added_to_playlist,
+                                                        listOf(result.targetTitle),
+                                                    )
+                                                }
+                                            appState.snackbarState.show(
+                                                msg = msg,
+                                                action =
+                                                    result.undo?.let {
+                                                        UiText.Resource(Res.string.common_action_undo)
+                                                    },
+                                                actionColor = finalAccent,
+                                                onAction = result.undo,
+                                            )
+                                        }
 
-                                    is SidebarDropResult.AlreadyPresent ->
-                                        appState.snackbarState.show(
-                                            msg =
-                                                UiText.Resource(
-                                                    Res.string.sidebar_drop_already_in_playlist,
-                                                    listOf(result.targetTitle),
-                                                ),
-                                        )
+                                        is SidebarDropResult.AlreadyPresent ->
+                                            appState.snackbarState.show(
+                                                msg =
+                                                    UiText.Resource(
+                                                        Res.string.sidebar_drop_already_in_playlist,
+                                                        listOf(result.targetTitle),
+                                                    ),
+                                            )
 
-                                    is SidebarDropResult.Failed ->
-                                        appState.snackbarState.show(
-                                            msg =
-                                                UiText.Resource(
-                                                    Res.string.sidebar_drop_failed,
-                                                    listOf(result.targetTitle),
-                                                ),
-                                        )
+                                        is SidebarDropResult.Failed ->
+                                            appState.snackbarState.show(
+                                                msg =
+                                                    UiText.Resource(
+                                                        Res.string.sidebar_drop_failed,
+                                                        listOf(result.targetTitle),
+                                                    ),
+                                            )
+                                    }
                                 }
-                            }
-                        },
-                    )
+                            },
+                        )
+                    controllerRef
                 }
 
             CompositionLocalProvider(

@@ -2,6 +2,9 @@ package com.github.adriianh.melo.ui.components.drag
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +27,7 @@ import kotlin.math.hypot
 
 data class TrackDragPayload(
     val tracks: List<Track>,
+    val clearSelectionAfterDrop: Boolean = false,
 ) {
     val primaryTrack: Track? get() = tracks.firstOrNull()
     val count: Int get() = tracks.size
@@ -52,7 +56,26 @@ class TrackDragController(
     var state by mutableStateOf(TrackDragState())
         private set
 
+    var activeBatchTracks: List<Track> = emptyList()
+        private set
+
+    var onClearBatchSelection: (() -> Unit)? = null
+        private set
+
     private val targets = LinkedHashMap<String, TrackDropTarget>()
+
+    fun bindBatchSelection(
+        tracks: List<Track>,
+        onClear: () -> Unit,
+    ) {
+        activeBatchTracks = tracks
+        onClearBatchSelection = onClear
+    }
+
+    fun clearBatchSelectionBinding() {
+        activeBatchTracks = emptyList()
+        onClearBatchSelection = null
+    }
 
     fun registerTarget(target: TrackDropTarget) {
         targets[target.id] = target
@@ -133,10 +156,27 @@ internal fun findDropTargetAt(
 
 val LocalTrackDragController = staticCompositionLocalOf<TrackDragController?> { null }
 
-@Suppress("CyclomaticComplexMethod")
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+fun BindBatchSelectionForDrag(
+    selectedTracks: List<Track>,
+    onClearSelection: () -> Unit,
+) {
+    val controller = LocalTrackDragController.current ?: return
+    LaunchedEffect(controller, selectedTracks) {
+        controller.bindBatchSelection(selectedTracks, onClearSelection)
+    }
+    DisposableEffect(controller) {
+        onDispose { controller.clearBatchSelectionBinding() }
+    }
+}
+
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 fun Modifier.desktopTrackDragSource(
     track: Track,
     enabled: Boolean,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
 ): Modifier =
     if (!enabled) {
         this
@@ -150,7 +190,7 @@ fun Modifier.desktopTrackDragSource(
             this
                 .onGloballyPositioned { coords ->
                     originInRoot = coords.positionInRoot()
-                }.pointerInput(track.id, controller, dragThresholdPx) {
+                }.pointerInput(track.id, controller, dragThresholdPx, isSelectionMode, isSelected) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val initialEvent = currentEvent
@@ -176,8 +216,16 @@ fun Modifier.desktopTrackDragSource(
                                 val delta = change.position - downPos
                                 if (!dragStarted && hypot(delta.x.toDouble(), delta.y.toDouble()) >= dragThresholdPx) {
                                     dragStarted = true
+                                    val batch = controller.activeBatchTracks
+                                    val useBatch = isSelectionMode && isSelected && batch.isNotEmpty()
+                                    val payload =
+                                        if (useBatch) {
+                                            TrackDragPayload(tracks = batch, clearSelectionAfterDrop = true)
+                                        } else {
+                                            TrackDragPayload(tracks = listOf(track))
+                                        }
                                     controller.startDrag(
-                                        payload = TrackDragPayload(listOf(track)),
+                                        payload = payload,
                                         startInRoot = originInRoot + change.position,
                                     )
                                 }

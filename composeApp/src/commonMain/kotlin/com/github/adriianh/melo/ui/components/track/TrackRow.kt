@@ -111,7 +111,9 @@ fun TrackRow(
                 .hoverable(hoverSource)
                 .desktopTrackDragSource(
                     track = track,
-                    enabled = isDesktop && isEnabled && !isSelectionMode,
+                    enabled = isDesktop && isEnabled,
+                    isSelectionMode = isSelectionMode,
+                    isSelected = isSelected,
                 ).onGloballyPositioned { rowBounds = it.boundsInWindow() }
                 .songMenuRightClick(
                     enabled = isEnabled && !isSelectionMode && hasContextMenu,

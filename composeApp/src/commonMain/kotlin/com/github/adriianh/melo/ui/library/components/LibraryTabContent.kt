@@ -20,6 +20,7 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.track_snackbar_removed_from_likes
+import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
 import com.github.adriianh.melo.ui.components.track.TrackInteractionState
 import com.github.adriianh.melo.ui.i18n.UiText
@@ -77,6 +78,14 @@ fun LibraryTabContent(
             LibraryTab.DOWNLOADS -> filters.downloadedTracks.map { it.track }
             else -> emptyList()
         }
+    val selectedTracks =
+        remember(visibleSongs, selectedTrackIds) {
+            if (selectedTrackIds.isEmpty()) emptyList() else visibleSongs.filter { it.id in selectedTrackIds }
+        }
+    BindBatchSelectionForDrag(
+        selectedTracks = selectedTracks,
+        onClearSelection = onClearSelection,
+    )
 
     Box(modifier = modifier.fillMaxSize()) {
         Crossfade(

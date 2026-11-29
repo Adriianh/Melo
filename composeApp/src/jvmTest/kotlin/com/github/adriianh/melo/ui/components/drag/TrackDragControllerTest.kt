@@ -83,4 +83,20 @@ class TrackDragControllerTest {
         controller.unregisterTarget("local:2")
         assertNull(controller.state.hoveredTargetId)
     }
+
+    @Test
+    fun bindBatchSelection_storesAndClearsSelectedTracks() {
+        var cleared = false
+        val controller = TrackDragController()
+        val secondTrack = sampleTrack.copy(id = "t2", title = "Second Song")
+        controller.bindBatchSelection(listOf(sampleTrack, secondTrack)) { cleared = true }
+
+        assertEquals(2, controller.activeBatchTracks.size)
+        controller.onClearBatchSelection?.invoke()
+        assertTrue(cleared)
+
+        controller.clearBatchSelectionBinding()
+        assertTrue(controller.activeBatchTracks.isEmpty())
+        assertNull(controller.onClearBatchSelection)
+    }
 }

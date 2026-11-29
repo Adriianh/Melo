@@ -39,6 +39,7 @@ import com.github.adriianh.melo.resources.track_snackbar_link_copied
 import com.github.adriianh.melo.resources.track_snackbar_play_next
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
+import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
 import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
 import com.github.adriianh.melo.ui.components.track.EntityContextMenu
@@ -299,6 +300,18 @@ fun HomeScreen(
                     feedContent()
                 }
             }
+
+            BindBatchSelectionForDrag(
+                selectedTracks =
+                    remember(visibleSongs, selectedTrackIds) {
+                        if (selectedTrackIds.isEmpty()) {
+                            emptyList()
+                        } else {
+                            visibleSongs.filter { it.id in selectedTrackIds }
+                        }
+                    },
+                onClearSelection = { selectedTrackIds = emptySet() },
+            )
 
             BatchSelectionBottomBar(
                 isVisible = isSelectionMode,
