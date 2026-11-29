@@ -212,7 +212,7 @@ internal class YouTubeSearchApi(
             )
         }
 
-    suspend fun searchContinuation(continuation: String): Result<SearchResult> =
+    suspend fun continuation(continuation: String): Result<SearchResult> =
         runCatching {
             val response =
                 innerTube.search(WEB_REMIX, continuation = continuation).body<SearchResponse>()

@@ -99,8 +99,7 @@ object YouTube {
         authenticate: Boolean = true,
     ): Result<SearchResult> = searchApi.search(query, filter, authenticate)
 
-    suspend fun searchContinuation(continuation: String): Result<SearchResult> =
-        searchApi.searchContinuation(continuation)
+    suspend fun searchContinuation(continuation: String): Result<SearchResult> = searchApi.continuation(continuation)
 
     suspend fun album(
         browseId: String,
