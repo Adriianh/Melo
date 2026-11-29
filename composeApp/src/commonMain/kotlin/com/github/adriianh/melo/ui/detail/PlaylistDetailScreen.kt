@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.detail
 
 import androidx.compose.foundation.background
@@ -75,6 +77,7 @@ import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.formatCollectionDuration
@@ -93,6 +96,7 @@ fun PlaylistDetailScreen(
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
     onAlbumWithArtistClick: (album: String, artist: String) -> Unit = { album, _ -> onAlbumClick(album) },
+    onEditPlaylist: ((PlaylistEditorTarget) -> Unit)? = null,
     initialTitle: String = "",
     initialArtwork: String? = null,
     initialAuthor: String = "",
@@ -278,7 +282,19 @@ fun PlaylistDetailScreen(
                                     songs.map { it.id }.toSet()
                                 }
                         },
-                        onRenameRequest = { showRenameDialog = true },
+                        onRenameRequest = {
+                            val localIdLong =
+                                playlistId.removePrefix("local:").removePrefix("custom:").toLongOrNull()
+                            val localMatch =
+                                localIdLong?.let { id ->
+                                    libraryState.customPlaylists.firstOrNull { it.id == id }
+                                }
+                            if (onEditPlaylist != null && localMatch != null) {
+                                onEditPlaylist(PlaylistEditorTarget.EditLocal(localMatch))
+                            } else {
+                                showRenameDialog = true
+                            }
+                        },
                         onDeleteRequest = { showDeleteDialog = true },
                         onAddAllToPlaylist = { interaction.openAddToPlaylist(songs) },
                         onStartSelection = {

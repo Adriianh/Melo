@@ -1,0 +1,532 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+@file:Suppress(
+    "CyclomaticComplexMethod",
+    "FunctionNaming",
+    "LongMethod",
+    "LongParameterList",
+    "ktlint:standard:function-naming",
+)
+
+package com.github.adriianh.melo.ui.sidebar
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import com.github.adriianh.core.domain.model.MAX_PINNED_PLAYLISTS
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.a11y_more_options
+import com.github.adriianh.melo.resources.common_action_delete
+import com.github.adriianh.melo.resources.sidebar_playlist_action_add_queue
+import com.github.adriianh.melo.resources.sidebar_playlist_action_edit
+import com.github.adriianh.melo.resources.sidebar_playlist_action_pin
+import com.github.adriianh.melo.resources.sidebar_playlist_action_play
+import com.github.adriianh.melo.resources.sidebar_playlist_action_unpin
+import com.github.adriianh.melo.resources.sidebar_playlist_playing_a11y
+import com.github.adriianh.melo.resources.sidebar_playlist_reorder_a11y
+import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
+import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistIconGlyph
+import com.github.adriianh.melo.ui.playlist.editor.resolvePlaylistAccentColor
+import com.github.adriianh.melo.util.LocalMeloColors
+import com.github.adriianh.melo.util.MeloAsyncImage
+import com.github.adriianh.melo.util.MeloType
+import org.jetbrains.compose.resources.stringResource
+
+private val ContextMenuWidth = 216.dp
+private val ContextMenuShape = RoundedCornerShape(12.dp)
+private val ContextMenuRowShape = RoundedCornerShape(8.dp)
+private val LikedMusicGradient =
+    Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFFFF2D55)))
+
+@Composable
+internal fun SidebarPlaylistCover(
+    entry: SidebarPlaylistEntry,
+    size: Dp,
+    cornerRadius: Dp,
+    isPlaying: Boolean = false,
+    showPlayingRing: Boolean = false,
+) {
+    val meloColors = LocalMeloColors.current
+    val defaultAccent = MaterialTheme.colorScheme.primary
+    val itemAccent = resolvePlaylistAccentColor(entry.accent, defaultAccent)
+    val shape = RoundedCornerShape(cornerRadius)
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(size)
+                .then(
+                    if (isPlaying && showPlayingRing) {
+                        Modifier.border(2.dp, itemAccent, shape).padding(2.dp)
+                    } else {
+                        Modifier
+                    },
+                ).clip(shape)
+                .then(
+                    when {
+                        entry.isLikedMusic -> Modifier.background(LikedMusicGradient)
+                        !entry.hasCustomCover && entry.icon != null ->
+                            Modifier.background(itemAccent.copy(alpha = 0.22f))
+                        else -> Modifier.background(meloColors.surface2)
+                    },
+                ),
+    ) {
+        when {
+            entry.isLikedMusic ->
+                Icon(
+                    imageVector = Icons.Default.Favorite,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(size * 0.50f),
+                )
+
+            entry.hasCustomCover ->
+                MeloAsyncImage(
+                    url = entry.coverUri,
+                    contentDescription = entry.title,
+                    size = size,
+                    shape = shape,
+                )
+
+            entry.icon != null ->
+                PlaylistIconGlyph(
+                    icon = entry.icon,
+                    tint = itemAccent,
+                    iconSize = size * 0.54f,
+                    emojiSizeSp = (size.value * 0.48f).sp,
+                )
+
+            entry.autoArtworks.size > 1 ->
+                PlaylistMosaicCover(
+                    artworks = entry.autoArtworks,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = shape,
+                )
+
+            entry.autoArtworks.size == 1 ->
+                MeloAsyncImage(
+                    url = entry.autoArtworks.first(),
+                    contentDescription = entry.title,
+                    size = size,
+                    shape = shape,
+                )
+
+            else ->
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    contentDescription = null,
+                    tint = meloColors.textMuted,
+                    modifier = Modifier.size(size * 0.52f),
+                )
+        }
+    }
+}
+
+@Composable
+internal fun SidebarPlaylistItemRow(
+    entry: SidebarPlaylistEntry,
+    isPlaying: Boolean,
+    reduceMotion: Boolean,
+    userPinnedCount: Int,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+    onTogglePin: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    dragHandleModifier: Modifier? = null,
+) {
+    val meloColors = LocalMeloColors.current
+    val defaultAccent = MaterialTheme.colorScheme.primary
+    val itemAccent = resolvePlaylistAccentColor(entry.accent, defaultAccent)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    var menuOpen by remember { mutableStateOf(false) }
+
+    val playingLabel = stringResource(Res.string.sidebar_playlist_playing_a11y)
+    val moreLabel = stringResource(Res.string.a11y_more_options)
+    val reorderLabel = stringResource(Res.string.sidebar_playlist_reorder_a11y)
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        SidebarTooltip(text = entry.title, anchor = TooltipAnchorPosition.End) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(SidebarNavItemHeight)
+                        .clip(SidebarPlaylistRowShape)
+                        .background(
+                            when {
+                                isPlaying -> itemAccent.copy(alpha = 0.12f)
+                                isHovered || menuOpen -> meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
+                                else -> Color.Transparent
+                            },
+                        ).sidebarFocusRing(isFocused, itemAccent, SidebarPlaylistRowShape)
+                        .hoverable(interactionSource)
+                        .pointerInput(entry.id) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                        menuOpen = true
+                                    }
+                                }
+                            }
+                        }.onPreviewKeyEvent { ev ->
+                            if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when {
+                                ev.key == Key.Menu || (ev.key == Key.F10 && ev.isShiftPressed) -> {
+                                    menuOpen = true
+                                    true
+                                }
+                                ev.key == Key.Enter -> {
+                                    onOpen()
+                                    true
+                                }
+                                else -> false
+                            }
+                        }.semantics {
+                            if (isPlaying) stateDescription = playingLabel
+                        }.clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = onOpen,
+                        ).padding(start = 8.dp, end = 4.dp),
+            ) {
+                if (dragHandleModifier != null) {
+                    Icon(
+                        imageVector = Icons.Default.DragIndicator,
+                        contentDescription = reorderLabel,
+                        tint = meloColors.textMuted,
+                        modifier = dragHandleModifier.size(16.dp),
+                    )
+                }
+
+                SidebarPlaylistCover(
+                    entry = entry,
+                    size = SidebarPlaylistCoverExpandedSize,
+                    cornerRadius = 6.dp,
+                    isPlaying = isPlaying,
+                )
+
+                Text(
+                    text = entry.title,
+                    style = MeloType.body.copy(fontSize = 14.sp),
+                    fontWeight = if (isPlaying) FontWeight.SemiBold else FontWeight.Normal,
+                    color =
+                        when {
+                            isPlaying -> itemAccent
+                            isHovered -> meloColors.textPrimary
+                            else -> meloColors.textSecondary
+                        },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+
+                if (isPlaying) {
+                    if (reduceMotion) {
+                        Icon(
+                            imageVector = Icons.Default.GraphicEq,
+                            contentDescription = playingLabel,
+                            tint = itemAccent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    } else {
+                        AnimatedEqualizerBars(accentColor = itemAccent)
+                    }
+                }
+
+                if (isHovered || isFocused || menuOpen) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .semantics { contentDescription = moreLabel }
+                                .clickable(role = Role.Button) { menuOpen = true },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = null,
+                            tint = meloColors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (menuOpen) {
+            SidebarPlaylistContextMenu(
+                entry = entry,
+                canPinMore = userPinnedCount < MAX_PINNED_PLAYLISTS,
+                onDismiss = { menuOpen = false },
+                onPlay = {
+                    menuOpen = false
+                    onPlay()
+                },
+                onTogglePin = {
+                    menuOpen = false
+                    onTogglePin()
+                },
+                onAddToQueue = {
+                    menuOpen = false
+                    onAddToQueue()
+                },
+                onEdit = {
+                    menuOpen = false
+                    onEdit()
+                },
+                onDelete = {
+                    menuOpen = false
+                    onDelete()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SidebarPlaylistContextMenu(
+    entry: SidebarPlaylistEntry,
+    canPinMore: Boolean,
+    onDismiss: () -> Unit,
+    onPlay: () -> Unit,
+    onTogglePin: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val meloColors = LocalMeloColors.current
+    val density = LocalDensity.current
+    val marginPx = with(density) { 8.dp.roundToPx() }
+    val positionProvider = remember(marginPx) { PlaylistPopupPositionProvider(marginPx) }
+    val popupSurface = if (meloColors.isDark) meloColors.menuPopupSurface else meloColors.surface1
+    val popupBorder = if (meloColors.isDark) meloColors.menuPopupBorder else meloColors.borderStrong
+    val dividerColor = if (meloColors.isDark) meloColors.menuDivider else meloColors.border
+    val destructiveColor =
+        if (meloColors.isDark) meloColors.menuDestructive else MaterialTheme.colorScheme.error
+
+    Popup(
+        popupPositionProvider = positionProvider,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true),
+    ) {
+        Surface(
+            modifier = Modifier.width(ContextMenuWidth),
+            shape = ContextMenuShape,
+            color = popupSurface,
+            border = BorderStroke(1.dp, popupBorder),
+            shadowElevation = 12.dp,
+        ) {
+            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                PlaylistMenuRow(
+                    label = stringResource(Res.string.sidebar_playlist_action_play),
+                    icon = Icons.Default.PlayArrow,
+                    contentColor = meloColors.textPrimary,
+                    iconTint = meloColors.textSecondary,
+                    onClick = onPlay,
+                )
+                if (!entry.isLikedMusic) {
+                    val pinEnabled = entry.isPinned || canPinMore
+                    PlaylistMenuRow(
+                        label =
+                            stringResource(
+                                if (entry.isPinned) {
+                                    Res.string.sidebar_playlist_action_unpin
+                                } else {
+                                    Res.string.sidebar_playlist_action_pin
+                                },
+                            ),
+                        icon = Icons.Default.PushPin,
+                        contentColor = meloColors.textPrimary,
+                        iconTint = meloColors.textSecondary,
+                        enabled = pinEnabled,
+                        onClick = onTogglePin,
+                    )
+                }
+                PlaylistMenuRow(
+                    label = stringResource(Res.string.sidebar_playlist_action_add_queue),
+                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    contentColor = meloColors.textPrimary,
+                    iconTint = meloColors.textSecondary,
+                    onClick = onAddToQueue,
+                )
+                if (!entry.isLikedMusic) {
+                    PlaylistMenuRow(
+                        label = stringResource(Res.string.sidebar_playlist_action_edit),
+                        icon = Icons.Default.Edit,
+                        contentColor = meloColors.textPrimary,
+                        iconTint = meloColors.textSecondary,
+                        onClick = onEdit,
+                    )
+                }
+                if (!entry.isLikedMusic && entry.isEditable) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        color = dividerColor,
+                    )
+                    PlaylistMenuRow(
+                        label = stringResource(Res.string.common_action_delete),
+                        icon = Icons.Default.DeleteOutline,
+                        contentColor = destructiveColor,
+                        iconTint = destructiveColor,
+                        onClick = onDelete,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistMenuRow(
+    label: String,
+    icon: ImageVector,
+    contentColor: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    val meloColors = LocalMeloColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val hoverColor =
+        if (meloColors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp)
+                .heightIn(min = 36.dp)
+                .alpha(if (enabled) 1f else 0.42f)
+                .clip(ContextMenuRowShape)
+                .background(if (isHovered && enabled) hoverColor else Color.Transparent)
+                .hoverable(interactionSource)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = label,
+            style = MeloType.body.copy(fontSize = 13.5.sp),
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private class PlaylistPopupPositionProvider(
+    private val marginPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val rightX = anchorBounds.right + marginPx
+        val x =
+            if (rightX + popupContentSize.width + marginPx <= windowSize.width) {
+                rightX
+            } else {
+                (anchorBounds.right - popupContentSize.width)
+                    .coerceIn(marginPx, (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx))
+            }
+        val y =
+            anchorBounds.top.coerceIn(
+                marginPx,
+                (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx),
+            )
+        return IntOffset(x, y)
+    }
+}

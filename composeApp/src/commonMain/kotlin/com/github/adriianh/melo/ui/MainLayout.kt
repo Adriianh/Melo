@@ -47,6 +47,7 @@ import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.player.DesktopNowPlayingDockedPane
 import com.github.adriianh.melo.ui.player.PanelSection
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.PlatformType
@@ -67,6 +68,9 @@ fun AdaptiveScaffold(
     onOpenLogin: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenCommandPalette: () -> Unit = {},
+    onCreatePlaylist: () -> Unit = {},
+    onEditPlaylist: (PlaylistEditorTarget) -> Unit = {},
+    onOpenLikedMusic: () -> Unit = { onTabSelected(MainTab.LIBRARY) },
     onPlaylistClick: (String, String, String?, String) -> Unit = { _, _, _, _ -> },
     onAlbumClick: (String) -> Unit = {},
     onArtistClick: (String) -> Unit = {},
@@ -89,6 +93,9 @@ fun AdaptiveScaffold(
             onOpenLogin = onOpenLogin,
             onLogout = onLogout,
             onOpenCommandPalette = onOpenCommandPalette,
+            onCreatePlaylist = onCreatePlaylist,
+            onEditPlaylist = onEditPlaylist,
+            onOpenLikedMusic = onOpenLikedMusic,
             onPlaylistClick = onPlaylistClick,
             onAlbumClick = onAlbumClick,
             onArtistClick = onArtistClick,
@@ -120,6 +127,9 @@ private fun DesktopMainLayout(
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
     onOpenCommandPalette: () -> Unit,
+    onCreatePlaylist: () -> Unit,
+    onEditPlaylist: (PlaylistEditorTarget) -> Unit,
+    onOpenLikedMusic: () -> Unit,
     onPlaylistClick: (String, String, String?, String) -> Unit,
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit,
@@ -203,6 +213,10 @@ private fun DesktopMainLayout(
                     reduceMotion = reduceMotion,
                     glowFactor = settings.resolveSidebarGlowFactor(),
                     showPlaylistsWhenCollapsed = settings.sidebarShowPlaylistsWhenCollapsed,
+                    onCreatePlaylist = onCreatePlaylist,
+                    onEditPlaylist = onEditPlaylist,
+                    onOpenLikedMusic = onOpenLikedMusic,
+                    onViewAllInLibrary = { onTabSelected(MainTab.LIBRARY) },
                     onToggleTheme = onToggleTheme,
                     onOpenSettings = onOpenSettings,
                     onOpenAccountSettings = onOpenAccountSettings,

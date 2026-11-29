@@ -14,6 +14,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.github.adriianh.core.domain.model.Settings
@@ -21,6 +23,7 @@ import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.repository.OfflineRepository
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.util.MeloVersion
+import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarHost
 import com.github.adriianh.melo.ui.login.LoginDialog
 import com.github.adriianh.melo.ui.login.LoginViewModel
@@ -29,6 +32,8 @@ import com.github.adriianh.melo.ui.palette.CommandPaletteHost
 import com.github.adriianh.melo.ui.player.NowPlayingScreen
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.components.NowPlayingLyricsConfig
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorDialog
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.ui.settings.ChangelogDialog
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.SettingsModal
@@ -37,6 +42,7 @@ import com.github.adriianh.melo.ui.settings.rememberSettingsActions
 import com.github.adriianh.melo.util.MeloMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun AppOverlaysHost(
@@ -93,12 +99,47 @@ internal fun AppOverlaysHost(
         )
     }
 
+    appState.playlistEditorTarget?.let { target ->
+        PlaylistEditorOverlay(
+            target = target,
+            appState = appState,
+            overlayState = overlayState,
+        )
+    }
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter,
     ) {
         MeloSnackbarHost(state = appState.snackbarState)
     }
+}
+
+@Composable
+private fun PlaylistEditorOverlay(
+    target: PlaylistEditorTarget,
+    appState: AppState,
+    overlayState: AppOverlayState,
+) {
+    val sidebarViewModel: SidebarViewModel = koinViewModel()
+    val sidebarState by sidebarViewModel.uiState.collectAsState()
+    PlaylistEditorDialog(
+        target = target,
+        isLoggedIn = !overlayState.settings.sessionCookies.isNullOrBlank(),
+        isCompact = overlayState.isCompact,
+        reduceMotion = overlayState.settings.reduceMotion,
+        existingNames = sidebarState.allExistingPlaylistNames,
+        totalPinnedCount = sidebarState.totalUserPinnedCount,
+        onSaved = {
+            appState.closePlaylistEditor()
+            sidebarViewModel.refreshLibrary()
+        },
+        onDeleted = {
+            appState.closePlaylistEditor()
+            sidebarViewModel.refreshLibrary()
+        },
+        onDismiss = appState::closePlaylistEditor,
+    )
 }
 
 @Composable
@@ -258,6 +299,7 @@ private fun AppCommandPaletteOverlay(
         },
         onOpenSettings = appState::openSettings,
         onOpenNowPlaying = appState::openNowPlaying,
+        onCreatePlaylist = { appState.openCreatePlaylistDialog() },
         onToggleTheme = onToggleTheme,
         onToggleSidebar = onToggleSidebar,
         onToggleOfflineMode = {

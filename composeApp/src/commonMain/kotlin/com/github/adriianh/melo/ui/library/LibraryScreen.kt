@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import com.github.adriianh.melo.ui.library.components.LibraryNotLoggedInCard
 import com.github.adriianh.melo.ui.library.components.LibraryTabContent
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.getPlatform
 import org.koin.compose.viewmodel.koinViewModel
@@ -38,6 +41,8 @@ fun LibraryScreen(
     onAlbumClick: (id: String, title: String, artwork: String?, author: String) -> Unit = { _, _, _, _ -> },
     onPlaylistClick: (id: String, title: String, artwork: String?, author: String) -> Unit = { _, _, _, _ -> },
     onArtistClick: (id: String, name: String, artwork: String?) -> Unit = { _, _, _ -> },
+    onOpenCreatePlaylist: (() -> Unit)? = null,
+    onOpenEditPlaylist: ((PlaylistEditorTarget) -> Unit)? = null,
     paddingValues: PaddingValues = PaddingValues(0.dp),
     viewModel: LibraryViewModel = koinViewModel(),
     queueViewModel: QueueViewModel = koinViewModel(),
@@ -192,6 +197,8 @@ fun LibraryScreen(
                 onPlaylistClick = onPlaylistClick,
                 onAlbumClick = onAlbumClick,
                 onArtistClick = onArtistClick,
+                onOpenCreatePlaylist = onOpenCreatePlaylist,
+                onOpenEditPlaylist = onOpenEditPlaylist,
                 onToggleSelectTrack = { track ->
                     selectedTrackIds =
                         if (track.id in selectedTrackIds) selectedTrackIds - track.id else selectedTrackIds + track.id

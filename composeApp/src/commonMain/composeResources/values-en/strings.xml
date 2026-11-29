@@ -215,6 +215,21 @@
     <string name="settings_sidebar_atmospheric_glow_desc">Applies a translucent glass gradient and subtle dynamic-color glow matching the docked panel.</string>
     <string name="settings_kw_sidebar_atmospheric_glow">sidebar blur glass glow atmospheric</string>
     <string name="palette_cmd_toggle_sidebar">Toggle sidebar</string>
+    <string name="palette_cmd_new_playlist">New playlist</string>
+    <string name="sidebar_sort_tooltip">Sort playlists</string>
+    <string name="sidebar_sort_recent">Recent</string>
+    <string name="sidebar_sort_alpha">A–Z</string>
+    <string name="sidebar_sort_custom">Custom</string>
+    <string name="sidebar_filter_placeholder">Filter playlists…</string>
+    <string name="sidebar_view_all_library">View all in Library →</string>
+    <string name="sidebar_liked_music">Liked Music</string>
+    <string name="sidebar_playlist_playing_a11y">Playing</string>
+    <string name="sidebar_playlist_action_play">Play</string>
+    <string name="sidebar_playlist_action_pin">Pin to top</string>
+    <string name="sidebar_playlist_action_unpin">Unpin</string>
+    <string name="sidebar_playlist_action_add_queue">Add to queue</string>
+    <string name="sidebar_playlist_action_edit">Edit details</string>
+    <string name="sidebar_playlist_reorder_a11y">Reorder playlist</string>
 
     <!-- Playlist identity editor -->
     <string name="playlist_editor_create_title">New playlist</string>

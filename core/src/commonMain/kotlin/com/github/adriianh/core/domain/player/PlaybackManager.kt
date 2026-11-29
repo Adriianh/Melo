@@ -16,6 +16,10 @@ interface PlaybackManager {
         get() = EMPTY_MANAGER_AUDIO_OUTPUTS
     val selectedAudioOutputId: StateFlow<String?>
         get() = NULL_MANAGER_AUDIO_OUTPUT_ID
+    val activePlaylistId: StateFlow<String?>
+        get() = NULL_MANAGER_AUDIO_OUTPUT_ID
+
+    fun setActivePlaylistId(playlistId: String?) = Unit
 
     /** One-shot events: play failures with skip, tracks that started, etc. */
     val events: SharedFlow<PlaybackEvent>

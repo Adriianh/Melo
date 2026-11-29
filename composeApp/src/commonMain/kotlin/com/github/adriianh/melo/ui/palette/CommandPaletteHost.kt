@@ -30,6 +30,7 @@ import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.nav_settings
 import com.github.adriianh.melo.resources.palette_cmd_check_updates
+import com.github.adriianh.melo.resources.palette_cmd_new_playlist
 import com.github.adriianh.melo.resources.palette_cmd_next_track
 import com.github.adriianh.melo.resources.palette_cmd_offline_disable
 import com.github.adriianh.melo.resources.palette_cmd_offline_enable
@@ -101,6 +102,7 @@ internal fun CommandPaletteHost(
     onOpenPlaylist: (id: String, title: String, artwork: String?, author: String) -> Unit,
     onOpenSettings: (category: SettingsCategory?, settingId: String?) -> Unit,
     onOpenNowPlaying: () -> Unit,
+    onCreatePlaylist: () -> Unit = {},
     onToggleTheme: () -> Unit,
     onToggleSidebar: () -> Unit = {},
     onToggleOfflineMode: () -> Unit,
@@ -176,6 +178,7 @@ internal fun CommandPaletteHost(
                     if (isDarkTheme) Res.string.palette_cmd_theme_light else Res.string.palette_cmd_theme_dark,
                 ),
             toggleSidebar = stringResource(Res.string.palette_cmd_toggle_sidebar),
+            newPlaylist = stringResource(Res.string.palette_cmd_new_playlist),
             toggleOffline =
                 stringResource(
                     if (settings.offlineMode) {
@@ -310,6 +313,7 @@ internal fun CommandPaletteHost(
                         onToggleTheme = onToggleTheme,
                         canToggleSidebar = canToggleSidebar,
                         onToggleSidebar = onToggleSidebar,
+                        onCreatePlaylist = onCreatePlaylist,
                         onToggleOfflineMode = onToggleOfflineMode,
                         onCheckUpdates = onCheckUpdates,
                         onOpenSettings = { onOpenSettings(null, null) },

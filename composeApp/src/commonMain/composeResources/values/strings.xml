@@ -215,6 +215,21 @@
     <string name="settings_sidebar_atmospheric_glow_desc">Aplica un degradado cristalino y brillo suave con el color dinámico, igual que el panel de reproducción.</string>
     <string name="settings_kw_sidebar_atmospheric_glow">barra lateral blur glass cristal brillo atmosferico</string>
     <string name="palette_cmd_toggle_sidebar">Alternar barra lateral</string>
+    <string name="palette_cmd_new_playlist">Nueva playlist</string>
+    <string name="sidebar_sort_tooltip">Ordenar playlists</string>
+    <string name="sidebar_sort_recent">Reciente</string>
+    <string name="sidebar_sort_alpha">A–Z</string>
+    <string name="sidebar_sort_custom">Personalizado</string>
+    <string name="sidebar_filter_placeholder">Filtrar playlists…</string>
+    <string name="sidebar_view_all_library">Ver todas en Biblioteca →</string>
+    <string name="sidebar_liked_music">Canciones que me gustan</string>
+    <string name="sidebar_playlist_playing_a11y">Reproduciendo</string>
+    <string name="sidebar_playlist_action_play">Reproducir</string>
+    <string name="sidebar_playlist_action_pin">Fijar arriba</string>
+    <string name="sidebar_playlist_action_unpin">Desfijar</string>
+    <string name="sidebar_playlist_action_add_queue">Añadir a la cola</string>
+    <string name="sidebar_playlist_action_edit">Editar detalles</string>
+    <string name="sidebar_playlist_reorder_a11y">Reordenar playlist</string>
 
     <!-- Editor de identidad de playlist -->
     <string name="playlist_editor_create_title">Nueva playlist</string>

@@ -203,8 +203,22 @@ val viewModelModule =
         viewModel {
             SidebarViewModel(
                 getSettingsUseCase = get(),
+                updateSettingsUseCase = getOrNull(),
                 getAccountProfileUseCase = get(),
                 getUserPlaylistsUseCase = get(),
+                getPlaylistsUseCase = getOrNull(),
+                getRemotePlaylistIdentitiesUseCase = getOrNull(),
+                getFavoritesUseCase = getOrNull(),
+                getLikedSongsUseCase = getOrNull(),
+                getPlaylistTracksUseCase = getOrNull(),
+                getEntityDetailsUseCase = getOrNull(),
+                updatePlaylistIdentityUseCase = getOrNull(),
+                upsertRemotePlaylistIdentityUseCase = getOrNull(),
+                deletePlaylistUseCase = getOrNull(),
+                deleteRemotePlaylistUseCase = getOrNull(),
+                deleteRemotePlaylistIdentityUseCase = getOrNull(),
+                observeLibraryUpdatesUseCase = getOrNull(),
+                playbackManager = getOrNull(),
                 libraryCache = get(),
                 networkMonitor = getOrNull(),
             )
