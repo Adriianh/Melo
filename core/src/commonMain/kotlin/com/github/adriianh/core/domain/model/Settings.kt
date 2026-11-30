@@ -233,6 +233,8 @@ data class Settings(
     val sidebarPlaylistSort: SidebarPlaylistSort = SidebarPlaylistSort.RECENT,
     val sidebarCustomOrderIds: List<String> = emptyList(),
     val paletteRecents: List<PaletteRecentEntry> = emptyList(),
+    val playlistSuggestionsPanelOpen: Boolean = false,
+    val reviewBeforeMerging: Boolean = true,
 ) {
     fun resolvedLyricsFontScale(): Float =
         when (lyricsFontScale) {
