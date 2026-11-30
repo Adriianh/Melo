@@ -14,6 +14,7 @@ import com.github.adriianh.core.domain.repository.RemoteLibraryRepository
 import com.github.adriianh.core.domain.repository.SearchHistoryRepository
 import com.github.adriianh.core.domain.repository.SessionRepository
 import com.github.adriianh.core.domain.repository.SettingsRepository
+import com.github.adriianh.core.domain.repository.StatsRepository
 import com.github.adriianh.core.domain.repository.StreamCacheRepository
 import com.github.adriianh.core.domain.repository.SuggestionProvider
 import com.github.adriianh.core.domain.repository.UpdateRepository
@@ -144,6 +145,7 @@ import com.github.adriianh.data.repository.RemoteLibraryRepositoryImpl
 import com.github.adriianh.data.repository.SearchHistoryRepositoryImpl
 import com.github.adriianh.data.repository.SessionRepositoryImpl
 import com.github.adriianh.data.repository.SettingsRepositoryImpl
+import com.github.adriianh.data.repository.StatsRepositoryImpl
 import com.github.adriianh.data.repository.StreamCacheRepositoryImpl
 import com.github.adriianh.data.repository.UpdateRepositoryImpl
 import org.koin.core.module.Module
@@ -204,6 +206,7 @@ val sharedModule: Module =
         single<DiscoveryRepository> { DiscoveryRepositoryImpl(get()) }
 
         singleOf(::PlaylistRepositoryImpl) { bind<PlaylistRepository>() }
+        singleOf(::StatsRepositoryImpl) { bind<StatsRepository>() }
         single<SuggestionProvider> {
             DefaultSuggestionProvider(
                 playlistRepository = get(),
