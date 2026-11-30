@@ -73,6 +73,7 @@ import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
 import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
 import com.github.adriianh.melo.ui.playlist.merge.PlaylistBatchSelectionController
+import com.github.adriianh.melo.ui.resolveSidebarGlowFactor
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
@@ -379,6 +380,7 @@ fun App(
                                     hasTrack = hasTrack,
                                     isNowPlayingExpanded = appState.isNowPlayingExpanded,
                                     compactDockUnified = settings.compactDockUnified,
+                                    dockGlowFactor = settings.resolveSidebarGlowFactor(),
                                     currentDestinationKey = appState.currentScreen,
                                     onToggleTheme = onToggleTheme,
                                 ) { _, paddingValues ->

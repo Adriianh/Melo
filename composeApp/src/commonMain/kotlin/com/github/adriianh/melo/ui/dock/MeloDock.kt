@@ -44,8 +44,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,9 +71,143 @@ private val DockContainerShape = RoundedCornerShape(DockCornerRadius)
 private val NavActivePillShape = RoundedCornerShape(15.dp)
 private val NavActivePillWidth = 56.dp
 private val NavActivePillHeight = 30.dp
+private val DockGlassDarkTop = Color(0xFF141620)
+private val DockGlassDarkBottom = Color(0xFF0C0E15)
+private val DockGlassLightTop = Color(0xFFF5F7FB)
+private val DockGlassLightBottom = Color(0xFFE9EDF5)
 private const val NAV_COLOR_ANIM_MS = 180
 internal const val DOCK_NAV_VISIBILITY_ANIM_MS = 420
 private const val DOCK_NAV_FADE_ANIM_MS = 340
+
+private fun resolveDockGlassSurfaceBrush(
+    isDarkTheme: Boolean,
+    reduceTransparency: Boolean,
+    fallbackSurface: Color,
+): Brush =
+    when {
+        reduceTransparency -> SolidColor(fallbackSurface)
+        isDarkTheme ->
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        DockGlassDarkTop.copy(alpha = 0.78f),
+                        DockGlassDarkBottom.copy(alpha = 0.88f),
+                    ),
+            )
+        else ->
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        DockGlassLightTop.copy(alpha = 0.82f),
+                        DockGlassLightBottom.copy(alpha = 0.90f),
+                    ),
+            )
+    }
+
+private fun resolveDockGlassBorderBrush(
+    accent: Color,
+    isDarkTheme: Boolean,
+    reduceTransparency: Boolean,
+    fallbackBorder: Color,
+    glowFactor: Float,
+): Brush =
+    when {
+        reduceTransparency -> SolidColor(fallbackBorder)
+        glowFactor > 0f && isDarkTheme ->
+            Brush.linearGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = 0.20f),
+                        accent.copy(alpha = (0.24f * glowFactor).coerceAtMost(0.36f)),
+                        Color.White.copy(alpha = 0.09f),
+                        Color.White.copy(alpha = 0.05f),
+                    ),
+            )
+        glowFactor > 0f ->
+            Brush.linearGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = 0.60f),
+                        accent.copy(alpha = (0.18f * glowFactor).coerceAtMost(0.28f)),
+                        Color.Black.copy(alpha = 0.09f),
+                    ),
+            )
+        isDarkTheme ->
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.07f),
+                        Color.White.copy(alpha = 0.04f),
+                    ),
+            )
+        else ->
+            Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = 0.60f),
+                        Color.Black.copy(alpha = 0.09f),
+                    ),
+            )
+    }
+
+@Suppress("LongParameterList")
+internal fun Modifier.mobileDockGlassSurface(
+    shape: RoundedCornerShape,
+    accent: Color,
+    isDarkTheme: Boolean,
+    reduceTransparency: Boolean,
+    fallbackSurface: Color,
+    fallbackBorder: Color,
+    glowFactor: Float = 1f,
+): Modifier {
+    val surfaceBrush = resolveDockGlassSurfaceBrush(isDarkTheme, reduceTransparency, fallbackSurface)
+    val borderBrush = resolveDockGlassBorderBrush(accent, isDarkTheme, reduceTransparency, fallbackBorder, glowFactor)
+    val primaryGlowAlpha =
+        if (isDarkTheme) {
+            (0.18f * glowFactor).coerceAtMost(0.30f)
+        } else {
+            (0.10f * glowFactor).coerceAtMost(0.18f)
+        }
+    val secondaryGlowAlpha =
+        if (isDarkTheme) {
+            (0.06f * glowFactor).coerceAtMost(0.12f)
+        } else {
+            (0.03f * glowFactor).coerceAtMost(0.07f)
+        }
+    val sheenColor = if (isDarkTheme) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.34f)
+
+    return this
+        .clip(shape)
+        .background(surfaceBrush)
+        .drawBehind {
+            if (!reduceTransparency) {
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            colors = listOf(sheenColor, Color.Transparent),
+                            startY = 0f,
+                            endY = size.height * 0.32f,
+                        ),
+                )
+            }
+            if (!reduceTransparency && glowFactor > 0f) {
+                drawRect(
+                    brush =
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    accent.copy(alpha = primaryGlowAlpha),
+                                    accent.copy(alpha = secondaryGlowAlpha),
+                                    Color.Transparent,
+                                ),
+                            center = Offset(x = size.width * 0.25f, y = size.height * 0.15f),
+                            radius = size.width * 1.15f,
+                        ),
+                )
+            }
+        }.border(1.dp, borderBrush, shape)
+}
 
 @Composable
 internal fun MeloDock(
@@ -80,13 +218,16 @@ internal fun MeloDock(
     isUnified: Boolean,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
-    appAccent: Color = LocalAppAccent.current ?: MaterialTheme.colorScheme.primary,
+    isDarkTheme: Boolean = LocalMeloColors.current.isDark,
+    glowFactor: Float = 1f,
+    accent: Color = MaterialTheme.colorScheme.primary,
     miniPlayerContent: @Composable (Modifier) -> Unit,
 ) {
     val effectiveReduceMotion = reduceMotion || rememberPrefersReducedMotion()
     val meloColors = LocalMeloColors.current
     val surfaceColor = meloColors.surface1
     val borderColor = meloColors.playerBarBorder
+    val effectiveGlow = if (meloColors.reduceTransparency) 0f else glowFactor
 
     if (!hasTrack && !isNavVisible) return
 
@@ -124,9 +265,15 @@ internal fun MeloDock(
                     Modifier
                         .fillMaxWidth()
                         .shadow(elevation = 8.dp, shape = DockContainerShape)
-                        .clip(DockContainerShape)
-                        .background(surfaceColor)
-                        .border(1.dp, borderColor, DockContainerShape),
+                        .mobileDockGlassSurface(
+                            shape = DockContainerShape,
+                            accent = accent,
+                            isDarkTheme = isDarkTheme,
+                            reduceTransparency = meloColors.reduceTransparency,
+                            fallbackSurface = surfaceColor,
+                            fallbackBorder = borderColor,
+                            glowFactor = effectiveGlow,
+                        ),
             ) {
                 if (hasTrack) {
                     miniPlayerContent(Modifier.fillMaxWidth())
@@ -140,13 +287,13 @@ internal fun MeloDock(
                         if (hasTrack) {
                             HorizontalDivider(
                                 thickness = DockDividerHeight,
-                                color = borderColor.copy(alpha = 0.65f),
+                                color = borderColor.copy(alpha = 0.55f),
                             )
                         }
                         DockNavigationRow(
                             selectedTab = selectedTab,
                             onTabSelected = onTabSelected,
-                            appAccent = appAccent,
+                            accent = accent,
                             reduceMotion = effectiveReduceMotion,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -164,9 +311,15 @@ internal fun MeloDock(
                             Modifier
                                 .fillMaxWidth()
                                 .shadow(elevation = 6.dp, shape = DockContainerShape)
-                                .clip(DockContainerShape)
-                                .background(surfaceColor)
-                                .border(1.dp, borderColor, DockContainerShape),
+                                .mobileDockGlassSurface(
+                                    shape = DockContainerShape,
+                                    accent = accent,
+                                    isDarkTheme = isDarkTheme,
+                                    reduceTransparency = meloColors.reduceTransparency,
+                                    fallbackSurface = surfaceColor,
+                                    fallbackBorder = borderColor,
+                                    glowFactor = effectiveGlow,
+                                ),
                     ) {
                         miniPlayerContent(Modifier.fillMaxWidth())
                     }
@@ -181,14 +334,20 @@ internal fun MeloDock(
                             Modifier
                                 .fillMaxWidth()
                                 .shadow(elevation = 6.dp, shape = DockContainerShape)
-                                .clip(DockContainerShape)
-                                .background(surfaceColor)
-                                .border(1.dp, borderColor, DockContainerShape),
+                                .mobileDockGlassSurface(
+                                    shape = DockContainerShape,
+                                    accent = accent,
+                                    isDarkTheme = isDarkTheme,
+                                    reduceTransparency = meloColors.reduceTransparency,
+                                    fallbackSurface = surfaceColor,
+                                    fallbackBorder = borderColor,
+                                    glowFactor = effectiveGlow,
+                                ),
                     ) {
                         DockNavigationRow(
                             selectedTab = selectedTab,
                             onTabSelected = onTabSelected,
-                            appAccent = appAccent,
+                            accent = accent,
                             reduceMotion = effectiveReduceMotion,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -203,7 +362,7 @@ internal fun MeloDock(
 internal fun DockNavigationRow(
     selectedTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
-    appAccent: Color,
+    accent: Color,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -224,7 +383,7 @@ internal fun DockNavigationRow(
                 onClick = { onTabSelected(tab) },
                 icon = tab.icon,
                 label = stringResource(tab.titleRes),
-                appAccent = appAccent,
+                accent = accent,
                 reduceMotion = reduceMotion,
                 modifier = Modifier.weight(1f),
             )
@@ -238,7 +397,7 @@ private fun DockNavigationItem(
     onClick: () -> Unit,
     icon: ImageVector,
     label: String,
-    appAccent: Color,
+    accent: Color,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -252,12 +411,12 @@ private fun DockNavigationItem(
         }
 
     val pillColor by animateColorAsState(
-        targetValue = if (selected) appAccent.copy(alpha = 0.16f) else Color.Transparent,
+        targetValue = if (selected) accent.copy(alpha = 0.16f) else Color.Transparent,
         animationSpec = animSpec,
         label = "dockNavPillColor",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) appAccent else meloColors.textSecondary,
+        targetValue = if (selected) accent else meloColors.textSecondary,
         animationSpec = animSpec,
         label = "dockNavContentColor",
     )

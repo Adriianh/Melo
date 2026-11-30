@@ -5,8 +5,6 @@
 
 package com.github.adriianh.melo.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,14 +13,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.melo.ui.dock.DockCornerRadius
 import com.github.adriianh.melo.ui.dock.DockHorizontalMargin
 import com.github.adriianh.melo.ui.dock.DockNavigationHeight
 import com.github.adriianh.melo.ui.dock.DockNavigationRow
-import com.github.adriianh.melo.ui.dock.LocalAppAccent
+import com.github.adriianh.melo.ui.dock.mobileDockGlassSurface
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.LocalMeloColors
@@ -30,7 +27,6 @@ import com.github.adriianh.melo.util.LocalMeloColors
 internal val CompactBottomNavHeight = DockNavigationHeight
 private val CompactNavCardShape = RoundedCornerShape(DockCornerRadius)
 
-@Suppress("UnusedParameter")
 @Composable
 internal fun FloatingNavigationBar(
     selectedTab: MainTab,
@@ -41,7 +37,7 @@ internal fun FloatingNavigationBar(
 ) {
     val meloColors = LocalMeloColors.current
     val effectiveReduceMotion = reduceMotion || rememberPrefersReducedMotion()
-    val appAccent = LocalAppAccent.current ?: MaterialTheme.colorScheme.primary
+    val accent = MaterialTheme.colorScheme.primary
 
     Box(
         modifier =
@@ -49,15 +45,20 @@ internal fun FloatingNavigationBar(
                 .fillMaxWidth()
                 .padding(horizontal = DockHorizontalMargin)
                 .shadow(elevation = 6.dp, shape = CompactNavCardShape)
-                .clip(CompactNavCardShape)
-                .background(meloColors.surface1)
-                .border(1.dp, meloColors.playerBarBorder, CompactNavCardShape),
+                .mobileDockGlassSurface(
+                    shape = CompactNavCardShape,
+                    accent = accent,
+                    isDarkTheme = isDarkTheme,
+                    reduceTransparency = meloColors.reduceTransparency,
+                    fallbackSurface = meloColors.surface1,
+                    fallbackBorder = meloColors.playerBarBorder,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         DockNavigationRow(
             selectedTab = selectedTab,
             onTabSelected = onTabSelected,
-            appAccent = appAccent,
+            accent = accent,
             reduceMotion = effectiveReduceMotion,
             modifier = Modifier.fillMaxWidth(),
         )
