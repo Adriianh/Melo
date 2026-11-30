@@ -56,13 +56,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccountProfile
-import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_new_playlist
 import com.github.adriianh.melo.resources.sidebar_account_profile
 import com.github.adriianh.melo.resources.sidebar_account_sign_in
 import com.github.adriianh.melo.resources.sidebar_expand_tooltip
 import com.github.adriianh.melo.resources.sidebar_nav_landmark
+import com.github.adriianh.melo.resources.sidebar_playlist_playing_a11y
 import com.github.adriianh.melo.resources.sidebar_playlists_landmark
 import com.github.adriianh.melo.resources.sidebar_search_tooltip
 import com.github.adriianh.melo.resources.sidebar_state_collapsed
@@ -75,7 +75,9 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SidebarCollapsedRail(
     selectedTab: MainTab,
-    playlists: List<SearchResult.Playlist>,
+    entries: List<SidebarPlaylistEntry>,
+    activePlaylistId: String?,
+    isPlaybackActive: Boolean,
     showPlaylists: Boolean,
     isLoggedIn: Boolean,
     profile: AccountProfile?,
@@ -84,7 +86,7 @@ internal fun SidebarCollapsedRail(
     onOpenCommandPalette: () -> Unit,
     onTabSelected: (MainTab) -> Unit,
     onCreatePlaylistClick: () -> Unit,
-    onPlaylistClick: (String, String, String?, String) -> Unit,
+    onOpenEntry: (SidebarPlaylistEntry) -> Unit,
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAccountSettings: () -> Unit,
@@ -163,18 +165,11 @@ internal fun SidebarCollapsedRail(
                         .verticalScroll(rememberScrollState())
                         .semantics { contentDescription = playlistsLandmark },
             ) {
-                playlists.forEach { playlist ->
+                entries.forEach { entry ->
                     RailPlaylistItem(
-                        title = playlist.title,
-                        artworkUrl = playlist.artworkUrl,
-                        onClick = {
-                            onPlaylistClick(
-                                playlist.id,
-                                playlist.title,
-                                playlist.artworkUrl,
-                                playlist.author,
-                            )
-                        },
+                        entry = entry,
+                        isPlaying = isPlaybackActive && activePlaylistId == entry.id,
+                        onClick = { onOpenEntry(entry) },
                     )
                 }
             }
@@ -331,8 +326,8 @@ private fun RailDashedAddButton(
 
 @Composable
 private fun RailPlaylistItem(
-    title: String,
-    artworkUrl: String?,
+    entry: SidebarPlaylistEntry,
+    isPlaying: Boolean,
     onClick: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -340,8 +335,9 @@ private fun RailPlaylistItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val playingLabel = stringResource(Res.string.sidebar_playlist_playing_a11y)
 
-    SidebarTooltip(text = title, anchor = TooltipAnchorPosition.End) {
+    SidebarTooltip(text = entry.title, anchor = TooltipAnchorPosition.End) {
         Box(
             contentAlignment = Alignment.Center,
             modifier =
@@ -356,18 +352,21 @@ private fun RailPlaylistItem(
                         },
                     ).sidebarFocusRing(isFocused, accent)
                     .hoverable(interactionSource)
-                    .semantics { contentDescription = title }
-                    .clickable(
+                    .semantics {
+                        contentDescription = entry.title
+                        if (isPlaying) stateDescription = playingLabel
+                    }.clickable(
                         interactionSource = interactionSource,
                         indication = null,
                         onClick = onClick,
                     ),
         ) {
-            SidebarPlaylistArtwork(
-                title = title,
-                artworkUrl = artworkUrl,
+            SidebarPlaylistCover(
+                entry = entry,
                 size = SidebarPlaylistCoverRailSize,
                 cornerRadius = 8.dp,
+                isPlaying = isPlaying,
+                showPlayingRing = true,
             )
         }
     }

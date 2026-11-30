@@ -1,0 +1,30 @@
+CREATE TABLE IF NOT EXISTS playlists (
+    id         INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name       TEXT    NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+ALTER TABLE playlists ADD COLUMN description TEXT NOT NULL DEFAULT '';
+ALTER TABLE playlists ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE playlists ADD COLUMN cover_mode TEXT NOT NULL DEFAULT 'AUTO';
+ALTER TABLE playlists ADD COLUMN cover_uri TEXT;
+ALTER TABLE playlists ADD COLUMN accent_mode TEXT NOT NULL DEFAULT 'AUTO';
+ALTER TABLE playlists ADD COLUMN accent_value TEXT;
+ALTER TABLE playlists ADD COLUMN icon_type TEXT;
+ALTER TABLE playlists ADD COLUMN icon_value TEXT;
+ALTER TABLE playlists ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE playlists ADD COLUMN pin_order INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS playlist_identities (
+    playlist_id  TEXT    NOT NULL PRIMARY KEY,
+    description  TEXT    NOT NULL DEFAULT '',
+    tags_json    TEXT    NOT NULL DEFAULT '[]',
+    cover_mode   TEXT    NOT NULL DEFAULT 'AUTO',
+    cover_uri    TEXT,
+    accent_mode  TEXT    NOT NULL DEFAULT 'AUTO',
+    accent_value TEXT,
+    icon_type    TEXT,
+    icon_value   TEXT,
+    pinned       INTEGER NOT NULL DEFAULT 0,
+    pin_order    INTEGER NOT NULL DEFAULT 0
+);

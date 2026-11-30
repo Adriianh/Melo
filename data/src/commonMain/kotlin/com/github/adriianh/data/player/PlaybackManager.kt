@@ -266,6 +266,13 @@ class PlaybackManagerImpl(
         meloPlayer.release()
     }
 
+    private val _activePlaylistId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    override val activePlaylistId: StateFlow<String?> = _activePlaylistId
+
+    override fun setActivePlaylistId(playlistId: String?) {
+        _activePlaylistId.value = playlistId
+    }
+
     override fun setQueue(
         tracks: List<Track>,
         startIndex: Int,

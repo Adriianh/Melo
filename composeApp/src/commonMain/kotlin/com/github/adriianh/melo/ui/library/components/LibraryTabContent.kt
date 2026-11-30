@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library.components
 
 import androidx.compose.animation.Crossfade
@@ -26,6 +28,7 @@ import com.github.adriianh.melo.ui.library.LibraryTab
 import com.github.adriianh.melo.ui.library.LibraryUiState
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 
 @Composable
 fun LibraryTabContent(
@@ -39,6 +42,8 @@ fun LibraryTabContent(
     onPlaylistClick: (String, String, String?, String) -> Unit,
     onAlbumClick: (id: String, title: String, artwork: String?, author: String) -> Unit,
     onArtistClick: (id: String, name: String, artwork: String?) -> Unit,
+    onOpenCreatePlaylist: (() -> Unit)? = null,
+    onOpenEditPlaylist: ((PlaylistEditorTarget) -> Unit)? = null,
     onToggleSelectTrack: (Track) -> Unit,
     onTrackLongClick: (Track) -> Unit,
     onClearSelection: () -> Unit,
@@ -89,6 +94,8 @@ fun LibraryTabContent(
                         onRenamePlaylist = viewModel::renamePlaylist,
                         onDeletePlaylist = viewModel::deletePlaylist,
                         onPlaylistClick = onPlaylistClick,
+                        onOpenCreatePlaylist = onOpenCreatePlaylist,
+                        onOpenEditPlaylist = onOpenEditPlaylist,
                         viewMode = state.viewMode,
                         isOffline = state.isOffline,
                         offlineCustomPlaylistIds = state.offlineCustomPlaylistIds,

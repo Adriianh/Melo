@@ -6,7 +6,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface SearchResult {
     @Serializable
-    data class Song(val track: Track) : SearchResult
+    data class Song(
+        val track: Track,
+    ) : SearchResult
 
     @Serializable
     data class Album(
@@ -17,13 +19,13 @@ sealed interface SearchResult {
         val artworkUrl: String?,
         val songs: List<Track>? = null,
         val description: String? = null,
-        val otherVersions: List<Album>? = null
+        val otherVersions: List<Album>? = null,
     ) : SearchResult
 
     @Serializable
     data class ArtistSection(
         val title: String,
-        val items: List<SearchResult>
+        val items: List<SearchResult>,
     )
 
     @Serializable
@@ -35,7 +37,7 @@ sealed interface SearchResult {
         val subscriberCountText: String? = null,
         val monthlyListenerCount: String? = null,
         val topSongs: List<Track>? = null,
-        val sections: List<ArtistSection> = emptyList()
+        val sections: List<ArtistSection> = emptyList(),
     ) : SearchResult
 
     @Serializable
@@ -46,21 +48,24 @@ sealed interface SearchResult {
         val trackCount: Int?,
         val artworkUrl: String?,
         val songs: List<Track>? = null,
-        val description: String? = null
+        val description: String? = null,
+        val isEditable: Boolean = false,
     ) : SearchResult
 }
 
 val SearchResult.entityId: String
-    get() = when (this) {
-        is SearchResult.Song -> track.id
-        is SearchResult.Album -> id
-        is SearchResult.Artist -> id
-        is SearchResult.Playlist -> id
-    }
+    get() =
+        when (this) {
+            is SearchResult.Song -> track.id
+            is SearchResult.Album -> id
+            is SearchResult.Artist -> id
+            is SearchResult.Playlist -> id
+        }
 
-fun SearchResult.itemKey(): String = when (this) {
-    is SearchResult.Song -> "song_${track.id}"
-    is SearchResult.Album -> "album_$id"
-    is SearchResult.Artist -> "artist_$id"
-    is SearchResult.Playlist -> "playlist_$id"
-}
+fun SearchResult.itemKey(): String =
+    when (this) {
+        is SearchResult.Song -> "song_${track.id}"
+        is SearchResult.Album -> "album_$id"
+        is SearchResult.Artist -> "artist_$id"
+        is SearchResult.Playlist -> "playlist_$id"
+    }

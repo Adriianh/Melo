@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -52,8 +50,6 @@ import com.github.adriianh.melo.resources.nav_settings_update_available
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsEntryUpdateBadge
 import com.github.adriianh.melo.util.LocalMeloColors
-import com.github.adriianh.melo.util.MeloAsyncImage
-import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
@@ -237,39 +233,6 @@ internal fun SidebarTooltip(
         state = rememberTooltipState(),
     ) {
         content()
-    }
-}
-
-@Composable
-internal fun SidebarPlaylistArtwork(
-    title: String,
-    artworkUrl: String?,
-    size: Dp,
-    cornerRadius: Dp,
-) {
-    val shape = RoundedCornerShape(cornerRadius)
-    if (!artworkUrl.isNullOrBlank()) {
-        MeloAsyncImage(
-            url = artworkUrl,
-            contentDescription = title,
-            size = size,
-            shape = shape,
-        )
-    } else {
-        Surface(
-            shape = shape,
-            color = MeloColors.surface2,
-            modifier = Modifier.size(size),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-                    contentDescription = null,
-                    tint = MeloColors.textMuted,
-                    modifier = Modifier.size(size * 0.52f),
-                )
-            }
-        }
     }
 }
 

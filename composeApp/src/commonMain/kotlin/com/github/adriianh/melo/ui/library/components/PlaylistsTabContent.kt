@@ -1,3 +1,8 @@
+@file:Suppress(
+    "CyclomaticComplexMethod",
+    "ktlint:standard:function-naming",
+)
+
 package com.github.adriianh.melo.ui.library.components
 
 import androidx.compose.foundation.layout.Arrangement
@@ -26,10 +31,12 @@ import com.github.adriianh.melo.resources.library_playlist_new_title
 import com.github.adriianh.melo.resources.library_playlist_rename_placeholder
 import com.github.adriianh.melo.resources.library_playlist_rename_title
 import com.github.adriianh.melo.ui.library.LibraryViewMode
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PlaylistsTabContent(
+    modifier: Modifier = Modifier,
     customPlaylists: List<Playlist>,
     remotePlaylists: List<SearchResult.Playlist>,
     userArtists: List<String> = emptyList(),
@@ -37,7 +44,8 @@ fun PlaylistsTabContent(
     onRenamePlaylist: (Long, String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onPlaylistClick: (String, String, String?, String) -> Unit,
-    modifier: Modifier = Modifier,
+    onOpenCreatePlaylist: (() -> Unit)? = null,
+    onOpenEditPlaylist: ((PlaylistEditorTarget) -> Unit)? = null,
     viewMode: LibraryViewMode = LibraryViewMode.GRID,
     isOffline: Boolean = false,
     offlineCustomPlaylistIds: Set<Long> = emptySet(),
@@ -98,7 +106,15 @@ fun PlaylistsTabContent(
             modifier = modifier.fillMaxSize(),
         ) {
             item(key = "create_playlist_card") {
-                CreatePlaylistGridCard(onClick = { showCreateDialog = true })
+                CreatePlaylistGridCard(
+                    onClick = {
+                        if (onOpenCreatePlaylist != null) {
+                            onOpenCreatePlaylist()
+                        } else {
+                            showCreateDialog = true
+                        }
+                    },
+                )
             }
 
             items(customPlaylists, key = { "custom_${it.id}" }) { playlist ->
@@ -114,7 +130,13 @@ fun PlaylistsTabContent(
                             ownerLabel,
                         )
                     },
-                    onRename = { playlistToRename = playlist },
+                    onRename = {
+                        if (onOpenEditPlaylist != null) {
+                            onOpenEditPlaylist(PlaylistEditorTarget.EditLocal(playlist))
+                        } else {
+                            playlistToRename = playlist
+                        }
+                    },
                     onDelete = { playlistToDelete = playlist },
                     isAvailable = isAvailable,
                     hasDownloaded = hasDownloaded,
@@ -146,7 +168,15 @@ fun PlaylistsTabContent(
             modifier = modifier.fillMaxSize(),
         ) {
             item(key = "create_playlist_compact") {
-                CreatePlaylistCompactRow(onClick = { showCreateDialog = true })
+                CreatePlaylistCompactRow(
+                    onClick = {
+                        if (onOpenCreatePlaylist != null) {
+                            onOpenCreatePlaylist()
+                        } else {
+                            showCreateDialog = true
+                        }
+                    },
+                )
             }
 
             items(customPlaylists, key = { "custom_compact_${it.id}" }) { playlist ->
@@ -162,7 +192,13 @@ fun PlaylistsTabContent(
                             ownerLabel,
                         )
                     },
-                    onRename = { playlistToRename = playlist },
+                    onRename = {
+                        if (onOpenEditPlaylist != null) {
+                            onOpenEditPlaylist(PlaylistEditorTarget.EditLocal(playlist))
+                        } else {
+                            playlistToRename = playlist
+                        }
+                    },
                     onDelete = { playlistToDelete = playlist },
                     isAvailable = isAvailable,
                     hasDownloaded = hasDownloaded,

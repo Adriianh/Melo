@@ -332,7 +332,11 @@ class LibraryViewModel(
                             refreshAlbums()
                         }
 
-                        is LibraryUpdateEvent.PlaylistSaved -> {
+                        is LibraryUpdateEvent.PlaylistSaved,
+                        is LibraryUpdateEvent.PlaylistCreated,
+                        is LibraryUpdateEvent.PlaylistRenamed,
+                        is LibraryUpdateEvent.PlaylistDeleted,
+                        -> {
                             refreshPlaylists()
                         }
 

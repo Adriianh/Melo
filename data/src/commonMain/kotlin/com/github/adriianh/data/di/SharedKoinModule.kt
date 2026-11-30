@@ -19,9 +19,13 @@ import com.github.adriianh.core.domain.repository.UpdateRepository
 import com.github.adriianh.core.domain.usecase.library.AddFavoriteEntityUseCase
 import com.github.adriianh.core.domain.usecase.library.AddFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTrackToPlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.AddTrackToRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTracksToPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.CreatePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.CreateRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistIdentityUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.GetAccountProfileUseCase
 import com.github.adriianh.core.domain.usecase.library.GetFavoriteEntitiesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetFavoritesUseCase
@@ -30,6 +34,7 @@ import com.github.adriianh.core.domain.usecase.library.GetPlaylistIdsForTrackUse
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetRemoteHistoryUseCase
+import com.github.adriianh.core.domain.usecase.library.GetRemotePlaylistIdentitiesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserAlbumsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserArtistsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserPlaylistsUseCase
@@ -39,13 +44,17 @@ import com.github.adriianh.core.domain.usecase.library.ObserveLibraryUpdatesUseC
 import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteEntityUseCase
 import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.RemoveTrackFromPlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.RemoveTrackFromRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.RenamePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.RenameRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.ReorderPlaylistTracksUseCase
 import com.github.adriianh.core.domain.usecase.library.SubscribeChannelUseCase
 import com.github.adriianh.core.domain.usecase.library.ToggleFavoriteEntityUseCase
 import com.github.adriianh.core.domain.usecase.library.ToggleLikeAlbumUseCase
 import com.github.adriianh.core.domain.usecase.library.ToggleLikePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.ToggleLikeTrackUseCase
+import com.github.adriianh.core.domain.usecase.library.UpdatePlaylistIdentityUseCase
+import com.github.adriianh.core.domain.usecase.library.UpsertRemotePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.login.GetAccountProfilesUseCase
 import com.github.adriianh.core.domain.usecase.login.SetActiveAccountProfileUseCase
 import com.github.adriianh.core.domain.usecase.login.SetSessionCookiesUseCase
@@ -284,7 +293,16 @@ val sharedModule: Module =
         singleOf(::GetPlaylistTracksUseCase)
         singleOf(::CreatePlaylistUseCase)
         singleOf(::RenamePlaylistUseCase)
+        singleOf(::UpdatePlaylistIdentityUseCase)
         singleOf(::DeletePlaylistUseCase)
+        singleOf(::GetRemotePlaylistIdentitiesUseCase)
+        singleOf(::UpsertRemotePlaylistIdentityUseCase)
+        singleOf(::DeleteRemotePlaylistIdentityUseCase)
+        singleOf(::CreateRemotePlaylistUseCase)
+        singleOf(::RenameRemotePlaylistUseCase)
+        singleOf(::DeleteRemotePlaylistUseCase)
+        singleOf(::AddTrackToRemotePlaylistUseCase)
+        singleOf(::RemoveTrackFromRemotePlaylistUseCase)
         singleOf(::AddTrackToPlaylistUseCase)
         singleOf(::AddTracksToPlaylistUseCase)
         singleOf(::RemoveTrackFromPlaylistUseCase)

@@ -20,6 +20,7 @@ import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState
 import com.github.adriianh.melo.ui.login.LoginUiState
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
+import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 
 internal data class AppOverlayState(
@@ -49,6 +50,7 @@ internal class AppState {
     var showCommandPalette by mutableStateOf(false)
     var showLoginDialog by mutableStateOf(false)
     var isNowPlayingExpanded by mutableStateOf(false)
+    var playlistEditorTarget by mutableStateOf<PlaylistEditorTarget?>(null)
 
     val currentScreen: ScreenRoute
         get() = navigationStack.lastOrNull() ?: ScreenRoute.Home
@@ -113,6 +115,18 @@ internal class AppState {
         showSettingsSheet = false
         isNowPlayingExpanded = false
         selectTab(tab)
+    }
+
+    fun openCreatePlaylistDialog(initialName: String = "") {
+        playlistEditorTarget = PlaylistEditorTarget.Create(initialName)
+    }
+
+    fun openEditPlaylistDialog(target: PlaylistEditorTarget) {
+        playlistEditorTarget = target
+    }
+
+    fun closePlaylistEditor() {
+        playlistEditorTarget = null
     }
 }
 

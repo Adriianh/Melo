@@ -6,6 +6,7 @@
 package com.github.adriianh.melo.ui.palette
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.CloudOff
@@ -50,6 +51,7 @@ internal data class CommandLabels(
     val openNowPlaying: String,
     val toggleTheme: String,
     val toggleSidebar: String,
+    val newPlaylist: String,
     val toggleOffline: String,
     val checkUpdates: String,
     val openSettings: String,
@@ -309,6 +311,7 @@ internal fun buildAppCommands(
     onToggleTheme: () -> Unit,
     canToggleSidebar: Boolean,
     onToggleSidebar: () -> Unit,
+    onCreatePlaylist: () -> Unit,
     onToggleOfflineMode: () -> Unit,
     onCheckUpdates: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -390,6 +393,13 @@ internal fun buildAppCommands(
             icon = Icons.AutoMirrored.Outlined.ViewSidebar,
             visible = { canToggleSidebar },
             run = onToggleSidebar,
+        ),
+        Command(
+            id = "new_playlist",
+            title = labels.newPlaylist,
+            keywords = listOf("playlist", "new", "nueva", "crear", "lista"),
+            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+            run = onCreatePlaylist,
         ),
         Command(
             id = "toggle_offline",

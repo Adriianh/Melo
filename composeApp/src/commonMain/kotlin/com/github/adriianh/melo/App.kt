@@ -41,6 +41,7 @@ import com.github.adriianh.melo.app.AppUpdateEffects
 import com.github.adriianh.melo.app.rememberAppState
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.app_offline_disabled_snackbar
+import com.github.adriianh.melo.resources.sidebar_liked_music
 import com.github.adriianh.melo.theme.MeloTheme
 import com.github.adriianh.melo.theme.resolveDarkTheme
 import com.github.adriianh.melo.theme.toAccentColor
@@ -52,12 +53,14 @@ import com.github.adriianh.melo.ui.components.layout.AmbientCanvas
 import com.github.adriianh.melo.ui.i18n.ProvideAppLocale
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.login.LoginViewModel
+import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.settings.hasAvailableUpdate
+import com.github.adriianh.melo.ui.sidebar.SIDEBAR_LIKED_MUSIC_ID
 import com.github.adriianh.melo.util.LocalAnimationClock
 import com.github.adriianh.melo.util.SharedAnimationClock
 import com.github.adriianh.melo.util.SharedAnimationClockDriver
@@ -68,6 +71,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
@@ -211,6 +215,7 @@ fun App(
                     animate = settings.ambientMotion && isPlaying,
                 ) {
                     var localSidebarToggleTick by remember { mutableIntStateOf(0) }
+                    val likedMusicLabel = stringResource(Res.string.sidebar_liked_music)
                     Box(
                         modifier =
                             Modifier
@@ -244,6 +249,20 @@ fun App(
                                     onOpenLogin = { appState.showLoginDialog = true },
                                     onLogout = loginViewModel::logout,
                                     onOpenCommandPalette = { appState.showCommandPalette = true },
+                                    onCreatePlaylist = { appState.openCreatePlaylistDialog() },
+                                    onEditPlaylist = appState::openEditPlaylistDialog,
+                                    onOpenLikedMusic = {
+                                        if (!settings.sessionCookies.isNullOrBlank()) {
+                                            appState.navigateTo(
+                                                ScreenRoute.Playlist(
+                                                    id = SIDEBAR_LIKED_MUSIC_ID,
+                                                    title = likedMusicLabel,
+                                                ),
+                                            )
+                                        } else {
+                                            appState.selectTab(MainTab.LIBRARY)
+                                        }
+                                    },
                                     onPlaylistClick = { id, title, artwork, author ->
                                         appState.navigateTo(ScreenRoute.Playlist(id, title, artwork, author))
                                     },

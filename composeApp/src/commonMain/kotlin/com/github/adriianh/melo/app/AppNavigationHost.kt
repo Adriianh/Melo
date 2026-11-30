@@ -60,6 +60,7 @@ internal fun AppNavigationHost(
                 onAlbumWithArtistClick = { album, artist ->
                     appState.navigateTo(ScreenRoute.Album(id = album, title = album, author = artist))
                 },
+                onEditPlaylist = appState::openEditPlaylistDialog,
             )
         is ScreenRoute.Artist ->
             ArtistDetailScreen(
@@ -137,6 +138,8 @@ private fun AppLibraryRoute(
         onArtistClick = { id, name, artwork ->
             appState.navigateTo(ScreenRoute.Artist(id = id, name = name, artwork = artwork))
         },
+        onOpenCreatePlaylist = { appState.openCreatePlaylistDialog() },
+        onOpenEditPlaylist = appState::openEditPlaylistDialog,
         paddingValues = paddingValues,
     )
 }
