@@ -50,7 +50,6 @@ import com.github.adriianh.melo.ui.player.PanelSection
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloMotion
-import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -80,41 +79,42 @@ fun AdaptiveScaffold(
     onToggleTheme: () -> Unit = {},
     content: @Composable (MainTab, PaddingValues) -> Unit,
 ) {
-    val windowSizeClass = rememberMeloWindowSizeClass()
-    val chromeMode = resolveNavigationChromeMode(windowSizeClass)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val chromeMode = resolveNavigationChromeMode(maxWidth)
 
-    if (chromeMode == NavigationChromeMode.SIDEBAR) {
-        DesktopMainLayout(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            onOpenNowPlaying = onOpenNowPlaying,
-            onOpenSettings = onOpenSettings,
-            onOpenAccountSettings = onOpenAccountSettings,
-            onOpenLogin = onOpenLogin,
-            onLogout = onLogout,
-            onOpenCommandPalette = onOpenCommandPalette,
-            onCreatePlaylist = onCreatePlaylist,
-            onEditPlaylist = onEditPlaylist,
-            onOpenLikedMusic = onOpenLikedMusic,
-            onPlaylistClick = onPlaylistClick,
-            onAlbumClick = onAlbumClick,
-            onArtistClick = onArtistClick,
-            isDarkTheme = isDarkTheme,
-            reduceMotion = reduceMotion,
-            sidebarToggleTick = sidebarToggleTick,
-            onToggleTheme = onToggleTheme,
-            content = { padding -> content(selectedTab, padding) },
-        )
-    } else {
-        MobileMainLayout(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            onOpenNowPlaying = onOpenNowPlaying,
-            isDarkTheme = isDarkTheme,
-            reduceMotion = reduceMotion,
-            isSelectionMode = isSelectionMode,
-            content = { padding -> content(selectedTab, padding) },
-        )
+        if (chromeMode == NavigationChromeMode.SIDEBAR) {
+            DesktopMainLayout(
+                selectedTab = selectedTab,
+                onTabSelected = onTabSelected,
+                onOpenNowPlaying = onOpenNowPlaying,
+                onOpenSettings = onOpenSettings,
+                onOpenAccountSettings = onOpenAccountSettings,
+                onOpenLogin = onOpenLogin,
+                onLogout = onLogout,
+                onOpenCommandPalette = onOpenCommandPalette,
+                onCreatePlaylist = onCreatePlaylist,
+                onEditPlaylist = onEditPlaylist,
+                onOpenLikedMusic = onOpenLikedMusic,
+                onPlaylistClick = onPlaylistClick,
+                onAlbumClick = onAlbumClick,
+                onArtistClick = onArtistClick,
+                isDarkTheme = isDarkTheme,
+                reduceMotion = reduceMotion,
+                sidebarToggleTick = sidebarToggleTick,
+                onToggleTheme = onToggleTheme,
+                content = { padding -> content(selectedTab, padding) },
+            )
+        } else {
+            MobileMainLayout(
+                selectedTab = selectedTab,
+                onTabSelected = onTabSelected,
+                onOpenNowPlaying = onOpenNowPlaying,
+                isDarkTheme = isDarkTheme,
+                reduceMotion = reduceMotion,
+                isSelectionMode = isSelectionMode,
+                content = { padding -> content(selectedTab, padding) },
+            )
+        }
     }
 }
 
@@ -317,6 +317,7 @@ private fun DesktopMainLayout(
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun MobileMainLayout(
     selectedTab: MainTab,

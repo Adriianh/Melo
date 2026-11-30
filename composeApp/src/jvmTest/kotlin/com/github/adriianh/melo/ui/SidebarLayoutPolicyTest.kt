@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.SidebarStartupBehavior
-import com.github.adriianh.melo.util.windowSizeClassForDimensions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -160,22 +159,11 @@ class SidebarLayoutPolicyTest {
     }
 
     @Test
-    fun `navigation chrome mode switches between compact bottom bar and sidebar by window size class`() {
-        assertEquals(
-            NavigationChromeMode.COMPACT_BOTTOM_BAR,
-            resolveNavigationChromeMode(windowSizeClassForDimensions(width = 390.dp, height = 844.dp)),
-        )
-        assertEquals(
-            NavigationChromeMode.COMPACT_BOTTOM_BAR,
-            resolveNavigationChromeMode(windowSizeClassForDimensions(width = 599.dp, height = 900.dp)),
-        )
-        assertEquals(
-            NavigationChromeMode.SIDEBAR,
-            resolveNavigationChromeMode(windowSizeClassForDimensions(width = 600.dp, height = 900.dp)),
-        )
-        assertEquals(
-            NavigationChromeMode.SIDEBAR,
-            resolveNavigationChromeMode(windowSizeClassForDimensions(width = 1280.dp, height = 800.dp)),
-        )
+    fun `navigation chrome mode switches between compact bottom bar and sidebar at 760dp`() {
+        assertEquals(NavigationChromeMode.COMPACT_BOTTOM_BAR, resolveNavigationChromeMode(390.dp))
+        assertEquals(NavigationChromeMode.COMPACT_BOTTOM_BAR, resolveNavigationChromeMode(599.dp))
+        assertEquals(NavigationChromeMode.COMPACT_BOTTOM_BAR, resolveNavigationChromeMode(759.dp))
+        assertEquals(NavigationChromeMode.SIDEBAR, resolveNavigationChromeMode(760.dp))
+        assertEquals(NavigationChromeMode.SIDEBAR, resolveNavigationChromeMode(1280.dp))
     }
 }

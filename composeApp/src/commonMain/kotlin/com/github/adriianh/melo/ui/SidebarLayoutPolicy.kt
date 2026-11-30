@@ -5,15 +5,20 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.SidebarStartupBehavior
-import com.github.adriianh.melo.util.MeloWindowSizeClass
+
+/**
+ * Window width below which the app switches to the compact bottom navigation capsule
+ * and mobile mini player so DesktopPlayerBar and screen grids never crowd or deform.
+ */
+internal val CompactBottomNavMaxWidth = 760.dp
 
 internal enum class NavigationChromeMode {
     COMPACT_BOTTOM_BAR,
     SIDEBAR,
 }
 
-internal fun resolveNavigationChromeMode(windowSizeClass: MeloWindowSizeClass): NavigationChromeMode =
-    if (windowSizeClass.isCompact) {
+internal fun resolveNavigationChromeMode(availableWidth: Dp): NavigationChromeMode =
+    if (availableWidth < CompactBottomNavMaxWidth) {
         NavigationChromeMode.COMPACT_BOTTOM_BAR
     } else {
         NavigationChromeMode.SIDEBAR
