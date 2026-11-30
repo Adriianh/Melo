@@ -58,9 +58,11 @@ import com.github.adriianh.melo.resources.library_playlist_delete_confirm
 import com.github.adriianh.melo.resources.library_playlist_delete_title
 import com.github.adriianh.melo.resources.library_playlist_rename_placeholder
 import com.github.adriianh.melo.resources.library_playlist_rename_title
+import com.github.adriianh.melo.resources.merge_review_direct_shortcut
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeActions
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeableItem
 import com.github.adriianh.melo.ui.components.track.TrackRow
+import com.github.adriianh.melo.ui.playlist.suggestions.SuggestionsToggleButton
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -178,6 +180,10 @@ fun PlaylistTopBarActions(
     onRenameRequest: () -> Unit,
     onDeleteRequest: () -> Unit,
     onAddAllToPlaylist: () -> Unit,
+    onMergeDirectRequest: (() -> Unit)? = null,
+    showSuggestionsToggle: Boolean = false,
+    isSuggestionsOpen: Boolean = false,
+    onToggleSuggestions: (() -> Unit)? = null,
     onStartSelection: () -> Unit,
 ) {
     if (isSelectionMode) {
@@ -193,6 +199,12 @@ fun PlaylistTopBarActions(
             )
         }
     } else if (totalCount > 0) {
+        if (showSuggestionsToggle && onToggleSuggestions != null) {
+            SuggestionsToggleButton(
+                isOpen = isSuggestionsOpen,
+                onClick = onToggleSuggestions,
+            )
+        }
         var showMenu by remember { mutableStateOf(false) }
         Box {
             IconButton(onClick = { showMenu = true }) {
@@ -264,6 +276,28 @@ fun PlaylistTopBarActions(
                         onClick = {
                             showMenu = false
                             onAddAllToPlaylist()
+                        },
+                    )
+                }
+                if (onMergeDirectRequest != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(Res.string.merge_review_direct_shortcut),
+                                style = MeloType.body,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.AutoMirrored.Filled.PlaylistAdd,
+                                contentDescription = null,
+                                tint = MeloColors.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = {
+                            showMenu = false
+                            onMergeDirectRequest()
                         },
                     )
                 }
