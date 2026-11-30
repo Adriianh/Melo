@@ -13,19 +13,30 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.repository.OfflineRepository
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.util.MeloVersion
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.common_action_undo
+import com.github.adriianh.melo.resources.merge_review_appended_snackbar
+import com.github.adriianh.melo.resources.merge_review_created_snackbar
+import com.github.adriianh.melo.resources.merge_review_skipped_local_suffix
 import com.github.adriianh.melo.ui.SidebarUiState
 import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarHost
+import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.login.LoginDialog
 import com.github.adriianh.melo.ui.login.LoginViewModel
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
@@ -36,6 +47,10 @@ import com.github.adriianh.melo.ui.player.components.NowPlayingLyricsConfig
 import com.github.adriianh.melo.ui.playlist.editor.PinnedPlaylistSummary
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorDialog
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.MergeReviewDialog
+import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
+import com.github.adriianh.melo.ui.playlist.merge.PlaylistBatchSelectionBar
 import com.github.adriianh.melo.ui.settings.ChangelogDialog
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.SettingsModal
@@ -44,6 +59,7 @@ import com.github.adriianh.melo.ui.settings.rememberSettingsActions
 import com.github.adriianh.melo.util.MeloMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -109,12 +125,84 @@ internal fun AppOverlaysHost(
         )
     }
 
+    GlobalPlaylistMergeOverlay(
+        appState = appState,
+        overlayState = overlayState,
+    )
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter,
     ) {
         MeloSnackbarHost(state = appState.snackbarState)
     }
+}
+
+@Composable
+private fun GlobalPlaylistMergeOverlay(
+    appState: AppState,
+    overlayState: AppOverlayState,
+) {
+    val batchController = LocalPlaylistBatchSelection.current
+    val mergeViewModel: MergeReviewViewModel = koinViewModel()
+    val libraryViewModel: LibraryViewModel = koinViewModel()
+    val mergeState by mergeViewModel.uiState.collectAsState()
+    val libraryState by libraryViewModel.uiState.collectAsState()
+    val accent = MaterialTheme.colorScheme.primary
+
+    if (batchController != null) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(bottom = if (overlayState.isCompact) 92.dp else 96.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            PlaylistBatchSelectionBar(controller = batchController)
+        }
+    }
+
+    val createdTemplate = stringResource(Res.string.merge_review_created_snackbar, "__NAME__", 0)
+    val appendedTemplate = stringResource(Res.string.merge_review_appended_snackbar, 0, "__NAME__")
+    val skippedTemplate = stringResource(Res.string.merge_review_skipped_local_suffix, 0)
+    val undoLabel = stringResource(Res.string.common_action_undo)
+
+    MergeReviewDialog(
+        state = mergeState,
+        availableLocalPlaylists = libraryState.customPlaylists,
+        availableRemotePlaylists = libraryState.playlists,
+        reduceMotion = overlayState.settings.reduceMotion,
+        viewModel = mergeViewModel,
+        onCreated = { result, createdName ->
+            val base = createdTemplate.replace("__NAME__", createdName).replace("0", result.addedCount.toString())
+            val msg =
+                if (result.skippedLocalOnlyCount > 0) {
+                    base + skippedTemplate.replace("0", result.skippedLocalOnlyCount.toString())
+                } else {
+                    base
+                }
+            appState.snackbarState.show(
+                msg = msg,
+                vector = Icons.Default.Check,
+                action = result.undoAction?.let { undoLabel },
+                actionColor = accent,
+                onAction = result.undoAction?.let { action -> { mergeViewModel.undoMerge(action) } },
+            )
+        },
+        onAppended = { result, targetName ->
+            val base = appendedTemplate.replace("__NAME__", targetName).replace("0", result.addedCount.toString())
+            val msg =
+                if (result.skippedLocalOnlyCount > 0) {
+                    base + skippedTemplate.replace("0", result.skippedLocalOnlyCount.toString())
+                } else {
+                    base
+                }
+            appState.snackbarState.show(
+                msg = msg,
+                vector = Icons.Default.Check,
+                action = result.undoAction?.let { undoLabel },
+                actionColor = accent,
+                onAction = result.undoAction?.let { action -> { mergeViewModel.undoMerge(action) } },
+            )
+        },
+    )
 }
 
 @Composable

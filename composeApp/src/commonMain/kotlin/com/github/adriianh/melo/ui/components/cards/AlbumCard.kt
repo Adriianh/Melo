@@ -1,8 +1,9 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@file:Suppress("FunctionNaming", "LongMethod", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.ui.components.cards
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.melo.ui.components.track.CardContextMenuButton
 import com.github.adriianh.melo.ui.components.track.SongMenuAnchor
 import com.github.adriianh.melo.ui.components.track.songMenuRightClick
+import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -46,26 +50,36 @@ fun AlbumCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     cardWidth: Dp = 140.dp,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     onOpenContextMenu: ((SongMenuAnchor?) -> Unit)? = null,
 ) {
     val hoverSource = remember { MutableInteractionSource() }
     val isHovered by hoverSource.collectIsHoveredAsState()
     var cardBounds by remember { mutableStateOf<Rect?>(null) }
+    val accent = MaterialTheme.colorScheme.primary
 
     Column(
         modifier =
             modifier
                 .width(cardWidth)
                 .clip(RoundedCornerShape(8.dp))
-                .hoverable(hoverSource)
+                .then(
+                    if (isSelected) {
+                        Modifier.background(accent.copy(alpha = 0.18f))
+                    } else {
+                        Modifier
+                    },
+                ).hoverable(hoverSource)
                 .onGloballyPositioned { cardBounds = it.boundsInWindow() }
                 .songMenuRightClick(
-                    enabled = onOpenContextMenu != null,
+                    enabled = onOpenContextMenu != null && !isSelectionMode,
                     onOpenMenu = { anchor -> onOpenContextMenu?.invoke(anchor) },
                 ).combinedClickable(
                     onClick = onClick,
                     onLongClick =
-                        onOpenContextMenu?.let { open ->
+                        onLongClick ?: onOpenContextMenu?.let { open ->
                             { open(cardBounds?.let { SongMenuAnchor.Bounds(it) }) }
                         },
                 ).padding(4.dp),
@@ -77,7 +91,20 @@ fun AlbumCard(
                 size = cardWidth,
                 shape = RoundedCornerShape(8.dp),
             )
-            if (onOpenContextMenu != null) {
+            if (isSelectionMode || isSelected) {
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .clip(CircleShape)
+                            .background(MeloColors.surface0.copy(alpha = 0.85f))
+                            .padding(2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BatchSelectionIndicator(isSelected = isSelected)
+                }
+            } else if (onOpenContextMenu != null) {
                 CardContextMenuButton(
                     isVisible = isHovered,
                     onOpenMenu = onOpenContextMenu,

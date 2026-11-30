@@ -21,6 +21,9 @@ import com.github.adriianh.core.domain.usecase.library.TrackDuplicateDetector
 import com.github.adriianh.core.domain.usecase.search.GetEntityDetailsUseCase
 import com.github.adriianh.core.util.MeloDispatchers
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -121,6 +124,83 @@ class MergeReviewViewModel(
                 resetBaseline = true,
             )
         }
+    }
+
+    fun openWithPlaylistRefs(
+        refs: List<SelectedPlaylistRef>,
+        canCreateRemote: Boolean,
+    ) {
+        if (refs.isEmpty()) return
+        viewModelScope.launch(ioDispatcher) {
+            _uiState.update { it.copy(isOpen = true, isLoadingSource = true) }
+            downloadedIdsCache = loadDownloadedTrackIds()
+            val resolved =
+                coroutineScope {
+                    refs
+                        .mapIndexed { idx, ref ->
+                            async { resolveRefToSource(ref, idx) }
+                        }.awaitAll()
+                }
+            applySources(
+                sources = resolved,
+                openDialog = true,
+                canCreateRemote = canCreateRemote,
+                resetBaseline = true,
+            )
+        }
+    }
+
+    private suspend fun resolveRefToSource(
+        ref: SelectedPlaylistRef,
+        colorIndex: Int,
+    ): MergeSourcePlaylist {
+        val entries =
+            when {
+                ref.isLocal && ref.localPlaylistId != null ->
+                    playlistRepository.getPlaylistTrackEntries(ref.localPlaylistId).firstOrNull().orEmpty()
+
+                ref.remoteAlbum != null -> {
+                    val tracks =
+                        ref.remoteAlbum.songs?.takeIf { it.isNotEmpty() }
+                            ?: (getEntityDetailsUseCase?.invoke(ref.remoteAlbum) as? SearchResult.Album)
+                                ?.songs
+                                .orEmpty()
+                    tracks.mapIndexed { idx, track ->
+                        PlaylistTrackEntry(track = track, addedAt = (tracks.size - idx).toLong())
+                    }
+                }
+
+                else -> {
+                    val remotePl =
+                        ref.remotePlaylist
+                            ?: SearchResult.Playlist(
+                                id = ref.id,
+                                title = ref.name,
+                                author = "",
+                                trackCount = null,
+                                artworkUrl = null,
+                                isEditable = ref.isEditable,
+                            )
+                    val tracks =
+                        remotePl.songs?.takeIf { it.isNotEmpty() }
+                            ?: (getEntityDetailsUseCase?.invoke(remotePl) as? SearchResult.Playlist)
+                                ?.songs
+                                .orEmpty()
+                    tracks.mapIndexed { idx, track ->
+                        PlaylistTrackEntry(track = track, addedAt = (tracks.size - idx).toLong())
+                    }
+                }
+            }
+        return MergeSourcePlaylist(
+            id = ref.id,
+            name = ref.name,
+            isLocal = ref.isLocal,
+            localPlaylistId = ref.localPlaylistId,
+            isEditable = ref.isEditable,
+            colorIndex = colorIndex,
+            tags = ref.tags,
+            entries = entries,
+        )
     }
 
     fun close() {

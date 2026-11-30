@@ -169,8 +169,7 @@ private class FakePlaylistRepository(
 
     override fun getPlaylistTracks(playlistId: Long): Flow<List<Track>> = flowOf(emptyList())
 
-    override fun getPlaylistTrackEntries(playlistId: Long): Flow<List<PlaylistTrackEntry>> =
-        flowOf(emptyList())
+    override fun getPlaylistTrackEntries(playlistId: Long): Flow<List<PlaylistTrackEntry>> = flowOf(emptyList())
 
     override suspend fun createPlaylist(
         name: String,

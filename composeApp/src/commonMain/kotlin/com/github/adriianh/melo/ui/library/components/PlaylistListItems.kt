@@ -1,7 +1,11 @@
+@file:Suppress("FunctionNaming", "LongMethod", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +45,11 @@ import com.github.adriianh.melo.resources.library_playlist_create_hint
 import com.github.adriianh.melo.resources.library_playlist_create_title
 import com.github.adriianh.melo.resources.library_playlist_owned_track_count
 import com.github.adriianh.melo.resources.playlist_track_count
-import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
+import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
+import com.github.adriianh.melo.ui.components.track.songMenuRightClick
+import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformAsyncImage
@@ -96,6 +104,7 @@ fun CreatePlaylistCompactRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CustomPlaylistCompactRow(
     playlist: Playlist,
@@ -107,20 +116,36 @@ fun CustomPlaylistCompactRow(
     hasDownloaded: Boolean = false,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val batchSelection = LocalPlaylistBatchSelection.current
+    val batchRef = remember(playlist) { SelectedPlaylistRef.fromLocal(playlist) }
+    val isBatchMode = batchSelection?.isSelectionMode == true
+    val isBatchSelected = batchSelection?.isSelected(batchRef.id) == true
+    val accent = MaterialTheme.colorScheme.primary
 
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(MeloColors.surface1)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1)
+                .songMenuRightClick(
+                    enabled = !isBatchMode,
+                    onOpenMenu = { showMenu = true },
+                ).combinedClickable(
+                    onClick = {
+                        if (isBatchMode) {
+                            batchSelection.toggle(batchRef)
+                        } else {
+                            onClick()
+                        }
+                    },
+                    onLongClick = { batchSelection?.toggle(batchRef) },
+                ).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         customPlaylistRowCover(
-            artworks = playlist.artworks,
+            playlist = playlist,
             isAvailable = isAvailable,
             hasDownloaded = hasDownloaded,
         )
@@ -147,13 +172,22 @@ fun CustomPlaylistCompactRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        playlistCompactOptionsMenu(
-            expanded = showMenu,
-            onDismiss = { showMenu = false },
-            onRename = onRename,
-            onDelete = onDelete,
-            onOpen = { showMenu = true },
-        )
+        if (isBatchMode) {
+            Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                BatchSelectionIndicator(isSelected = isBatchSelected)
+            }
+        } else {
+            playlistCompactOptionsMenu(
+                expanded = showMenu,
+                onDismiss = { showMenu = false },
+                onRename = onRename,
+                onDelete = onDelete,
+                onOpen = { showMenu = true },
+                isSelectedForMerge = isBatchSelected,
+                onToggleSelectForMerge = batchSelection?.let { { it.toggle(batchRef) } },
+                onMergeWith = batchSelection?.let { { it.openMergeWithSingle(batchRef) } },
+            )
+        }
     }
 }
 
@@ -164,6 +198,9 @@ private fun playlistCompactOptionsMenu(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onOpen: () -> Unit,
+    isSelectedForMerge: Boolean = false,
+    onToggleSelectForMerge: (() -> Unit)? = null,
+    onMergeWith: (() -> Unit)? = null,
 ) {
     Box {
         IconButton(onClick = onOpen) {
@@ -178,10 +215,14 @@ private fun playlistCompactOptionsMenu(
             onDismiss = onDismiss,
             onRename = onRename,
             onDelete = onDelete,
+            isSelectedForMerge = isSelectedForMerge,
+            onToggleSelectForMerge = onToggleSelectForMerge,
+            onMergeWith = onMergeWith,
         )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RemotePlaylistCompactRow(
     playlist: SearchResult.Playlist,
@@ -190,15 +231,30 @@ fun RemotePlaylistCompactRow(
     isAvailable: Boolean = true,
     hasDownloaded: Boolean = false,
 ) {
+    val batchSelection = LocalPlaylistBatchSelection.current
+    val batchRef = remember(playlist) { SelectedPlaylistRef.fromRemote(playlist) }
+    val isBatchMode = batchSelection?.isSelectionMode == true
+    val isBatchSelected = batchSelection?.isSelected(batchRef.id) == true
+    val accent = MaterialTheme.colorScheme.primary
+
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .alpha(if (isAvailable) 1f else 0.45f)
-                .background(MeloColors.surface1)
-                .clickable(enabled = isAvailable, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1)
+                .combinedClickable(
+                    enabled = isAvailable,
+                    onClick = {
+                        if (isBatchMode) {
+                            batchSelection.toggle(batchRef)
+                        } else {
+                            onClick()
+                        }
+                    },
+                    onLongClick = { batchSelection?.toggle(batchRef) },
+                ).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -238,22 +294,28 @@ fun RemotePlaylistCompactRow(
                 )
             }
         }
+        if (isBatchMode) {
+            Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                BatchSelectionIndicator(isSelected = isBatchSelected)
+            }
+        }
     }
 }
 
 @Composable
 private fun customPlaylistRowCover(
-    artworks: List<String>,
+    playlist: Playlist,
     isAvailable: Boolean,
     hasDownloaded: Boolean,
 ) {
     Box(modifier = Modifier.size(56.dp)) {
-        PlaylistMosaicCover(
-            artworks = artworks,
+        PlaylistIdentityCover(
+            playlist = playlist,
+            glyphSize = 26.dp,
+            shape = RoundedCornerShape(10.dp),
             modifier =
                 Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(10.dp))
                     .alpha(if (isAvailable) 1f else 0.45f),
         )
         if (hasDownloaded) {

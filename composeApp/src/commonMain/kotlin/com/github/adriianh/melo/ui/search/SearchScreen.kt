@@ -39,6 +39,9 @@ import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.LocalQueueSwipeContext
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
+import com.github.adriianh.melo.ui.components.menu.EntityContextMenuHost
+import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
+import com.github.adriianh.melo.ui.components.menu.rememberEntityContextMenuState
 import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
 import com.github.adriianh.melo.ui.components.track.TrackInteractionContextMenu
 import com.github.adriianh.melo.ui.components.track.rememberTrackInteraction
@@ -123,6 +126,8 @@ fun SearchScreen(
         selectedTrackIds = emptySet()
     }
 
+    val entityMenuState = rememberEntityContextMenuState()
+
     TrackInteractionContextMenu(
         interaction = interaction,
         libraryState = libraryState,
@@ -130,6 +135,14 @@ fun SearchScreen(
         onArtistClick = onArtistClick,
         onAlbumClick = onAlbumClick,
         onAlbumWithArtistClick = onAlbumWithArtistClick,
+    )
+
+    EntityContextMenuHost(
+        state = entityMenuState,
+        queueViewModel = queueViewModel,
+        interaction = interaction,
+        onOpenAlbum = { album -> onAlbumClick(album.id) },
+        onOpenPlaylist = { pl -> onPlaylistClick(pl.id, pl.title, pl.artworkUrl, pl.author) },
     )
 
     Column(
@@ -193,7 +206,10 @@ fun SearchScreen(
 
         Box(modifier = Modifier.weight(1f)) {
             val queueSwipeContext = interaction.rememberQueueSwipeContext(activeAccent)
-            CompositionLocalProvider(LocalQueueSwipeContext provides queueSwipeContext) {
+            CompositionLocalProvider(
+                LocalQueueSwipeContext provides queueSwipeContext,
+                LocalEntityContextMenu provides entityMenuState,
+            ) {
                 Crossfade(
                     targetState =
                         when {
