@@ -5,6 +5,8 @@ package com.github.adriianh.melo.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -13,6 +15,9 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,9 +65,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -71,10 +88,14 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_expand_fullscreen
 import com.github.adriianh.melo.resources.a11y_mute
 import com.github.adriianh.melo.resources.a11y_next
+import com.github.adriianh.melo.resources.a11y_open_player
 import com.github.adriianh.melo.resources.a11y_panel_lyrics
 import com.github.adriianh.melo.resources.a11y_panel_queue
 import com.github.adriianh.melo.resources.a11y_pause
 import com.github.adriianh.melo.resources.a11y_play
+import com.github.adriianh.melo.resources.a11y_playback_paused
+import com.github.adriianh.melo.resources.a11y_playback_playing
+import com.github.adriianh.melo.resources.a11y_playback_progress_of
 import com.github.adriianh.melo.resources.a11y_previous
 import com.github.adriianh.melo.resources.a11y_repeat
 import com.github.adriianh.melo.resources.a11y_shuffle
@@ -88,11 +109,13 @@ import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlayerUiState
+import com.github.adriianh.melo.util.formatTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -419,97 +442,276 @@ internal fun DesktopPlayerBar(
     }
 }
 
+private val MiniPlayerSwipeUpThreshold = 36.dp
+private val MiniPlayerSwipeHorizontalThreshold = 56.dp
+private val MiniPlayerEdgeExclusion = 24.dp
+private val MiniPlayerMaxDragOffset = 44.dp
+private const val MINI_PLAYER_SETTLE_MS = 180
+
 @Composable
 internal fun MobilePlayerBar(
     onOpenNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
+    reduceMotion: Boolean = false,
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
     val state by viewModel.stableUiState.collectAsState()
-    val activeAccent by rememberAnimatedPlayerAccent(state)
-
     if (!state.hasTrack) return
 
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 12.dp)
+                .shadow(6.dp, RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
+                .background(MeloColors.surface1)
+                .border(1.dp, MeloColors.playerBarBorder, RoundedCornerShape(12.dp)),
     ) {
-        Column(
+        MobilePlayerBarContent(
+            onOpenNowPlaying = onOpenNowPlaying,
+            reduceMotion = reduceMotion,
+            viewModel = viewModel,
+        )
+    }
+}
+
+@Composable
+internal fun MobilePlayerBarContent(
+    onOpenNowPlaying: () -> Unit,
+    modifier: Modifier = Modifier,
+    reduceMotion: Boolean = false,
+    viewModel: PlayerViewModel = koinViewModel(),
+) {
+    val state by viewModel.stableUiState.collectAsState()
+    val activeAccent by rememberAnimatedPlayerAccent(state)
+    val isWindowVisible = LocalWindowActivity.current.isVisible
+    val progress =
+        if (isWindowVisible) {
+            viewModel.progressState.collectAsState().value
+        } else {
+            viewModel.progressState.value
+        }
+
+    if (!state.hasTrack) return
+
+    val durationMs = progress.durationMs.takeIf { it > 0L } ?: state.durationMs
+    MobilePlayerRowContent(
+        state = state,
+        progressFraction = progress.progressFraction,
+        elapsedLabel = progress.elapsedLabel,
+        durationMs = durationMs,
+        activeAccent = activeAccent,
+        reduceMotion = reduceMotion,
+        onOpenNowPlaying = onOpenNowPlaying,
+        onTogglePlayPause = viewModel::togglePlayPause,
+        onNext = viewModel::playNext,
+        onPrevious = viewModel::playPrevious,
+        onSeek = { fraction ->
+            val liveDurationMs =
+                viewModel.progressState.value.durationMs
+                    .takeIf { it > 0L }
+                    ?: viewModel.stableUiState.value.durationMs
+            if (liveDurationMs > 0L) {
+                viewModel.seekTo((fraction * liveDurationMs).toLong())
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
+@Composable
+internal fun MobilePlayerRowContent(
+    state: PlayerUiState,
+    progressFraction: Float,
+    elapsedLabel: String,
+    durationMs: Long,
+    activeAccent: Color,
+    reduceMotion: Boolean,
+    onOpenNowPlaying: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val swipeUpThresholdPx = with(density) { MiniPlayerSwipeUpThreshold.toPx() }
+    val swipeHorizontalThresholdPx = with(density) { MiniPlayerSwipeHorizontalThreshold.toPx() }
+    val edgeExclusionPx = with(density) { MiniPlayerEdgeExclusion.toPx() }
+    val maxDragOffsetPx = with(density) { MiniPlayerMaxDragOffset.toPx() }
+
+    var rawDragOffsetX by remember { mutableFloatStateOf(0f) }
+    val animatedOffsetX by animateFloatAsState(
+        targetValue = if (reduceMotion) 0f else rawDragOffsetX,
+        animationSpec =
+            if (reduceMotion) {
+                snap()
+            } else {
+                tween(durationMillis = MINI_PLAYER_SETTLE_MS, easing = FastOutSlowInEasing)
+            },
+        label = "miniPlayerSwipeOffsetX",
+    )
+
+    val openPlayerLabel = stringResource(Res.string.a11y_open_player)
+    val nextLabel = stringResource(Res.string.a11y_next)
+    val previousLabel = stringResource(Res.string.a11y_previous)
+    val playbackStateAnnouncement =
+        stringResource(
+            if (state.isPlaying) Res.string.a11y_playback_playing else Res.string.a11y_playback_paused,
+        )
+    val progressDescription =
+        stringResource(
+            Res.string.a11y_playback_progress_of,
+            elapsedLabel,
+            formatTime(durationMs),
+        )
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics {
+                    customActions =
+                        buildList {
+                            if (state.hasNext) {
+                                add(
+                                    CustomAccessibilityAction(nextLabel) {
+                                        onNext()
+                                        true
+                                    },
+                                )
+                            }
+                            if (state.hasPrevious) {
+                                add(
+                                    CustomAccessibilityAction(previousLabel) {
+                                        onPrevious()
+                                        true
+                                    },
+                                )
+                            }
+                        }
+                }.pointerInput(state.hasNext, state.hasPrevious, reduceMotion) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val inEdgeZone =
+                            down.position.x < edgeExclusionPx ||
+                                down.position.x > (size.width - edgeExclusionPx)
+                        var totalX = 0f
+                        var totalY = 0f
+                        var lockedHorizontal = false
+                        var triggeredSwipeUp = false
+
+                        drag(down.id) { change ->
+                            val delta = change.positionChange()
+                            totalX += delta.x
+                            totalY += delta.y
+
+                            val verticalDominant = abs(totalY) > abs(totalX)
+                            val canSwipeUp = !triggeredSwipeUp && !lockedHorizontal
+                            val canSwipeHorizontal = !inEdgeZone && !triggeredSwipeUp
+
+                            if (canSwipeUp && verticalDominant && totalY < -swipeUpThresholdPx) {
+                                triggeredSwipeUp = true
+                                change.consume()
+                                onOpenNowPlaying()
+                            } else if (canSwipeHorizontal && !verticalDominant && abs(totalX) > 12f) {
+                                lockedHorizontal = true
+                                change.consume()
+                                rawDragOffsetX = totalX.coerceIn(-maxDragOffsetPx, maxDragOffsetPx)
+                            }
+                        }
+
+                        if (lockedHorizontal && !triggeredSwipeUp) {
+                            when {
+                                totalX <= -swipeHorizontalThresholdPx && state.hasNext -> onNext()
+                                totalX >= swipeHorizontalThresholdPx && state.hasPrevious -> onPrevious()
+                            }
+                        }
+                        rawDragOffsetX = 0f
+                    }
+                }.clickable(
+                    onClickLabel = openPlayerLabel,
+                    onClick = onOpenNowPlaying,
+                ),
+    ) {
+        Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp)
-                    .shadow(6.dp, RoundedCornerShape(12.dp))
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MeloColors.playerBarFill)
-                    .border(0.5.dp, MeloColors.playerBarBorder, RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenNowPlaying),
+                    .graphicsLayer { translationX = animatedOffsetX }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
+            PlaybackTrackInfo(
+                state = state,
+                activeAccent = activeAccent,
+                artworkSize = 40.dp,
+                artworkShape = RoundedCornerShape(6.dp),
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = onTogglePlayPause,
                 modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        stateDescription = playbackStateAnnouncement
+                    },
             ) {
-                PlaybackTrackInfo(
-                    state = state,
-                    activeAccent = activeAccent,
-                    artworkSize = 40.dp,
-                    artworkShape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = viewModel::togglePlayPause) {
-                    if (state.isBuffering) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = activeAccent,
-                            strokeWidth = 2.5.dp,
-                        )
-                    } else {
-                        Icon(
-                            if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription =
-                                stringResource(
-                                    if (state.isPlaying) Res.string.a11y_pause else Res.string.a11y_play,
-                                ),
-                            tint = activeAccent,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-                }
-                IconButton(onClick = viewModel::playNext, enabled = state.hasNext) {
-                    Icon(
-                        Icons.Default.SkipNext,
-                        contentDescription = stringResource(Res.string.a11y_next),
-                        tint =
-                            if (state.hasNext) {
-                                MeloColors.textPrimary
-                            } else {
-                                MeloColors.textMuted.copy(
-                                    alpha = 0.4f,
-                                )
-                            },
+                if (state.isBuffering) {
+                    CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
+                        color = activeAccent,
+                        strokeWidth = 2.5.dp,
+                    )
+                } else {
+                    Icon(
+                        if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription =
+                            stringResource(
+                                if (state.isPlaying) Res.string.a11y_pause else Res.string.a11y_play,
+                            ),
+                        tint = activeAccent,
+                        modifier = Modifier.size(28.dp),
                     )
                 }
             }
+            IconButton(onClick = onNext, enabled = state.hasNext) {
+                Icon(
+                    Icons.Default.SkipNext,
+                    contentDescription = nextLabel,
+                    tint =
+                        if (state.hasNext) {
+                            MeloColors.textPrimary
+                        } else {
+                            MeloColors.textMuted.copy(
+                                alpha = 0.4f,
+                            )
+                        },
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
 
-        IsolatedPlayerProgressBar(
-            viewModel = viewModel,
+        HoverableProgressBar(
+            progressFraction = progressFraction,
             accentColor = activeAccent,
+            elapsedLabel = elapsedLabel,
+            onSeek = onSeek,
             cornerRadius = 12.dp,
-            lineCenterY = 12.5.dp,
-            containerHeight = 25.dp,
+            lineCenterY = 1.5.dp,
+            containerHeight = 16.dp,
             showHoverControls = false,
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .semantics {
+                        progressBarRangeInfo = ProgressBarRangeInfo(progressFraction.coerceIn(0f, 1f), 0f..1f)
+                        stateDescription = progressDescription
+                    },
         )
     }
 }

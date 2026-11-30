@@ -36,6 +36,7 @@ import com.github.adriianh.melo.resources.merge_review_skipped_local_suffix
 import com.github.adriianh.melo.ui.SidebarUiState
 import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarHost
+import com.github.adriianh.melo.ui.dock.LocalDockInsets
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.login.LoginDialog
 import com.github.adriianh.melo.ui.login.LoginViewModel
@@ -138,6 +139,7 @@ internal fun AppOverlaysHost(
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun GlobalPlaylistMergeOverlay(
     appState: AppState,
@@ -151,8 +153,10 @@ private fun GlobalPlaylistMergeOverlay(
     val accent = MaterialTheme.colorScheme.primary
 
     if (batchController != null) {
+        val dockInset = LocalDockInsets.current.totalBottomInset
+        val barBottomPadding = if (dockInset > 0.dp) dockInset + 8.dp else 96.dp
         Box(
-            modifier = Modifier.fillMaxSize().padding(bottom = if (overlayState.isCompact) 92.dp else 96.dp),
+            modifier = Modifier.fillMaxSize().padding(bottom = barBottomPadding),
             contentAlignment = Alignment.BottomCenter,
         ) {
             PlaylistBatchSelectionBar(controller = batchController)

@@ -235,6 +235,7 @@ data class Settings(
     val paletteRecents: List<PaletteRecentEntry> = emptyList(),
     val playlistSuggestionsPanelOpen: Boolean = false,
     val reviewBeforeMerging: Boolean = true,
+    val compactDockUnified: Boolean = true,
 ) {
     fun resolvedLyricsFontScale(): Float =
         when (lyricsFontScale) {

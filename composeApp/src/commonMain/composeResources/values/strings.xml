@@ -1126,4 +1126,11 @@
     <string name="entity_menu_merge_playlist">Fusionar con…</string>
     <string name="entity_menu_save_library">Guardar en biblioteca</string>
     <string name="entity_menu_remove_library">Quitar de biblioteca</string>
+    <string name="a11y_open_player">Abrir reproductor</string>
+    <string name="a11y_playback_progress_of">%1$s de %2$s</string>
+    <string name="a11y_playback_paused">En pausa</string>
+    <string name="a11y_playback_playing">Reproduciendo</string>
+    <string name="settings_compact_dock_unified_title">Dock inferior unificado</string>
+    <string name="settings_compact_dock_unified_desc">Une el mini reproductor y la barra de navegación en un solo contenedor flotante. Desactívalo para mostrarlos separados.</string>
+    <string name="settings_kw_compact_dock_unified">dock barra navegacion mini reproductor unido separado desatar movil</string>
 </resources>

@@ -6,6 +6,9 @@ import androidx.compose.runtime.Composable
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.SidebarStartupBehavior
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.settings_compact_dock_unified_desc
+import com.github.adriianh.melo.resources.settings_compact_dock_unified_title
+import com.github.adriianh.melo.resources.settings_kw_compact_dock_unified
 import com.github.adriianh.melo.resources.settings_kw_sidebar_atmospheric_glow
 import com.github.adriianh.melo.resources.settings_kw_sidebar_auto_collapse
 import com.github.adriianh.melo.resources.settings_kw_sidebar_collapsed_playlists
@@ -127,6 +130,24 @@ internal fun MutableList<SettingEntry>.addSidebarEntries(
             checked = settings.sidebarAtmosphericGlow && !settings.reduceTransparency,
             enabled = !settings.reduceTransparency,
             onCheckedChange = actions.onSidebarAtmosphericGlowToggle,
+        )
+    }
+
+    addEntry(
+        context = context,
+        id = "compact_dock_unified",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_compact_dock_unified_title,
+                description = Res.string.settings_compact_dock_unified_desc,
+                keywords = Res.string.settings_kw_compact_dock_unified,
+            ),
+    ) { title, desc ->
+        SettingToggleRow(
+            title = title,
+            subtitle = desc,
+            checked = settings.compactDockUnified,
+            onCheckedChange = actions.onCompactDockUnifiedToggle,
         )
     }
 }

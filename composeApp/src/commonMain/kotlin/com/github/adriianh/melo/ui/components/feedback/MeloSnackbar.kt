@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.components.feedback
 
 import androidx.compose.animation.AnimatedVisibility
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.melo.ui.dock.LocalDockInsets
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.i18n.resolve
 import com.github.adriianh.melo.util.LocalMeloColors
@@ -116,8 +119,16 @@ fun MeloSnackbarHost(
         modifier = modifier,
     ) {
         val colors = LocalMeloColors.current
+        val dockInsets = LocalDockInsets.current
         val actualBottomPadding =
-            bottomPadding ?: if (platform.type == PlatformType.DESKTOP) 120.dp else 180.dp
+            bottomPadding
+                ?: if (dockInsets.totalBottomInset > 0.dp) {
+                    dockInsets.totalBottomInset + 12.dp
+                } else if (platform.type == PlatformType.DESKTOP) {
+                    120.dp
+                } else {
+                    16.dp
+                }
 
         Row(
             modifier =
