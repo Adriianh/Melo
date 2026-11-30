@@ -3,6 +3,10 @@
 package com.github.adriianh.melo.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,13 +24,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -40,13 +46,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.DockedInitialTab
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
+import com.github.adriianh.melo.ui.dock.DockBottomMargin
+import com.github.adriianh.melo.ui.dock.DockInsets
+import com.github.adriianh.melo.ui.dock.DockSelectionBarClearance
+import com.github.adriianh.melo.ui.dock.LocalDockInsets
+import com.github.adriianh.melo.ui.dock.LocalDockInsetsHolder
+import com.github.adriianh.melo.ui.dock.MeloDock
+import com.github.adriianh.melo.ui.dock.rememberDockScrollState
+import com.github.adriianh.melo.ui.dock.resolveDockHeight
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.player.DesktopNowPlayingDockedPane
 import com.github.adriianh.melo.ui.player.PanelSection
+import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloMotion
@@ -76,6 +93,10 @@ fun AdaptiveScaffold(
     reduceMotion: Boolean = false,
     sidebarToggleTick: Int = 0,
     isSelectionMode: Boolean = false,
+    hasTrack: Boolean = false,
+    isNowPlayingExpanded: Boolean = false,
+    compactDockUnified: Boolean = true,
+    currentDestinationKey: Any? = selectedTab,
     onToggleTheme: () -> Unit = {},
     content: @Composable (MainTab, PaddingValues) -> Unit,
 ) {
@@ -83,6 +104,15 @@ fun AdaptiveScaffold(
         val chromeMode = resolveNavigationChromeMode(maxWidth)
 
         if (chromeMode == NavigationChromeMode.SIDEBAR) {
+            val dockInsetsHolder = LocalDockInsetsHolder.current
+            SideEffect {
+                dockInsetsHolder?.insets =
+                    DockInsets(
+                        dockHeight = 0.dp,
+                        systemBottomInset = 0.dp,
+                        bottomMargin = 0.dp,
+                    )
+            }
             DesktopMainLayout(
                 selectedTab = selectedTab,
                 onTabSelected = onTabSelected,
@@ -109,9 +139,12 @@ fun AdaptiveScaffold(
                 selectedTab = selectedTab,
                 onTabSelected = onTabSelected,
                 onOpenNowPlaying = onOpenNowPlaying,
-                isDarkTheme = isDarkTheme,
                 reduceMotion = reduceMotion,
                 isSelectionMode = isSelectionMode,
+                hasTrack = hasTrack,
+                isNowPlayingExpanded = isNowPlayingExpanded,
+                compactDockUnified = compactDockUnified,
+                currentDestinationKey = currentDestinationKey,
                 content = { padding -> content(selectedTab, padding) },
             )
         }
@@ -317,77 +350,111 @@ private fun DesktopMainLayout(
     }
 }
 
-@Suppress("LongMethod")
+@Suppress("LongMethod", "LongParameterList")
 @Composable
 private fun MobileMainLayout(
     selectedTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
     onOpenNowPlaying: () -> Unit,
-    isDarkTheme: Boolean = true,
     reduceMotion: Boolean = false,
     isSelectionMode: Boolean = false,
+    hasTrack: Boolean = false,
+    isNowPlayingExpanded: Boolean = false,
+    compactDockUnified: Boolean = true,
+    currentDestinationKey: Any? = selectedTab,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val effectiveReduceMotion = reduceMotion || rememberPrefersReducedMotion()
+    val dockScrollState = rememberDockScrollState()
+
+    LaunchedEffect(selectedTab, currentDestinationKey) {
+        dockScrollState.show()
+    }
+
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomClearance = navBarBottom + if (isSelectionMode) 96.dp else 188.dp
+    val isDockHidden = isSelectionMode || isNowPlayingExpanded || isImeVisible
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        content(PaddingValues(bottom = bottomClearance))
+    val targetDockHeight =
+        resolveDockHeight(
+            hasTrack = hasTrack,
+            isNavVisible = dockScrollState.isNavVisible,
+            isUnified = compactDockUnified,
+            isDockHidden = isDockHidden,
+        )
+    val animatedDockHeight by animateDpAsState(
+        targetValue = targetDockHeight,
+        animationSpec = if (effectiveReduceMotion) snap() else MeloMotion.medium(),
+        label = "mobileDockHeight",
+    )
 
-        AnimatedVisibility(
-            visible = !isSelectionMode,
-            enter =
-                slideInVertically(
-                    initialOffsetY = { it },
-                    animationSpec = MeloMotion.medium(),
-                ) + fadeIn(animationSpec = MeloMotion.fast()),
-            exit =
-                slideOutVertically(
-                    targetOffsetY = { it },
-                    animationSpec = MeloMotion.medium(),
-                ) + fadeOut(animationSpec = MeloMotion.fast()),
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(bottom = 94.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                MobilePlayerBar(onOpenNowPlaying = onOpenNowPlaying)
-            }
+    val effectiveClearanceHeight =
+        if (isSelectionMode && !isImeVisible) {
+            DockSelectionBarClearance
+        } else {
+            animatedDockHeight
+        }
+    val dockInsets =
+        DockInsets(
+            dockHeight = effectiveClearanceHeight,
+            systemBottomInset = navBarBottom,
+            bottomMargin = if (effectiveClearanceHeight > 0.dp) DockBottomMargin else 0.dp,
+        )
+
+    val dockInsetsHolder = LocalDockInsetsHolder.current
+    SideEffect {
+        dockInsetsHolder?.insets = dockInsets
+    }
+
+    val dockEnter =
+        if (effectiveReduceMotion) {
+            EnterTransition.None
+        } else {
+            slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = MeloMotion.medium(),
+            ) + fadeIn(animationSpec = MeloMotion.fast())
+        }
+    val dockExit =
+        if (effectiveReduceMotion) {
+            ExitTransition.None
+        } else {
+            slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = MeloMotion.medium(),
+            ) + fadeOut(animationSpec = MeloMotion.fast())
         }
 
-        AnimatedVisibility(
-            visible = !isSelectionMode,
-            enter =
-                slideInVertically(
-                    initialOffsetY = { it },
-                    animationSpec = MeloMotion.medium(),
-                ) + fadeIn(animationSpec = MeloMotion.fast()),
-            exit =
-                slideOutVertically(
-                    targetOffsetY = { it },
-                    animationSpec = MeloMotion.medium(),
-                ) + fadeOut(animationSpec = MeloMotion.fast()),
-            modifier = Modifier.align(Alignment.BottomCenter),
+    CompositionLocalProvider(LocalDockInsets provides dockInsets) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .nestedScroll(dockScrollState.nestedScrollConnection),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(bottom = 12.dp),
-                contentAlignment = Alignment.Center,
+            content(PaddingValues(bottom = dockInsets.totalBottomInset))
+
+            AnimatedVisibility(
+                visible = !isDockHidden,
+                enter = dockEnter,
+                exit = dockExit,
+                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                FloatingNavigationBar(
+                MeloDock(
                     selectedTab = selectedTab,
                     onTabSelected = onTabSelected,
-                    isDarkTheme = isDarkTheme,
-                    reduceMotion = reduceMotion,
-                )
+                    hasTrack = hasTrack,
+                    isNavVisible = dockScrollState.isNavVisible,
+                    isUnified = compactDockUnified,
+                    reduceMotion = effectiveReduceMotion,
+                ) { miniPlayerModifier ->
+                    MobilePlayerBarContent(
+                        onOpenNowPlaying = onOpenNowPlaying,
+                        reduceMotion = effectiveReduceMotion,
+                        modifier = miniPlayerModifier,
+                    )
+                }
             }
         }
     }

@@ -60,6 +60,10 @@ import com.github.adriianh.melo.ui.components.drag.TrackDragGhostOverlay
 import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSplashScreen
 import com.github.adriianh.melo.ui.components.layout.AmbientCanvas
+import com.github.adriianh.melo.ui.dock.DockInsetsHolder
+import com.github.adriianh.melo.ui.dock.LocalAppAccent
+import com.github.adriianh.melo.ui.dock.LocalDockInsets
+import com.github.adriianh.melo.ui.dock.LocalDockInsetsHolder
 import com.github.adriianh.melo.ui.i18n.ProvideAppLocale
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.login.LoginViewModel
@@ -296,6 +300,8 @@ fun App(
                     )
                 }
 
+            val dockInsetsHolder = remember { DockInsetsHolder() }
+
             CompositionLocalProvider(
                 LocalMeloSnackbar provides appState.snackbarState,
                 LocalSelectionMode provides appState.isSelectionMode,
@@ -303,6 +309,9 @@ fun App(
                 LocalAnimationClock provides animationClock,
                 LocalTrackDragController provides trackDragController,
                 LocalPlaylistBatchSelection provides playlistBatchSelection,
+                LocalDockInsetsHolder provides dockInsetsHolder,
+                LocalDockInsets provides dockInsetsHolder.insets,
+                LocalAppAccent provides themeAccent,
             ) {
                 AmbientCanvas(
                     accentColor = finalAccent,
@@ -367,6 +376,10 @@ fun App(
                                     isDarkTheme = isDarkTheme,
                                     reduceMotion = settings.reduceMotion,
                                     sidebarToggleTick = sidebarToggleTick + localSidebarToggleTick,
+                                    hasTrack = hasTrack,
+                                    isNowPlayingExpanded = appState.isNowPlayingExpanded,
+                                    compactDockUnified = settings.compactDockUnified,
+                                    currentDestinationKey = appState.currentScreen,
                                     onToggleTheme = onToggleTheme,
                                 ) { _, paddingValues ->
                                     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {

@@ -73,6 +73,7 @@ data class SettingsActions(
     val onSidebarAutoCollapseToggle: (Boolean) -> Unit = {},
     val onSidebarShowPlaylistsWhenCollapsedToggle: (Boolean) -> Unit = {},
     val onSidebarAtmosphericGlowToggle: (Boolean) -> Unit = {},
+    val onCompactDockUnifiedToggle: (Boolean) -> Unit = {},
     val onResetNowPlayingDefaults: () -> Unit = {},
     val onDataSaverToggle: (Boolean) -> Unit,
     val onAudioQualitySelected: (AudioQuality) -> Unit,

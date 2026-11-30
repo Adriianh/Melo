@@ -100,6 +100,7 @@ internal fun rememberSettingsActions(
                 update { it.copy(sidebarShowPlaylistsWhenCollapsed = v) }
             },
             onSidebarAtmosphericGlowToggle = { v -> update { it.copy(sidebarAtmosphericGlow = v) } },
+            onCompactDockUnifiedToggle = { v -> update { it.copy(compactDockUnified = v) } },
             onResetNowPlayingDefaults = { update { it.resetNowPlayingDefaults() } },
             onDataSaverToggle = { v -> update { it.copy(dataSaver = v) } },
             onAudioQualitySelected = { v -> update { it.copy(audioQuality = v) } },
