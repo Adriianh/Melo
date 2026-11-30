@@ -1,7 +1,11 @@
+@file:Suppress("FunctionNaming", "LongMethod", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -44,7 +49,11 @@ import com.github.adriianh.melo.resources.library_playlist_create_title
 import com.github.adriianh.melo.resources.library_playlist_custom_subtitle
 import com.github.adriianh.melo.resources.library_playlist_owned_track_count
 import com.github.adriianh.melo.resources.playlist_track_count
-import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
+import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
+import com.github.adriianh.melo.ui.components.track.songMenuRightClick
+import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformAsyncImage
@@ -108,6 +117,7 @@ fun CreatePlaylistGridCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CustomPlaylistGridCard(
     playlist: Playlist,
@@ -119,6 +129,11 @@ fun CustomPlaylistGridCard(
     hasDownloaded: Boolean = false,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val batchSelection = LocalPlaylistBatchSelection.current
+    val batchRef = remember(playlist) { SelectedPlaylistRef.fromLocal(playlist) }
+    val isBatchMode = batchSelection?.isSelectionMode == true
+    val isBatchSelected = batchSelection?.isSelected(batchRef.id) == true
+    val accent = MaterialTheme.colorScheme.primary
 
     Card(
         modifier =
@@ -126,9 +141,24 @@ fun CustomPlaylistGridCard(
                 .fillMaxWidth()
                 .height(200.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onClick),
+                .songMenuRightClick(
+                    enabled = !isBatchMode,
+                    onOpenMenu = { showMenu = true },
+                ).combinedClickable(
+                    onClick = {
+                        if (isBatchMode) {
+                            batchSelection.toggle(batchRef)
+                        } else {
+                            onClick()
+                        }
+                    },
+                    onLongClick = { batchSelection?.toggle(batchRef) },
+                ),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MeloColors.surface1),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1,
+            ),
     ) {
         Column(
             modifier =
@@ -142,8 +172,9 @@ fun CustomPlaylistGridCard(
                         .fillMaxWidth()
                         .height(115.dp),
             ) {
-                PlaylistMosaicCover(
-                    artworks = playlist.artworks,
+                PlaylistIdentityCover(
+                    playlist = playlist,
+                    glyphSize = 44.dp,
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -170,30 +201,48 @@ fun CustomPlaylistGridCard(
                     }
                 }
 
-                Box(
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp),
-                ) {
-                    IconButton(
-                        onClick = { showMenu = true },
-                        modifier = Modifier.size(28.dp),
+                if (isBatchMode) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .clip(CircleShape)
+                                .background(MeloColors.surface0.copy(alpha = 0.85f))
+                                .padding(2.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = stringResource(Res.string.a11y_more_options),
-                            tint = MeloColors.textSecondary,
-                            modifier = Modifier.size(18.dp),
+                        BatchSelectionIndicator(isSelected = isBatchSelected)
+                    }
+                } else {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp),
+                    ) {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = stringResource(Res.string.a11y_more_options),
+                                tint = MeloColors.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        PlaylistOptionsMenu(
+                            expanded = showMenu,
+                            onDismiss = { showMenu = false },
+                            onRename = onRename,
+                            onDelete = onDelete,
+                            isSelectedForMerge = isBatchSelected,
+                            onToggleSelectForMerge = batchSelection?.let { { it.toggle(batchRef) } },
+                            onMergeWith = batchSelection?.let { { it.openMergeWithSingle(batchRef) } },
                         )
                     }
-
-                    PlaylistOptionsMenu(
-                        expanded = showMenu,
-                        onDismiss = { showMenu = false },
-                        onRename = onRename,
-                        onDelete = onDelete,
-                    )
                 }
             }
 
@@ -223,6 +272,7 @@ fun CustomPlaylistGridCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RemotePlaylistGridCard(
     playlist: SearchResult.Playlist,
@@ -231,6 +281,12 @@ fun RemotePlaylistGridCard(
     isAvailable: Boolean = true,
     hasDownloaded: Boolean = false,
 ) {
+    val batchSelection = LocalPlaylistBatchSelection.current
+    val batchRef = remember(playlist) { SelectedPlaylistRef.fromRemote(playlist) }
+    val isBatchMode = batchSelection?.isSelectionMode == true
+    val isBatchSelected = batchSelection?.isSelected(batchRef.id) == true
+    val accent = MaterialTheme.colorScheme.primary
+
     Card(
         modifier =
             modifier
@@ -238,9 +294,22 @@ fun RemotePlaylistGridCard(
                 .height(200.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .alpha(if (isAvailable) 1f else 0.45f)
-                .clickable(enabled = isAvailable, onClick = onClick),
+                .combinedClickable(
+                    enabled = isAvailable,
+                    onClick = {
+                        if (isBatchMode) {
+                            batchSelection.toggle(batchRef)
+                        } else {
+                            onClick()
+                        }
+                    },
+                    onLongClick = { batchSelection?.toggle(batchRef) },
+                ),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MeloColors.surface1),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1,
+            ),
     ) {
         Column(
             modifier =
@@ -248,11 +317,27 @@ fun RemotePlaylistGridCard(
                     .fillMaxSize()
                     .padding(10.dp),
         ) {
-            remotePlaylistGridCover(
-                artworkUrl = playlist.artworkUrl,
-                title = playlist.title,
-                hasDownloaded = hasDownloaded,
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                remotePlaylistGridCover(
+                    artworkUrl = playlist.artworkUrl,
+                    title = playlist.title,
+                    hasDownloaded = hasDownloaded,
+                )
+                if (isBatchMode) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .clip(CircleShape)
+                                .background(MeloColors.surface0.copy(alpha = 0.85f))
+                                .padding(2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BatchSelectionIndicator(isSelected = isBatchSelected)
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(
                 text = playlist.title,

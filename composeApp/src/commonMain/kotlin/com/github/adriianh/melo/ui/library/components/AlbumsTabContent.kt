@@ -1,7 +1,10 @@
+@file:Suppress("FunctionNaming", "LongMethod", "CyclomaticComplexMethod", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DownloadDone
@@ -40,11 +44,15 @@ import com.github.adriianh.melo.resources.a11y_available_offline
 import com.github.adriianh.melo.resources.library_albums_empty
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.library.LibraryViewMode
+import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformAsyncImage
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AlbumsTabContent(
     albums: List<SearchResult.Album>,
@@ -60,6 +68,10 @@ fun AlbumsTabContent(
         return
     }
 
+    val batchSelection = LocalPlaylistBatchSelection.current
+    val isBatchMode = batchSelection?.isSelectionMode == true
+    val accent = MaterialTheme.colorScheme.primary
+
     if (viewMode == LibraryViewMode.GRID) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
@@ -71,15 +83,30 @@ fun AlbumsTabContent(
             items(albums, key = { it.id }) { album ->
                 val isAvailable = !isOffline || album.id in offlineAlbumIds
                 val hasDownloaded = isOffline && album.id in offlineAlbumIds
+                val albumRef = SelectedPlaylistRef.fromAlbum(album)
+                val isSelected = batchSelection?.isSelected(albumRef.id) == true
 
                 Card(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .alpha(if (isAvailable) 1f else 0.45f)
-                            .clickable(enabled = isAvailable) { onAlbumClick(album.id) },
+                            .combinedClickable(
+                                enabled = isAvailable,
+                                onClick = {
+                                    if (isBatchMode) {
+                                        batchSelection.toggle(albumRef)
+                                    } else {
+                                        onAlbumClick(album.id)
+                                    }
+                                },
+                                onLongClick = { batchSelection?.toggle(albumRef) },
+                            ),
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MeloColors.surface1),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = if (isSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1,
+                        ),
                 ) {
                     Column(modifier = Modifier.padding(8.dp)) {
                         Box(
@@ -98,7 +125,20 @@ fun AlbumsTabContent(
                                 size = 130.dp,
                                 shape = RoundedCornerShape(8.dp),
                             )
-                            if (hasDownloaded) {
+                            if (isBatchMode) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .clip(CircleShape)
+                                            .background(MeloColors.surface0.copy(alpha = 0.85f))
+                                            .padding(2.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BatchSelectionIndicator(isSelected = isSelected)
+                                }
+                            } else if (hasDownloaded) {
                                 Box(
                                     modifier =
                                         Modifier
@@ -146,6 +186,8 @@ fun AlbumsTabContent(
             items(albums, key = { "compact_${it.id}" }) { album ->
                 val isAvailable = !isOffline || album.id in offlineAlbumIds
                 val hasDownloaded = isOffline && album.id in offlineAlbumIds
+                val albumRef = SelectedPlaylistRef.fromAlbum(album)
+                val isSelected = batchSelection?.isSelected(albumRef.id) == true
 
                 Row(
                     modifier =
@@ -153,9 +195,18 @@ fun AlbumsTabContent(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .alpha(if (isAvailable) 1f else 0.45f)
-                            .background(MeloColors.surface1)
-                            .clickable(enabled = isAvailable) { onAlbumClick(album.id) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .background(if (isSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1)
+                            .combinedClickable(
+                                enabled = isAvailable,
+                                onClick = {
+                                    if (isBatchMode) {
+                                        batchSelection.toggle(albumRef)
+                                    } else {
+                                        onAlbumClick(album.id)
+                                    }
+                                },
+                                onLongClick = { batchSelection?.toggle(albumRef) },
+                            ).padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -225,6 +276,11 @@ fun AlbumsTabContent(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                    }
+                    if (isBatchMode) {
+                        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                            BatchSelectionIndicator(isSelected = isSelected)
                         }
                     }
                 }

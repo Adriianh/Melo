@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming", "LongMethod", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.search.components
 
 import androidx.compose.foundation.layout.Arrangement
@@ -26,12 +28,15 @@ import com.github.adriianh.melo.resources.search_section_more_songs
 import com.github.adriianh.melo.resources.search_section_top_result
 import com.github.adriianh.melo.resources.search_section_top_songs
 import com.github.adriianh.melo.resources.section_songs
-import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
+import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
 import com.github.adriianh.melo.ui.components.layout.SectionHeader
+import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
 import com.github.adriianh.melo.ui.i18n.displayTitle
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.ui.search.SearchUiState
 import org.jetbrains.compose.resources.stringResource
 
@@ -397,6 +402,8 @@ private fun AlbumResultCarousel(
     val albums = section.items.filterIsInstance<SearchResult.Album>()
     if (albums.isEmpty()) return
 
+    val entityMenu = LocalEntityContextMenu.current
+    val batchSelection = LocalPlaylistBatchSelection.current
     SectionHeader(title = section.displayTitle().ifBlank { stringResource(Res.string.search_filter_albums) })
     Spacer(modifier = Modifier.height(8.dp))
     AdaptiveLazyRow(
@@ -405,12 +412,23 @@ private fun AlbumResultCarousel(
         spacing = 12.dp,
         horizontalPadding = 0.dp,
     ) { album, width ->
+        val albumRef = SelectedPlaylistRef.fromAlbum(album)
         AlbumCard(
             title = album.title,
             subtitle = album.author,
             artworkUrl = album.artworkUrl,
             cardWidth = width,
-            onClick = { onAlbumClick(album.id) },
+            isSelectionMode = batchSelection?.isSelectionMode == true,
+            isSelected = batchSelection?.isSelected(albumRef.id) == true,
+            onClick = {
+                if (batchSelection?.isSelectionMode == true) {
+                    batchSelection.toggle(albumRef)
+                } else {
+                    onAlbumClick(album.id)
+                }
+            },
+            onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
+            onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openAlbum(album, anchor) } },
         )
     }
 }
@@ -448,6 +466,8 @@ private fun PlaylistResultCarousel(
     val playlists = section.items.filterIsInstance<SearchResult.Playlist>()
     if (playlists.isEmpty()) return
 
+    val entityMenu = LocalEntityContextMenu.current
+    val batchSelection = LocalPlaylistBatchSelection.current
     SectionHeader(title = section.displayTitle().ifBlank { stringResource(Res.string.search_filter_playlists) })
     Spacer(modifier = Modifier.height(8.dp))
     AdaptiveLazyRow(
@@ -456,19 +476,28 @@ private fun PlaylistResultCarousel(
         spacing = 12.dp,
         horizontalPadding = 0.dp,
     ) { playlist, width ->
+        val plRef = SelectedPlaylistRef.fromRemote(playlist)
         AlbumCard(
             title = playlist.title,
             subtitle = playlist.author,
             artworkUrl = playlist.artworkUrl,
             cardWidth = width,
+            isSelectionMode = batchSelection?.isSelectionMode == true,
+            isSelected = batchSelection?.isSelected(plRef.id) == true,
             onClick = {
-                onPlaylistClick(
-                    playlist.id,
-                    playlist.title,
-                    playlist.artworkUrl,
-                    playlist.author,
-                )
+                if (batchSelection?.isSelectionMode == true) {
+                    batchSelection.toggle(plRef)
+                } else {
+                    onPlaylistClick(
+                        playlist.id,
+                        playlist.title,
+                        playlist.artworkUrl,
+                        playlist.author,
+                    )
+                }
             },
+            onLongClick = batchSelection?.let { { it.toggle(plRef) } },
+            onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openPlaylist(playlist, anchor) } },
         )
     }
 }
@@ -509,13 +538,27 @@ private fun MixedResultSection(
                     )
                 }
 
-                is SearchResult.Album ->
+                is SearchResult.Album -> {
+                    val entityMenu = LocalEntityContextMenu.current
+                    val batchSelection = LocalPlaylistBatchSelection.current
+                    val albumRef = SelectedPlaylistRef.fromAlbum(item)
                     AlbumCard(
                         item.title,
                         item.author,
                         item.artworkUrl,
-                        onClick = { onAlbumClick(item.id) },
+                        isSelectionMode = batchSelection?.isSelectionMode == true,
+                        isSelected = batchSelection?.isSelected(albumRef.id) == true,
+                        onClick = {
+                            if (batchSelection?.isSelectionMode == true) {
+                                batchSelection.toggle(albumRef)
+                            } else {
+                                onAlbumClick(item.id)
+                            }
+                        },
+                        onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
+                        onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openAlbum(item, anchor) } },
                     )
+                }
 
                 is SearchResult.Artist ->
                     ArtistCircle(
@@ -525,20 +568,32 @@ private fun MixedResultSection(
                         size = 80.dp,
                     )
 
-                is SearchResult.Playlist ->
+                is SearchResult.Playlist -> {
+                    val entityMenu = LocalEntityContextMenu.current
+                    val batchSelection = LocalPlaylistBatchSelection.current
+                    val plRef = SelectedPlaylistRef.fromRemote(item)
                     AlbumCard(
                         item.title,
                         item.author,
                         item.artworkUrl,
+                        isSelectionMode = batchSelection?.isSelectionMode == true,
+                        isSelected = batchSelection?.isSelected(plRef.id) == true,
                         onClick = {
-                            onPlaylistClick(
-                                item.id,
-                                item.title,
-                                item.artworkUrl,
-                                item.author,
-                            )
+                            if (batchSelection?.isSelectionMode == true) {
+                                batchSelection.toggle(plRef)
+                            } else {
+                                onPlaylistClick(
+                                    item.id,
+                                    item.title,
+                                    item.artworkUrl,
+                                    item.author,
+                                )
+                            }
                         },
+                        onLongClick = batchSelection?.let { { it.toggle(plRef) } },
+                        onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openPlaylist(item, anchor) } },
                     )
+                }
             }
         }
     }

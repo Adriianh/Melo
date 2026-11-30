@@ -1,4 +1,4 @@
-@file:Suppress("ktlint:standard:function-naming")
+@file:Suppress("CyclomaticComplexMethod", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.ui.search.components
 
@@ -37,8 +37,11 @@ import com.github.adriianh.melo.ui.components.controls.MeloSwipeActions
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeableItem
 import com.github.adriianh.melo.ui.components.controls.rememberSwipeRevealGroup
 import com.github.adriianh.melo.ui.components.layout.SectionHeader
+import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
 import com.github.adriianh.melo.ui.components.track.TrackRow
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.ui.search.SearchUiState
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -138,14 +141,29 @@ fun CategoryBrowsingContent(
                                 }
                             }
 
-                            is SearchResult.Album ->
+                            is SearchResult.Album -> {
+                                val entityMenu = LocalEntityContextMenu.current
+                                val batchSelection = LocalPlaylistBatchSelection.current
+                                val albumRef = SelectedPlaylistRef.fromAlbum(item)
                                 AlbumCard(
                                     item.title,
                                     item.author,
                                     item.artworkUrl,
-                                    onClick = { onAlbumClick(item.id) },
+                                    isSelectionMode = batchSelection?.isSelectionMode == true,
+                                    isSelected = batchSelection?.isSelected(albumRef.id) == true,
+                                    onClick = {
+                                        if (batchSelection?.isSelectionMode == true) {
+                                            batchSelection.toggle(albumRef)
+                                        } else {
+                                            onAlbumClick(item.id)
+                                        }
+                                    },
+                                    onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
                                     cardWidth = 140.dp,
+                                    onOpenContextMenu =
+                                        entityMenu?.let { menu -> { anchor -> menu.openAlbum(item, anchor) } },
                                 )
+                            }
 
                             is SearchResult.Artist ->
                                 ArtistCircle(
@@ -155,21 +173,34 @@ fun CategoryBrowsingContent(
                                     size = 80.dp,
                                 )
 
-                            is SearchResult.Playlist ->
+                            is SearchResult.Playlist -> {
+                                val entityMenu = LocalEntityContextMenu.current
+                                val batchSelection = LocalPlaylistBatchSelection.current
+                                val plRef = SelectedPlaylistRef.fromRemote(item)
                                 AlbumCard(
                                     item.title,
                                     item.author,
                                     item.artworkUrl,
+                                    isSelectionMode = batchSelection?.isSelectionMode == true,
+                                    isSelected = batchSelection?.isSelected(plRef.id) == true,
                                     onClick = {
-                                        onPlaylistClick(
-                                            item.id,
-                                            item.title,
-                                            item.artworkUrl,
-                                            item.author,
-                                        )
+                                        if (batchSelection?.isSelectionMode == true) {
+                                            batchSelection.toggle(plRef)
+                                        } else {
+                                            onPlaylistClick(
+                                                item.id,
+                                                item.title,
+                                                item.artworkUrl,
+                                                item.author,
+                                            )
+                                        }
                                     },
+                                    onLongClick = batchSelection?.let { { it.toggle(plRef) } },
                                     cardWidth = 140.dp,
+                                    onOpenContextMenu =
+                                        entityMenu?.let { menu -> { anchor -> menu.openPlaylist(item, anchor) } },
                                 )
+                            }
                         }
                     }
                 }

@@ -10,7 +10,10 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
 import com.github.adriianh.melo.ui.components.cards.VideoCard
+import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.ui.search.SearchUiState
 
 @Composable
@@ -20,6 +23,8 @@ fun AlbumsResultsContent(
     onAlbumClick: (String) -> Unit,
     onLoadMore: () -> Unit = {},
 ) {
+    val entityMenu = LocalEntityContextMenu.current
+    val batchSelection = LocalPlaylistBatchSelection.current
     SearchResultsGrid(
         items = uiState.albumResults,
         columns = GridCells.Adaptive(150.dp),
@@ -31,11 +36,22 @@ fun AlbumsResultsContent(
         onLoadMore = onLoadMore,
         key = { index, album -> "album_${index}_${album.id}" },
     ) { album ->
+        val albumRef = SelectedPlaylistRef.fromAlbum(album)
         AlbumCard(
             title = album.title,
             subtitle = album.author,
             artworkUrl = album.artworkUrl,
-            onClick = { onAlbumClick(album.id) },
+            isSelectionMode = batchSelection?.isSelectionMode == true,
+            isSelected = batchSelection?.isSelected(albumRef.id) == true,
+            onClick = {
+                if (batchSelection?.isSelectionMode == true) {
+                    batchSelection.toggle(albumRef)
+                } else {
+                    onAlbumClick(album.id)
+                }
+            },
+            onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
+            onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openAlbum(album, anchor) } },
         )
     }
 }
@@ -77,6 +93,8 @@ fun PlaylistsResultsContent(
     modifier: Modifier = Modifier,
     onLoadMore: () -> Unit = {},
 ) {
+    val entityMenu = LocalEntityContextMenu.current
+    val batchSelection = LocalPlaylistBatchSelection.current
     SearchResultsGrid(
         items = uiState.playlistResults,
         columns = GridCells.Adaptive(150.dp),
@@ -89,18 +107,27 @@ fun PlaylistsResultsContent(
         onLoadMore = onLoadMore,
         key = { index, playlist -> "pl_${index}_${playlist.id}" },
     ) { playlist ->
+        val plRef = SelectedPlaylistRef.fromRemote(playlist)
         AlbumCard(
             title = playlist.title,
             subtitle = playlist.author,
             artworkUrl = playlist.artworkUrl,
+            isSelectionMode = batchSelection?.isSelectionMode == true,
+            isSelected = batchSelection?.isSelected(plRef.id) == true,
             onClick = {
-                onPlaylistClick(
-                    playlist.id,
-                    playlist.title,
-                    playlist.artworkUrl,
-                    playlist.author,
-                )
+                if (batchSelection?.isSelectionMode == true) {
+                    batchSelection.toggle(plRef)
+                } else {
+                    onPlaylistClick(
+                        playlist.id,
+                        playlist.title,
+                        playlist.artworkUrl,
+                        playlist.author,
+                    )
+                }
             },
+            onLongClick = batchSelection?.let { { it.toggle(plRef) } },
+            onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openPlaylist(playlist, anchor) } },
         )
     }
 }

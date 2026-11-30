@@ -7,6 +7,7 @@ import com.github.adriianh.core.domain.model.Playlist
 import com.github.adriianh.core.domain.model.PlaylistCoverMode
 import com.github.adriianh.core.domain.model.PlaylistDestination
 import com.github.adriianh.core.domain.model.PlaylistIdentity
+import com.github.adriianh.core.domain.model.PlaylistTrackEntry
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.repository.PlaylistRepository
 import com.github.adriianh.core.domain.usecase.library.CreatePlaylistUseCase
@@ -168,6 +169,8 @@ private class FakePlaylistRepository(
 
     override fun getPlaylistTracks(playlistId: Long): Flow<List<Track>> = flowOf(emptyList())
 
+    override fun getPlaylistTrackEntries(playlistId: Long): Flow<List<PlaylistTrackEntry>> = flowOf(emptyList())
+
     override suspend fun createPlaylist(
         name: String,
         identity: PlaylistIdentity,
@@ -175,6 +178,12 @@ private class FakePlaylistRepository(
         if (failCreate) error("DB write error")
         return 1L
     }
+
+    override suspend fun createPlaylistWithTracks(
+        name: String,
+        tracks: List<Track>,
+        identity: PlaylistIdentity,
+    ): Long = createPlaylist(name, identity)
 
     override suspend fun renamePlaylist(
         id: Long,
@@ -220,4 +229,13 @@ private class FakePlaylistRepository(
     ) = Unit
 
     override suspend fun deleteRemotePlaylistIdentity(playlistId: String) = Unit
+
+    override suspend fun getDismissedSuggestionIds(playlistId: String): Set<String> = emptySet()
+
+    override suspend fun dismissSuggestion(
+        playlistId: String,
+        trackId: String,
+    ) = Unit
+
+    override suspend fun clearDismissedSuggestions(playlistId: String) = Unit
 }

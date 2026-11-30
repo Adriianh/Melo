@@ -10,9 +10,11 @@
 package com.github.adriianh.melo.ui.sidebar
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -32,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
@@ -92,6 +95,9 @@ import com.github.adriianh.core.domain.model.MAX_PINNED_PLAYLISTS
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_more_options
 import com.github.adriianh.melo.resources.common_action_delete
+import com.github.adriianh.melo.resources.entity_menu_merge_playlist
+import com.github.adriianh.melo.resources.playlist_batch_deselect
+import com.github.adriianh.melo.resources.playlist_batch_select_for_merge
 import com.github.adriianh.melo.resources.sidebar_playlist_action_add_queue
 import com.github.adriianh.melo.resources.sidebar_playlist_action_edit
 import com.github.adriianh.melo.resources.sidebar_playlist_action_pin
@@ -105,6 +111,9 @@ import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistIconGlyph
 import com.github.adriianh.melo.ui.playlist.editor.resolvePlaylistAccentColor
+import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloType
@@ -201,6 +210,7 @@ internal fun SidebarPlaylistCover(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SidebarPlaylistItemRow(
     entry: SidebarPlaylistEntry,
@@ -228,6 +238,19 @@ internal fun SidebarPlaylistItemRow(
     val moreLabel = stringResource(Res.string.a11y_more_options)
     val reorderLabel = stringResource(Res.string.sidebar_playlist_reorder_a11y)
     val dragController = LocalTrackDragController.current
+    val batchSelection = LocalPlaylistBatchSelection.current
+    val batchRef =
+        remember(entry) {
+            SelectedPlaylistRef(
+                id = entry.id,
+                name = entry.title,
+                isLocal = entry.isLocal,
+                localPlaylistId = entry.localId,
+                isEditable = entry.isEditable && !entry.isLikedMusic,
+            )
+        }
+    val isBatchMode = batchSelection?.isSelectionMode == true
+    val isBatchSelected = !entry.isLikedMusic && batchSelection?.isSelected(entry.id) == true
     val acceptsDrop = entry.isLocal || entry.isLikedMusic || entry.isEditable
     val isDropHovered = dragController?.state?.hoveredTargetId == entry.id
 
@@ -257,6 +280,7 @@ internal fun SidebarPlaylistItemRow(
                         .background(
                             when {
                                 isDropHovered -> itemAccent.copy(alpha = 0.22f)
+                                isBatchSelected -> defaultAccent.copy(alpha = 0.18f)
                                 isPlaying -> itemAccent.copy(alpha = 0.12f)
                                 isHovered || menuOpen -> meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
                                 else -> Color.Transparent
@@ -293,13 +317,25 @@ internal fun SidebarPlaylistItemRow(
                             }
                         }.semantics {
                             if (isPlaying) stateDescription = playingLabel
-                        }.clickable(
+                        }.combinedClickable(
                             interactionSource = interactionSource,
                             indication = null,
-                            onClick = onOpen,
+                            onClick = {
+                                if (!entry.isLikedMusic && isBatchMode) {
+                                    batchSelection.toggle(batchRef)
+                                } else {
+                                    onOpen()
+                                }
+                            },
+                            onLongClick =
+                                if (!entry.isLikedMusic && batchSelection != null) {
+                                    { batchSelection.toggle(batchRef) }
+                                } else {
+                                    null
+                                },
                         ).padding(start = 8.dp, end = 4.dp),
             ) {
-                if (dragHandleModifier != null) {
+                if (dragHandleModifier != null && !isBatchMode) {
                     Icon(
                         imageVector = Icons.Default.DragIndicator,
                         contentDescription = reorderLabel,
@@ -330,7 +366,7 @@ internal fun SidebarPlaylistItemRow(
                     modifier = Modifier.weight(1f),
                 )
 
-                if (isPlaying) {
+                if (isPlaying && !isBatchMode) {
                     if (reduceMotion) {
                         Icon(
                             imageVector = Icons.Default.GraphicEq,
@@ -343,7 +379,14 @@ internal fun SidebarPlaylistItemRow(
                     }
                 }
 
-                if (isHovered || isFocused || menuOpen) {
+                if (isBatchMode && !entry.isLikedMusic) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        BatchSelectionIndicator(isSelected = isBatchSelected, iconSize = 20.dp)
+                    }
+                } else if (isHovered || isFocused || menuOpen) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier =
@@ -389,6 +432,25 @@ internal fun SidebarPlaylistItemRow(
                     menuOpen = false
                     onDelete()
                 },
+                isBatchSelected = isBatchSelected,
+                onToggleBatchSelect =
+                    if (!entry.isLikedMusic && batchSelection != null) {
+                        {
+                            menuOpen = false
+                            batchSelection.toggle(batchRef)
+                        }
+                    } else {
+                        null
+                    },
+                onMergeWith =
+                    if (!entry.isLikedMusic && batchSelection != null) {
+                        {
+                            menuOpen = false
+                            batchSelection.openMergeWithSingle(batchRef)
+                        }
+                    } else {
+                        null
+                    },
             )
         }
     }
@@ -404,6 +466,9 @@ private fun SidebarPlaylistContextMenu(
     onAddToQueue: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    isBatchSelected: Boolean = false,
+    onToggleBatchSelect: (() -> Unit)? = null,
+    onMergeWith: (() -> Unit)? = null,
 ) {
     val meloColors = LocalMeloColors.current
     val density = LocalDensity.current
@@ -467,6 +532,31 @@ private fun SidebarPlaylistContextMenu(
                         contentColor = meloColors.textPrimary,
                         iconTint = meloColors.textSecondary,
                         onClick = onEdit,
+                    )
+                }
+                if (onMergeWith != null) {
+                    PlaylistMenuRow(
+                        label = stringResource(Res.string.entity_menu_merge_playlist),
+                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        contentColor = meloColors.textPrimary,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        onClick = onMergeWith,
+                    )
+                }
+                if (onToggleBatchSelect != null) {
+                    PlaylistMenuRow(
+                        label =
+                            stringResource(
+                                if (isBatchSelected) {
+                                    Res.string.playlist_batch_deselect
+                                } else {
+                                    Res.string.playlist_batch_select_for_merge
+                                },
+                            ),
+                        icon = Icons.Default.Checklist,
+                        contentColor = meloColors.textPrimary,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        onClick = onToggleBatchSelect,
                     )
                 }
                 if (!entry.isLikedMusic && entry.isEditable) {

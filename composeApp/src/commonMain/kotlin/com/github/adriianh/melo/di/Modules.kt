@@ -22,6 +22,8 @@ import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.login.LoginViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
+import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewModel
 import com.github.adriianh.melo.ui.search.SearchViewModel
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.util.PlatformUpdateInstaller
@@ -250,6 +252,25 @@ val viewModelModule =
                 deletePlaylistUseCase = getOrNull(),
                 renamePlaylistUseCase = getOrNull(),
                 reorderPlaylistTracksUseCase = getOrNull(),
+            )
+        }
+        viewModel {
+            PlaylistSuggestionsViewModel(
+                suggestionProvider = get(),
+                addTrackToPlaylistUseCase = get(),
+                removeTrackFromPlaylistUseCase = get(),
+                addTrackToRemotePlaylistUseCase = getOrNull(),
+                removeTrackFromRemotePlaylistUseCase = getOrNull(),
+                settingsRepository = getOrNull(),
+            )
+        }
+        viewModel {
+            MergeReviewViewModel(
+                mergeUseCase = get(),
+                playlistRepository = get(),
+                offlineRepository = get(),
+                getEntityDetailsUseCase = getOrNull(),
+                settingsRepository = getOrNull(),
             )
         }
         viewModel {

@@ -22,8 +22,6 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +68,8 @@ import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
 import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
 import com.github.adriianh.melo.ui.components.layout.SectionHeader
+import com.github.adriianh.melo.ui.components.menu.MeloContextMenu
+import com.github.adriianh.melo.ui.components.menu.MeloContextMenuItem
 import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
 import com.github.adriianh.melo.ui.components.track.TrackInteractionContextMenu
 import com.github.adriianh.melo.ui.components.track.rememberTrackInteraction
@@ -227,43 +227,22 @@ fun AlbumDetailScreen(
                                 tint = MeloColors.textPrimary,
                             )
                         }
-                        DropdownMenu(
+                        MeloContextMenu(
                             expanded = showTopMenu,
                             onDismissRequest = { showTopMenu = false },
                         ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(Res.string.detail_menu_add_all_to_playlist),
-                                        style = MeloType.body,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.PlaylistAdd,
-                                        contentDescription = null,
-                                        tint = accentColor,
-                                    )
-                                },
+                            MeloContextMenuItem(
+                                text = stringResource(Res.string.detail_menu_add_all_to_playlist),
+                                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                iconTint = accentColor,
                                 onClick = {
                                     showTopMenu = false
                                     interaction.openAddToPlaylist(songs)
                                 },
                             )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(Res.string.detail_menu_select_tracks),
-                                        style = MeloType.body,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Checklist,
-                                        contentDescription = null,
-                                        tint = MeloColors.textPrimary,
-                                    )
-                                },
+                            MeloContextMenuItem(
+                                text = stringResource(Res.string.detail_menu_select_tracks),
+                                icon = Icons.Default.Checklist,
                                 onClick = {
                                     showTopMenu = false
                                     if (songs.isNotEmpty()) {

@@ -2,6 +2,7 @@ package com.github.adriianh.core.domain.repository
 
 import com.github.adriianh.core.domain.model.Playlist
 import com.github.adriianh.core.domain.model.PlaylistIdentity
+import com.github.adriianh.core.domain.model.PlaylistTrackEntry
 import com.github.adriianh.core.domain.model.Track
 import kotlinx.coroutines.flow.Flow
 
@@ -11,8 +12,16 @@ interface PlaylistRepository {
 
     fun getPlaylistTracks(playlistId: Long): Flow<List<Track>>
 
+    fun getPlaylistTrackEntries(playlistId: Long): Flow<List<PlaylistTrackEntry>>
+
     suspend fun createPlaylist(
         name: String,
+        identity: PlaylistIdentity = PlaylistIdentity(),
+    ): Long
+
+    suspend fun createPlaylistWithTracks(
+        name: String,
+        tracks: List<Track>,
         identity: PlaylistIdentity = PlaylistIdentity(),
     ): Long
 
@@ -60,4 +69,13 @@ interface PlaylistRepository {
     )
 
     suspend fun deleteRemotePlaylistIdentity(playlistId: String)
+
+    suspend fun getDismissedSuggestionIds(playlistId: String): Set<String>
+
+    suspend fun dismissSuggestion(
+        playlistId: String,
+        trackId: String,
+    )
+
+    suspend fun clearDismissedSuggestions(playlistId: String)
 }

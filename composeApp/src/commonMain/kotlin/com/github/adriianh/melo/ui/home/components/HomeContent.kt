@@ -57,6 +57,8 @@ import com.github.adriianh.melo.ui.components.track.TrackFourRowCarousel
 import com.github.adriianh.melo.ui.home.HomeUiState
 import com.github.adriianh.melo.ui.i18n.displayTitle
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.desktopScroll
@@ -386,6 +388,7 @@ fun HomeContent(
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun HomeGridItem(
     item: SearchResult,
@@ -399,25 +402,49 @@ private fun HomeGridItem(
     val openMenu: ((SongMenuAnchor?) -> Unit)? =
         onOpenContextMenu?.let { open -> { anchor -> open(item, anchor) } }
     when (item) {
-        is SearchResult.Album ->
+        is SearchResult.Album -> {
+            val batchSelection = LocalPlaylistBatchSelection.current
+            val albumRef = SelectedPlaylistRef.fromAlbum(item)
             AlbumCard(
                 title = item.title,
                 subtitle = item.author,
                 artworkUrl = item.artworkUrl,
                 cardWidth = cardWidth,
-                onClick = { onAlbumClick(item.id, item.title, item.artworkUrl, item.author) },
+                isSelectionMode = batchSelection?.isSelectionMode == true,
+                isSelected = batchSelection?.isSelected(albumRef.id) == true,
+                onClick = {
+                    if (batchSelection?.isSelectionMode == true) {
+                        batchSelection.toggle(albumRef)
+                    } else {
+                        onAlbumClick(item.id, item.title, item.artworkUrl, item.author)
+                    }
+                },
+                onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
                 onOpenContextMenu = openMenu,
             )
+        }
 
-        is SearchResult.Playlist ->
+        is SearchResult.Playlist -> {
+            val batchSelection = LocalPlaylistBatchSelection.current
+            val plRef = SelectedPlaylistRef.fromRemote(item)
             AlbumCard(
                 title = item.title,
                 subtitle = item.author,
                 artworkUrl = item.artworkUrl,
                 cardWidth = cardWidth,
-                onClick = { onPlaylistClick(item.id, item.title, item.artworkUrl, item.author) },
+                isSelectionMode = batchSelection?.isSelectionMode == true,
+                isSelected = batchSelection?.isSelected(plRef.id) == true,
+                onClick = {
+                    if (batchSelection?.isSelectionMode == true) {
+                        batchSelection.toggle(plRef)
+                    } else {
+                        onPlaylistClick(item.id, item.title, item.artworkUrl, item.author)
+                    }
+                },
+                onLongClick = batchSelection?.let { { it.toggle(plRef) } },
                 onOpenContextMenu = openMenu,
             )
+        }
 
         is SearchResult.Song ->
             AlbumCard(

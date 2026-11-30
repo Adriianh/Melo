@@ -66,6 +66,9 @@ import com.github.adriianh.melo.ui.login.LoginViewModel
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
 import com.github.adriianh.melo.ui.player.PlayerViewModel
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
+import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
+import com.github.adriianh.melo.ui.playlist.merge.PlaylistBatchSelectionController
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
@@ -101,6 +104,7 @@ fun App(
     val loginViewModel: LoginViewModel = koinViewModel()
     val updateViewModel: UpdateViewModel = koinViewModel()
     val sidebarViewModel: SidebarViewModel = koinViewModel()
+    val mergeReviewViewModel: MergeReviewViewModel = koinViewModel()
     val getSettingsUseCase: GetSettingsUseCase = koinInject()
     val updateSettingsUseCase: UpdateSettingsUseCase = koinInject()
     val offlineRepository: OfflineRepository = koinInject()
@@ -280,12 +284,25 @@ fun App(
                     controllerRef
                 }
 
+            val playlistBatchSelection =
+                remember(mergeReviewViewModel, loginState.isLoggedIn) {
+                    PlaylistBatchSelectionController(
+                        onOpenMergeReview = { refs ->
+                            mergeReviewViewModel.openWithPlaylistRefs(
+                                refs = refs,
+                                canCreateRemote = loginState.isLoggedIn,
+                            )
+                        },
+                    )
+                }
+
             CompositionLocalProvider(
                 LocalMeloSnackbar provides appState.snackbarState,
                 LocalSelectionMode provides appState.isSelectionMode,
                 LocalHasAvailableUpdate provides updateState.hasAvailableUpdate(),
                 LocalAnimationClock provides animationClock,
                 LocalTrackDragController provides trackDragController,
+                LocalPlaylistBatchSelection provides playlistBatchSelection,
             ) {
                 AmbientCanvas(
                     accentColor = finalAccent,

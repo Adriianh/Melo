@@ -41,6 +41,8 @@ import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
+import com.github.adriianh.melo.ui.components.menu.EntityContextMenuHost
+import com.github.adriianh.melo.ui.components.menu.rememberEntityContextMenuState
 import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
 import com.github.adriianh.melo.ui.components.track.EntityContextMenu
 import com.github.adriianh.melo.ui.components.track.EntityMenuContext
@@ -144,6 +146,8 @@ fun HomeScreen(
         onAlbumWithArtistClick = { album, artist -> onAlbumClick(album, album, null, artist) },
     )
 
+    val playlistEntityMenuState = rememberEntityContextMenuState()
+
     HomeEntityContextMenuHost(
         entityPair = contextMenuEntity,
         libraryState = libraryState,
@@ -154,6 +158,14 @@ fun HomeScreen(
         scope = entityActionScope,
         onArtistClick = onArtistClick,
         onDismiss = { contextMenuEntity = null },
+    )
+
+    EntityContextMenuHost(
+        state = playlistEntityMenuState,
+        queueViewModel = queueViewModel,
+        interaction = interaction,
+        onOpenAlbum = { album -> onAlbumClick(album.id, album.title, album.artworkUrl, album.author) },
+        onOpenPlaylist = { pl -> onPlaylistClick(pl.id, pl.title, pl.artworkUrl, pl.author) },
     )
 
     Column(
@@ -263,10 +275,11 @@ fun HomeScreen(
                                     interaction.openContextMenu(track, anchor)
                                 },
                                 onOpenEntityContextMenu = { entity, anchor ->
-                                    if (entity is SearchResult.Song) {
-                                        interaction.openContextMenu(entity.track, anchor)
-                                    } else {
-                                        contextMenuEntity = entity to anchor
+                                    when (entity) {
+                                        is SearchResult.Song -> interaction.openContextMenu(entity.track, anchor)
+                                        is SearchResult.Playlist -> playlistEntityMenuState.openPlaylist(entity, anchor)
+                                        is SearchResult.Album -> playlistEntityMenuState.openAlbum(entity, anchor)
+                                        else -> contextMenuEntity = entity to anchor
                                     }
                                 },
                                 isSelectionMode = isSelectionMode,

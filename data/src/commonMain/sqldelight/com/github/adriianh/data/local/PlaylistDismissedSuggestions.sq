@@ -1,0 +1,19 @@
+CREATE TABLE IF NOT EXISTS playlist_dismissed_suggestions (
+    playlist_id  TEXT    NOT NULL,
+    track_id     TEXT    NOT NULL,
+    dismissed_at INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, track_id)
+);
+
+selectDismissedForPlaylist:
+SELECT track_id
+FROM playlist_dismissed_suggestions
+WHERE playlist_id = ?;
+
+insertDismissedSuggestion:
+INSERT OR REPLACE INTO playlist_dismissed_suggestions (playlist_id, track_id, dismissed_at)
+VALUES (?, ?, ?);
+
+deleteDismissedForPlaylist:
+DELETE FROM playlist_dismissed_suggestions
+WHERE playlist_id = ?;

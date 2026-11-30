@@ -4,6 +4,7 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import com.github.adriianh.core.domain.model.Playlist
 import com.github.adriianh.core.domain.model.PlaylistIdentity
+import com.github.adriianh.core.domain.model.PlaylistTrackEntry
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.repository.PlaylistRepository
 import com.github.adriianh.core.platform.currentTimeSeconds
@@ -20,6 +21,7 @@ class PlaylistRepositoryImpl(
 ) : PlaylistRepository {
     private val playlistsQueries = database.playlistsQueries
     private val tracksQueries = database.playlistTracksQueries
+    private val dismissedQueries = database.playlistDismissedSuggestionsQueries
 
     override fun getPlaylists(): Flow<List<Playlist>> =
         playlistsQueries
@@ -73,6 +75,13 @@ class PlaylistRepositoryImpl(
             .mapToList(MeloDispatchers.IO)
             .map { rows -> rows.map { it.toTrack() } }
 
+    override fun getPlaylistTrackEntries(playlistId: Long): Flow<List<PlaylistTrackEntry>> =
+        tracksQueries
+            .selectTracksForPlaylist(playlistId)
+            .asFlow()
+            .mapToList(MeloDispatchers.IO)
+            .map { rows -> rows.map { PlaylistTrackEntry(track = it.toTrack(), addedAt = it.added_at) } }
+
     override suspend fun createPlaylist(
         name: String,
         identity: PlaylistIdentity,
@@ -95,6 +104,48 @@ class PlaylistRepositoryImpl(
                     pin_order = encoded.pinOrder,
                 )
                 playlistsQueries.lastInsertId().executeAsOne()
+            }
+        }
+
+    override suspend fun createPlaylistWithTracks(
+        name: String,
+        tracks: List<Track>,
+        identity: PlaylistIdentity,
+    ): Long =
+        withContext(MeloDispatchers.IO) {
+            val encoded = PlaylistIdentityMapper.encode(identity)
+            val baseTime = currentTimeSeconds() * 1000L
+            playlistsQueries.transactionWithResult {
+                playlistsQueries.insertPlaylist(
+                    name = name,
+                    created_at = baseTime,
+                    description = encoded.description,
+                    tags_json = encoded.tagsJson,
+                    cover_mode = encoded.coverMode,
+                    cover_uri = encoded.coverUri,
+                    accent_mode = encoded.accentMode,
+                    accent_value = encoded.accentValue,
+                    icon_type = encoded.iconType,
+                    icon_value = encoded.iconValue,
+                    pinned = encoded.pinned,
+                    pin_order = encoded.pinOrder,
+                )
+                val newId = playlistsQueries.lastInsertId().executeAsOne()
+                tracks.forEachIndexed { index, track ->
+                    tracksQueries.insertTrackToPlaylist(
+                        playlist_id = newId,
+                        track_id = track.id,
+                        title = track.title,
+                        artist = track.artist,
+                        album = track.album,
+                        duration_ms = track.durationMs,
+                        artwork_url = track.artworkUrl,
+                        source_id = track.sourceId,
+                        playlist_id_ = newId,
+                        added_at = baseTime + index,
+                    )
+                }
+                newId
             }
         }
 
@@ -134,6 +185,8 @@ class PlaylistRepositoryImpl(
     override suspend fun deletePlaylist(id: Long) {
         withContext(MeloDispatchers.IO) {
             tracksQueries.deleteAllTracksForPlaylist(id)
+            dismissedQueries.deleteDismissedForPlaylist("local:$id")
+            dismissedQueries.deleteDismissedForPlaylist(id.toString())
             playlistsQueries.deletePlaylist(id)
         }
     }
@@ -284,6 +337,30 @@ class PlaylistRepositoryImpl(
     override suspend fun deleteRemotePlaylistIdentity(playlistId: String) {
         withContext(MeloDispatchers.IO) {
             playlistsQueries.deleteRemoteIdentity(playlistId)
+        }
+    }
+
+    override suspend fun getDismissedSuggestionIds(playlistId: String): Set<String> =
+        withContext(MeloDispatchers.IO) {
+            dismissedQueries.selectDismissedForPlaylist(playlistId).executeAsList().toSet()
+        }
+
+    override suspend fun dismissSuggestion(
+        playlistId: String,
+        trackId: String,
+    ) {
+        withContext(MeloDispatchers.IO) {
+            dismissedQueries.insertDismissedSuggestion(
+                playlist_id = playlistId,
+                track_id = trackId,
+                dismissed_at = currentTimeSeconds() * 1000L,
+            )
+        }
+    }
+
+    override suspend fun clearDismissedSuggestions(playlistId: String) {
+        withContext(MeloDispatchers.IO) {
+            dismissedQueries.deleteDismissedForPlaylist(playlistId)
         }
     }
 

@@ -21,8 +21,6 @@ import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +47,6 @@ import com.github.adriianh.melo.resources.a11y_reorder_track
 import com.github.adriianh.melo.resources.a11y_select_all
 import com.github.adriianh.melo.resources.common_action_cancel
 import com.github.adriianh.melo.resources.common_action_delete
-import com.github.adriianh.melo.resources.common_action_rename
 import com.github.adriianh.melo.resources.common_action_save
 import com.github.adriianh.melo.resources.detail_menu_add_all_to_local_playlist
 import com.github.adriianh.melo.resources.detail_menu_merge_playlist
@@ -58,9 +55,15 @@ import com.github.adriianh.melo.resources.library_playlist_delete_confirm
 import com.github.adriianh.melo.resources.library_playlist_delete_title
 import com.github.adriianh.melo.resources.library_playlist_rename_placeholder
 import com.github.adriianh.melo.resources.library_playlist_rename_title
+import com.github.adriianh.melo.resources.merge_review_direct_shortcut
+import com.github.adriianh.melo.resources.sidebar_playlist_action_edit
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeActions
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeableItem
+import com.github.adriianh.melo.ui.components.menu.MeloContextMenu
+import com.github.adriianh.melo.ui.components.menu.MeloContextMenuDivider
+import com.github.adriianh.melo.ui.components.menu.MeloContextMenuItem
 import com.github.adriianh.melo.ui.components.track.TrackRow
+import com.github.adriianh.melo.ui.playlist.suggestions.SuggestionsToggleButton
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -178,6 +181,10 @@ fun PlaylistTopBarActions(
     onRenameRequest: () -> Unit,
     onDeleteRequest: () -> Unit,
     onAddAllToPlaylist: () -> Unit,
+    onMergeDirectRequest: (() -> Unit)? = null,
+    showSuggestionsToggle: Boolean = false,
+    isSuggestionsOpen: Boolean = false,
+    onToggleSuggestions: (() -> Unit)? = null,
     onStartSelection: () -> Unit,
 ) {
     if (isSelectionMode) {
@@ -192,7 +199,13 @@ fun PlaylistTopBarActions(
                 tint = if (isAllSelected) accentColor else MeloColors.textPrimary,
             )
         }
-    } else if (totalCount > 0) {
+    } else if (totalCount > 0 || isCustomPlaylist) {
+        if (showSuggestionsToggle && onToggleSuggestions != null) {
+            SuggestionsToggleButton(
+                isOpen = isSuggestionsOpen,
+                onClick = onToggleSuggestions,
+            )
+        }
         var showMenu by remember { mutableStateOf(false) }
         Box {
             IconButton(onClick = { showMenu = true }) {
@@ -202,43 +215,24 @@ fun PlaylistTopBarActions(
                     tint = MeloColors.textPrimary,
                 )
             }
-            DropdownMenu(
+            MeloContextMenu(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false },
-                modifier = Modifier.background(MeloColors.surface1),
             ) {
                 if (isCustomPlaylist) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.common_action_rename), style = MeloType.body) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = MeloColors.textPrimary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
+                    MeloContextMenuItem(
+                        text = stringResource(Res.string.sidebar_playlist_action_edit),
+                        icon = Icons.Default.Edit,
                         onClick = {
                             showMenu = false
                             onRenameRequest()
                         },
                     )
                 } else {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(Res.string.detail_menu_add_all_to_local_playlist),
-                                style = MeloType.body,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Filled.PlaylistAdd,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
+                    MeloContextMenuItem(
+                        text = stringResource(Res.string.detail_menu_add_all_to_local_playlist),
+                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        iconTint = accentColor,
                         onClick = {
                             showMenu = false
                             onAddAllToPlaylist()
@@ -246,59 +240,41 @@ fun PlaylistTopBarActions(
                     )
                 }
                 if (isCustomPlaylist) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(Res.string.detail_menu_merge_playlist),
-                                style = MeloType.body,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Filled.PlaylistAdd,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
+                    MeloContextMenuItem(
+                        text = stringResource(Res.string.detail_menu_merge_playlist),
+                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        iconTint = accentColor,
                         onClick = {
                             showMenu = false
                             onAddAllToPlaylist()
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.detail_menu_select_tracks), style = MeloType.body) },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.Checklist,
-                            contentDescription = null,
-                            tint = MeloColors.textPrimary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
+                if (onMergeDirectRequest != null) {
+                    MeloContextMenuItem(
+                        text = stringResource(Res.string.merge_review_direct_shortcut),
+                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        iconTint = MeloColors.textSecondary,
+                        onClick = {
+                            showMenu = false
+                            onMergeDirectRequest()
+                        },
+                    )
+                }
+                MeloContextMenuItem(
+                    text = stringResource(Res.string.detail_menu_select_tracks),
+                    icon = Icons.Default.Checklist,
                     onClick = {
                         showMenu = false
                         onStartSelection()
                     },
                 )
                 if (isCustomPlaylist) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(Res.string.common_action_delete),
-                                style = MeloType.body,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.DeleteOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
+                    MeloContextMenuDivider()
+                    MeloContextMenuItem(
+                        text = stringResource(Res.string.common_action_delete),
+                        icon = Icons.Default.DeleteOutline,
+                        destructive = true,
                         onClick = {
                             showMenu = false
                             onDeleteRequest()
