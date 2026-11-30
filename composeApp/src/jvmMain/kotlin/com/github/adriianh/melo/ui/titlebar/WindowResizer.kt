@@ -14,7 +14,7 @@ import javax.swing.SwingUtilities
 class WindowResizer(
     private val window: Window,
     private val isMaximized: () -> Boolean,
-    private val minWidth: Int = 800,
+    private val minWidth: Int = 420,
     private val minHeight: Int = 540,
     private val borderThickness: Int = 6
 ) : MouseAdapter() {
