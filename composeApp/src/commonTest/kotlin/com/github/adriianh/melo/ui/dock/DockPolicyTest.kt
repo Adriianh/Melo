@@ -71,35 +71,35 @@ class DockPolicyTest {
 
     @Test
     fun `dockScrollState respects hysteresis threshold and avoids flicker`() {
-        val state = DockScrollState(initialNavVisible = true, thresholdPx = 24f)
+        val state = DockScrollState(initialNavVisible = true, hideThresholdPx = 84f, showThresholdPx = 36f)
 
-        state.onScrollDelta(deltaY = -10f)
+        state.onScrollDelta(deltaY = -40f)
         assertTrue(state.isNavVisible)
 
         // Direction reversal resets accumulator
-        state.onScrollDelta(deltaY = 5f)
-        state.onScrollDelta(deltaY = -18f)
+        state.onScrollDelta(deltaY = 10f)
+        state.onScrollDelta(deltaY = -60f)
         assertTrue(state.isNavVisible)
 
-        // Crossing threshold hides navigation
-        state.onScrollDelta(deltaY = -8f)
+        // Crossing hide threshold hides navigation
+        state.onScrollDelta(deltaY = -28f)
         assertFalse(state.isNavVisible)
 
-        // Small upward scroll below threshold keeps navigation hidden
-        state.onScrollDelta(deltaY = 12f)
+        // Small upward scroll below show threshold keeps navigation hidden
+        state.onScrollDelta(deltaY = 20f)
         assertFalse(state.isNavVisible)
 
         // Crossing upward threshold reveals navigation
-        state.onScrollDelta(deltaY = 14f)
+        state.onScrollDelta(deltaY = 20f)
         assertTrue(state.isNavVisible)
     }
 
     @Test
     fun `dockScrollState always reveals at top of list and via nestedScrollConnection`() {
-        val state = DockScrollState(initialNavVisible = true, thresholdPx = 24f)
+        val state = DockScrollState(initialNavVisible = true, hideThresholdPx = 84f, showThresholdPx = 36f)
 
         state.nestedScrollConnection.onPreScroll(
-            available = Offset(x = 0f, y = -30f),
+            available = Offset(x = 0f, y = -90f),
             source = NestedScrollSource.UserInput,
         )
         assertFalse(state.isNavVisible)
@@ -112,7 +112,7 @@ class DockPolicyTest {
         )
         assertTrue(state.isNavVisible)
 
-        state.onScrollDelta(deltaY = -30f)
+        state.onScrollDelta(deltaY = -90f)
         assertFalse(state.isNavVisible)
         state.onScrollDelta(deltaY = -10f, isAtTop = true)
         assertTrue(state.isNavVisible)
@@ -120,7 +120,7 @@ class DockPolicyTest {
 
     @Test
     fun `dockScrollState saver preserves visibility`() {
-        val saver = DockScrollState.saver(thresholdPx = 24f)
+        val saver = DockScrollState.saver(hideThresholdPx = 84f, showThresholdPx = 36f)
         val restoredHidden = saver.restore(false)
         val restoredVisible = saver.restore(true)
 

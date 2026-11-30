@@ -5,8 +5,10 @@ package com.github.adriianh.melo.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.DockedInitialTab
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
+import com.github.adriianh.melo.ui.dock.DOCK_NAV_VISIBILITY_ANIM_MS
 import com.github.adriianh.melo.ui.dock.DockBottomMargin
 import com.github.adriianh.melo.ui.dock.DockInsets
 import com.github.adriianh.melo.ui.dock.DockSelectionBarClearance
@@ -385,7 +388,12 @@ private fun MobileMainLayout(
         )
     val animatedDockHeight by animateDpAsState(
         targetValue = targetDockHeight,
-        animationSpec = if (effectiveReduceMotion) snap() else MeloMotion.medium(),
+        animationSpec =
+            if (effectiveReduceMotion) {
+                snap()
+            } else {
+                tween(durationMillis = DOCK_NAV_VISIBILITY_ANIM_MS, easing = FastOutSlowInEasing)
+            },
         label = "mobileDockHeight",
     )
 

@@ -60,7 +60,6 @@ import com.github.adriianh.melo.resources.sidebar_nav_landmark
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.LocalMeloColors
-import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
@@ -69,6 +68,8 @@ private val NavActivePillShape = RoundedCornerShape(15.dp)
 private val NavActivePillWidth = 56.dp
 private val NavActivePillHeight = 30.dp
 private const val NAV_COLOR_ANIM_MS = 180
+internal const val DOCK_NAV_VISIBILITY_ANIM_MS = 420
+private const val DOCK_NAV_FADE_ANIM_MS = 340
 
 @Composable
 internal fun MeloDock(
@@ -95,8 +96,8 @@ internal fun MeloDock(
         } else {
             expandVertically(
                 expandFrom = Alignment.Bottom,
-                animationSpec = MeloMotion.medium(),
-            ) + fadeIn(animationSpec = MeloMotion.fast())
+                animationSpec = tween(durationMillis = DOCK_NAV_VISIBILITY_ANIM_MS, easing = FastOutSlowInEasing),
+            ) + fadeIn(animationSpec = tween(durationMillis = DOCK_NAV_FADE_ANIM_MS, easing = FastOutSlowInEasing))
         }
     val navExit =
         if (effectiveReduceMotion) {
@@ -104,8 +105,8 @@ internal fun MeloDock(
         } else {
             shrinkVertically(
                 shrinkTowards = Alignment.Bottom,
-                animationSpec = MeloMotion.medium(),
-            ) + fadeOut(animationSpec = MeloMotion.fast())
+                animationSpec = tween(durationMillis = DOCK_NAV_VISIBILITY_ANIM_MS, easing = FastOutSlowInEasing),
+            ) + fadeOut(animationSpec = tween(durationMillis = DOCK_NAV_FADE_ANIM_MS, easing = FastOutSlowInEasing))
         }
 
     Box(

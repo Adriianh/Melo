@@ -14,12 +14,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-internal val DockScrollHideThreshold: Dp = 24.dp
+internal val DockScrollHideThreshold: Dp = 84.dp
+internal val DockScrollShowThreshold: Dp = 36.dp
 
 @Stable
 internal class DockScrollState(
     initialNavVisible: Boolean = true,
-    private val thresholdPx: Float = 24f,
+    private val hideThresholdPx: Float = 84f,
+    private val showThresholdPx: Float = 36f,
 ) {
     var isNavVisible: Boolean by mutableStateOf(initialNavVisible)
         private set
@@ -81,11 +83,11 @@ internal class DockScrollState(
         accumulatedDeltaPx += deltaY
 
         when {
-            accumulatedDeltaPx <= -thresholdPx -> {
+            accumulatedDeltaPx <= -hideThresholdPx -> {
                 isNavVisible = false
                 accumulatedDeltaPx = 0f
             }
-            accumulatedDeltaPx >= thresholdPx -> {
+            accumulatedDeltaPx >= showThresholdPx -> {
                 isNavVisible = true
                 accumulatedDeltaPx = 0f
             }
@@ -93,13 +95,17 @@ internal class DockScrollState(
     }
 
     companion object {
-        fun saver(thresholdPx: Float): Saver<DockScrollState, Boolean> =
+        fun saver(
+            hideThresholdPx: Float,
+            showThresholdPx: Float,
+        ): Saver<DockScrollState, Boolean> =
             Saver(
                 save = { it.isNavVisible },
                 restore = { savedVisible ->
                     DockScrollState(
                         initialNavVisible = savedVisible,
-                        thresholdPx = thresholdPx,
+                        hideThresholdPx = hideThresholdPx,
+                        showThresholdPx = showThresholdPx,
                     )
                 },
             )
@@ -107,15 +113,22 @@ internal class DockScrollState(
 }
 
 @Composable
-internal fun rememberDockScrollState(threshold: Dp = DockScrollHideThreshold): DockScrollState {
-    val thresholdPx = with(LocalDensity.current) { threshold.toPx() }
+internal fun rememberDockScrollState(
+    hideThreshold: Dp = DockScrollHideThreshold,
+    showThreshold: Dp = DockScrollShowThreshold,
+): DockScrollState {
+    val density = LocalDensity.current
+    val hideThresholdPx = with(density) { hideThreshold.toPx() }
+    val showThresholdPx = with(density) { showThreshold.toPx() }
     return rememberSaveable(
-        thresholdPx,
-        saver = DockScrollState.saver(thresholdPx),
+        hideThresholdPx,
+        showThresholdPx,
+        saver = DockScrollState.saver(hideThresholdPx, showThresholdPx),
     ) {
         DockScrollState(
             initialNavVisible = true,
-            thresholdPx = thresholdPx,
+            hideThresholdPx = hideThresholdPx,
+            showThresholdPx = showThresholdPx,
         )
     }
 }
