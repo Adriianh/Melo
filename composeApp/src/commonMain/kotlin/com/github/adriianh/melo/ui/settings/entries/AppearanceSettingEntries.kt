@@ -12,9 +12,12 @@ import com.github.adriianh.core.domain.model.ThemePreset
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.settings_ambient_motion_desc
 import com.github.adriianh.melo.resources.settings_ambient_motion_title
+import com.github.adriianh.melo.resources.settings_compact_dock_unified_desc
+import com.github.adriianh.melo.resources.settings_compact_dock_unified_title
 import com.github.adriianh.melo.resources.settings_dynamic_color_desc
 import com.github.adriianh.melo.resources.settings_dynamic_color_title
 import com.github.adriianh.melo.resources.settings_kw_ambient_motion
+import com.github.adriianh.melo.resources.settings_kw_compact_dock_unified
 import com.github.adriianh.melo.resources.settings_kw_dynamic_color
 import com.github.adriianh.melo.resources.settings_kw_reduce_motion
 import com.github.adriianh.melo.resources.settings_kw_reduce_transparency
@@ -214,6 +217,32 @@ private fun MutableList<SettingEntry>.addEffectsEntries(
             subtitle = desc,
             checked = settings.reduceTransparency,
             onCheckedChange = actions.onReduceTransparencyToggle,
+        )
+    }
+    addCompactDockEntry(settings = settings, actions = actions, context = context)
+}
+
+@Composable
+private fun MutableList<SettingEntry>.addCompactDockEntry(
+    settings: Settings,
+    actions: SettingsActions,
+    context: SettingSectionContext,
+) {
+    addEntry(
+        context = context,
+        id = "compact_dock_unified",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_compact_dock_unified_title,
+                description = Res.string.settings_compact_dock_unified_desc,
+                keywords = Res.string.settings_kw_compact_dock_unified,
+            ),
+    ) { title, desc ->
+        SettingToggleRow(
+            title = title,
+            subtitle = desc,
+            checked = settings.compactDockUnified,
+            onCheckedChange = actions.onCompactDockUnifiedToggle,
         )
     }
 }

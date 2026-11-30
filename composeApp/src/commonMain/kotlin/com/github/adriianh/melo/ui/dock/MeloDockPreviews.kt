@@ -84,7 +84,8 @@ private fun DockPreviewFrame(
                     isNavVisible = isNavVisible,
                     isUnified = isUnified,
                     reduceMotion = true,
-                    appAccent = PreviewAppAccent,
+                    isDarkTheme = isDarkTheme,
+                    accent = PreviewArtworkAccent,
                     modifier = Modifier.fillMaxWidth(),
                 ) { miniModifier ->
                     MobilePlayerRowContent(
