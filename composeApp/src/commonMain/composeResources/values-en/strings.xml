@@ -1126,4 +1126,11 @@
     <string name="entity_menu_merge_playlist">Merge with…</string>
     <string name="entity_menu_save_library">Save to library</string>
     <string name="entity_menu_remove_library">Remove from library</string>
+    <string name="a11y_open_player">Open player</string>
+    <string name="a11y_playback_progress_of">%1$s of %2$s</string>
+    <string name="a11y_playback_paused">Paused</string>
+    <string name="a11y_playback_playing">Playing</string>
+    <string name="settings_compact_dock_unified_title">Unified bottom dock</string>
+    <string name="settings_compact_dock_unified_desc">Combine the mini player and navigation bar into a single floating container. Turn off to show them detached.</string>
+    <string name="settings_kw_compact_dock_unified">dock navigation bar mini player unified detached separate mobile</string>
 </resources>
