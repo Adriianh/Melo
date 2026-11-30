@@ -15,6 +15,7 @@ import com.github.adriianh.core.domain.repository.SearchHistoryRepository
 import com.github.adriianh.core.domain.repository.SessionRepository
 import com.github.adriianh.core.domain.repository.SettingsRepository
 import com.github.adriianh.core.domain.repository.StreamCacheRepository
+import com.github.adriianh.core.domain.repository.SuggestionProvider
 import com.github.adriianh.core.domain.repository.UpdateRepository
 import com.github.adriianh.core.domain.usecase.library.AddFavoriteEntityUseCase
 import com.github.adriianh.core.domain.usecase.library.AddFavoriteUseCase
@@ -40,6 +41,7 @@ import com.github.adriianh.core.domain.usecase.library.GetUserArtistsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserPlaylistsUseCase
 import com.github.adriianh.core.domain.usecase.library.IsFavoriteEntityUseCase
 import com.github.adriianh.core.domain.usecase.library.IsFavoriteUseCase
+import com.github.adriianh.core.domain.usecase.library.MergePlaylistsUseCase
 import com.github.adriianh.core.domain.usecase.library.ObserveLibraryUpdatesUseCase
 import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteEntityUseCase
 import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteUseCase
@@ -124,6 +126,7 @@ import com.github.adriianh.data.cache.HomeFeedCacheImpl
 import com.github.adriianh.data.provider.artwork.CompositeArtworkProvider
 import com.github.adriianh.data.provider.artwork.DeezerArtworkProvider
 import com.github.adriianh.data.provider.artwork.ItunesArtworkProvider
+import com.github.adriianh.data.recommendation.DefaultSuggestionProvider
 import com.github.adriianh.data.remote.deezer.DeezerApiClient
 import com.github.adriianh.data.remote.itunes.ItunesApiClient
 import com.github.adriianh.data.remote.lyrics.LyricsApiClient
@@ -201,6 +204,16 @@ val sharedModule: Module =
         single<DiscoveryRepository> { DiscoveryRepositoryImpl(get()) }
 
         singleOf(::PlaylistRepositoryImpl) { bind<PlaylistRepository>() }
+        single<SuggestionProvider> {
+            DefaultSuggestionProvider(
+                playlistRepository = get(),
+                favoritesRepository = get(),
+                statsRepository = get(),
+                historyRepository = get(),
+                offlineRepository = get(),
+                musicRepository = getOrNull(),
+            )
+        }
         singleOf(::FavoritesRepositoryImpl) { bind<FavoritesRepository>() }
         singleOf(::SearchHistoryRepositoryImpl) { bind<SearchHistoryRepository>() }
         singleOf(::StreamCacheRepositoryImpl) { bind<StreamCacheRepository>() }
@@ -292,6 +305,12 @@ val sharedModule: Module =
         singleOf(::GetPlaylistsUseCase)
         singleOf(::GetPlaylistTracksUseCase)
         singleOf(::CreatePlaylistUseCase)
+        single {
+            MergePlaylistsUseCase(
+                playlistRepository = get(),
+                remoteLibraryRepository = getOrNull(),
+            )
+        }
         singleOf(::RenamePlaylistUseCase)
         singleOf(::UpdatePlaylistIdentityUseCase)
         singleOf(::DeletePlaylistUseCase)

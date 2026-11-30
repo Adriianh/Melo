@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS playlist_dismissed_suggestions (
+    playlist_id  TEXT    NOT NULL,
+    track_id     TEXT    NOT NULL,
+    dismissed_at INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, track_id)
+);
