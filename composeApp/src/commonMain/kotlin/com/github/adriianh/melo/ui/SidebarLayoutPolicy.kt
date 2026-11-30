@@ -6,6 +6,24 @@ import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.SidebarStartupBehavior
 
+/**
+ * Window width below which the app switches to the compact bottom navigation capsule
+ * and mobile mini player so DesktopPlayerBar and screen grids never crowd or deform.
+ */
+internal val CompactBottomNavMaxWidth = 760.dp
+
+internal enum class NavigationChromeMode {
+    COMPACT_BOTTOM_BAR,
+    SIDEBAR,
+}
+
+internal fun resolveNavigationChromeMode(availableWidth: Dp): NavigationChromeMode =
+    if (availableWidth < CompactBottomNavMaxWidth) {
+        NavigationChromeMode.COMPACT_BOTTOM_BAR
+    } else {
+        NavigationChromeMode.SIDEBAR
+    }
+
 internal val SidebarExpandedCardWidth = 256.dp
 internal val SidebarCollapsedCardWidth = 72.dp
 internal val SidebarPanelGutter = 12.dp

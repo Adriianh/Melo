@@ -157,4 +157,13 @@ class SidebarLayoutPolicyTest {
             Settings(nowPlayingBlurIntensity = NowPlayingBlurIntensity.INTENSE).resolveSidebarGlowFactor(),
         )
     }
+
+    @Test
+    fun `navigation chrome mode switches between compact bottom bar and sidebar at 760dp`() {
+        assertEquals(NavigationChromeMode.COMPACT_BOTTOM_BAR, resolveNavigationChromeMode(390.dp))
+        assertEquals(NavigationChromeMode.COMPACT_BOTTOM_BAR, resolveNavigationChromeMode(599.dp))
+        assertEquals(NavigationChromeMode.COMPACT_BOTTOM_BAR, resolveNavigationChromeMode(759.dp))
+        assertEquals(NavigationChromeMode.SIDEBAR, resolveNavigationChromeMode(760.dp))
+        assertEquals(NavigationChromeMode.SIDEBAR, resolveNavigationChromeMode(1280.dp))
+    }
 }

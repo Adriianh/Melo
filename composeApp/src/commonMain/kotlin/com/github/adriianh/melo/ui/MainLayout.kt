@@ -50,8 +50,6 @@ import com.github.adriianh.melo.ui.player.PanelSection
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloMotion
-import com.github.adriianh.melo.util.PlatformType
-import com.github.adriianh.melo.util.getPlatform
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -81,38 +79,42 @@ fun AdaptiveScaffold(
     onToggleTheme: () -> Unit = {},
     content: @Composable (MainTab, PaddingValues) -> Unit,
 ) {
-    val platform = remember { getPlatform() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val chromeMode = resolveNavigationChromeMode(maxWidth)
 
-    if (platform.type == PlatformType.DESKTOP) {
-        DesktopMainLayout(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            onOpenNowPlaying = onOpenNowPlaying,
-            onOpenSettings = onOpenSettings,
-            onOpenAccountSettings = onOpenAccountSettings,
-            onOpenLogin = onOpenLogin,
-            onLogout = onLogout,
-            onOpenCommandPalette = onOpenCommandPalette,
-            onCreatePlaylist = onCreatePlaylist,
-            onEditPlaylist = onEditPlaylist,
-            onOpenLikedMusic = onOpenLikedMusic,
-            onPlaylistClick = onPlaylistClick,
-            onAlbumClick = onAlbumClick,
-            onArtistClick = onArtistClick,
-            isDarkTheme = isDarkTheme,
-            reduceMotion = reduceMotion,
-            sidebarToggleTick = sidebarToggleTick,
-            onToggleTheme = onToggleTheme,
-            content = { padding -> content(selectedTab, padding) },
-        )
-    } else {
-        MobileMainLayout(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            onOpenNowPlaying = onOpenNowPlaying,
-            isSelectionMode = isSelectionMode,
-            content = { padding -> content(selectedTab, padding) },
-        )
+        if (chromeMode == NavigationChromeMode.SIDEBAR) {
+            DesktopMainLayout(
+                selectedTab = selectedTab,
+                onTabSelected = onTabSelected,
+                onOpenNowPlaying = onOpenNowPlaying,
+                onOpenSettings = onOpenSettings,
+                onOpenAccountSettings = onOpenAccountSettings,
+                onOpenLogin = onOpenLogin,
+                onLogout = onLogout,
+                onOpenCommandPalette = onOpenCommandPalette,
+                onCreatePlaylist = onCreatePlaylist,
+                onEditPlaylist = onEditPlaylist,
+                onOpenLikedMusic = onOpenLikedMusic,
+                onPlaylistClick = onPlaylistClick,
+                onAlbumClick = onAlbumClick,
+                onArtistClick = onArtistClick,
+                isDarkTheme = isDarkTheme,
+                reduceMotion = reduceMotion,
+                sidebarToggleTick = sidebarToggleTick,
+                onToggleTheme = onToggleTheme,
+                content = { padding -> content(selectedTab, padding) },
+            )
+        } else {
+            MobileMainLayout(
+                selectedTab = selectedTab,
+                onTabSelected = onTabSelected,
+                onOpenNowPlaying = onOpenNowPlaying,
+                isDarkTheme = isDarkTheme,
+                reduceMotion = reduceMotion,
+                isSelectionMode = isSelectionMode,
+                content = { padding -> content(selectedTab, padding) },
+            )
+        }
     }
 }
 
@@ -315,16 +317,19 @@ private fun DesktopMainLayout(
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun MobileMainLayout(
     selectedTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
     onOpenNowPlaying: () -> Unit,
+    isDarkTheme: Boolean = true,
+    reduceMotion: Boolean = false,
     isSelectionMode: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomClearance = navBarBottom + if (isSelectionMode) 90.dp else 180.dp
+    val bottomClearance = navBarBottom + if (isSelectionMode) 96.dp else 188.dp
 
     Box(modifier = Modifier.fillMaxSize()) {
         content(PaddingValues(bottom = bottomClearance))
@@ -348,7 +353,7 @@ private fun MobileMainLayout(
                     Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(bottom = 86.dp),
+                        .padding(bottom = 94.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 MobilePlayerBar(onOpenNowPlaying = onOpenNowPlaying)
@@ -372,13 +377,16 @@ private fun MobileMainLayout(
             Box(
                 modifier =
                     Modifier
+                        .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(bottom = 16.dp),
+                        .padding(bottom = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 FloatingNavigationBar(
                     selectedTab = selectedTab,
                     onTabSelected = onTabSelected,
+                    isDarkTheme = isDarkTheme,
+                    reduceMotion = reduceMotion,
                 )
             }
         }

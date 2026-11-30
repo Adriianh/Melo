@@ -156,7 +156,7 @@ fun main() {
 
             DisposableEffect(window) {
                 activeWindowRef.set(window)
-                window.minimumSize = Dimension(800, 540)
+                window.minimumSize = Dimension(420, 540)
                 windowManager.attach()
                 val resizer = WindowResizer(window, isMaximized = { windowManager.isMaximized })
                 window.addMouseListener(resizer)
