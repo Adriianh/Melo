@@ -55,6 +55,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.MergeSourcePlaylist
+import com.github.adriianh.core.domain.model.PlaylistAccent
+import com.github.adriianh.core.domain.model.PlaylistCoverMode
+import com.github.adriianh.core.domain.model.PlaylistIdentity
 import com.github.adriianh.core.domain.model.PlaylistTrackEntry
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
@@ -63,7 +66,6 @@ import com.github.adriianh.melo.resources.a11y_back
 import com.github.adriianh.melo.resources.a11y_clear_selection
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.common_action_you
-import com.github.adriianh.melo.resources.detail_description_title
 import com.github.adriianh.melo.resources.detail_my_playlist
 import com.github.adriianh.melo.resources.detail_offline_empty_title
 import com.github.adriianh.melo.resources.detail_playlist_offline_empty_message
@@ -82,8 +84,7 @@ import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
 import com.github.adriianh.melo.ui.components.track.TrackInteractionContextMenu
 import com.github.adriianh.melo.ui.components.track.rememberTrackInteraction
 import com.github.adriianh.melo.ui.detail.components.DeletePlaylistDialog
-import com.github.adriianh.melo.ui.detail.components.EntityHeaderCard
-import com.github.adriianh.melo.ui.detail.components.ExpandableDescriptionCard
+import com.github.adriianh.melo.ui.detail.components.PlaylistHeaderCard
 import com.github.adriianh.melo.ui.detail.components.PlaylistTopBarActions
 import com.github.adriianh.melo.ui.detail.components.RenamePlaylistDialog
 import com.github.adriianh.melo.ui.detail.components.ReorderablePlaylistTrackItem
@@ -226,8 +227,10 @@ fun PlaylistDetailScreen(
         }
     val currentPlaylistTags = remember(localPlaylistMeta) { localPlaylistMeta?.tags.orEmpty() }
 
-    LaunchedEffect(playlistId, isCustomPlaylist, currentPlaylistTags, songs, canEditPlaylist) {
-        if (canEditPlaylist) {
+    val isPlaylistLoaded = !uiState.isLoading && playlist != null
+
+    LaunchedEffect(playlistId, isCustomPlaylist, currentPlaylistTags, songs, canEditPlaylist, isPlaylistLoaded) {
+        if (canEditPlaylist && isPlaylistLoaded) {
             suggestionsViewModel.bindPlaylist(
                 playlistId = playlistId,
                 isLocal = isCustomPlaylist,
@@ -527,13 +530,9 @@ fun PlaylistDetailScreen(
                         }
                 val metaParts =
                     listOfNotNull(
-                        if (songs.isNotEmpty()) {
-                            pluralStringResource(Res.plurals.playlist_track_count, songs.size, songs.size)
-                        } else {
-                            null
-                        },
-                        totalDurationFormatted.takeIf { it.isNotBlank() },
-                    ).joinToString(" • ")
+                        pluralStringResource(Res.plurals.playlist_track_count, songs.size, songs.size),
+                        totalDurationFormatted.takeIf { it.isNotBlank() && songs.isNotEmpty() },
+                    ).joinToString(" · ")
 
                 val effectiveArtwork =
                     playlist?.artworkUrl?.takeIf { it.isNotBlank() }
@@ -592,36 +591,34 @@ fun PlaylistDetailScreen(
                             contentPadding = PaddingValues(bottom = 32.dp + bottomPadding.calculateBottomPadding()),
                         ) {
                             item {
-                                EntityHeaderCard(
-                                    artworkUrl = effectiveArtwork,
-                                    artworkUrls = if (isCustomPlaylist) songs.mapNotNull { it.artworkUrl } else null,
+                                val effectiveDescription =
+                                    localPlaylistMeta?.description?.takeIf { it.isNotBlank() }
+                                        ?: playlist?.description?.takeIf { it.isNotBlank() }
+                                val headerArtworks =
+                                    if (isCustomPlaylist) {
+                                        songs
+                                            .mapNotNull { it.artworkUrl }
+                                            .ifEmpty { localPlaylistMeta?.artworks.orEmpty() }
+                                    } else {
+                                        listOfNotNull(effectiveArtwork)
+                                    }
+                                PlaylistHeaderCard(
                                     title = effectiveTitle,
-                                    subtitle = authorText,
-                                    onSubtitleClick =
-                                        if (isCustomPlaylist ||
-                                            authorText.equals(
-                                                youLabel,
-                                                ignoreCase = true,
-                                            )
-                                        ) {
-                                            null
-                                        } else {
-                                            { onArtistClick(authorText) }
-                                        },
+                                    author = authorText,
+                                    description = effectiveDescription,
+                                    tags = currentPlaylistTags,
                                     metadataText = metaParts,
+                                    artworks = headerArtworks,
+                                    coverMode = localPlaylistMeta?.coverMode ?: PlaylistCoverMode.AUTO,
+                                    coverUri = localPlaylistMeta?.coverUri,
+                                    playlistAccent = localPlaylistMeta?.accent ?: PlaylistAccent.Auto,
+                                    playlistIcon = localPlaylistMeta?.icon,
+                                    accentColor = accentColor,
+                                    isExpanded = expanded,
+                                    hasTracks = playableTracks.isNotEmpty(),
                                     isSaved = uiState.isSaved,
                                     isDownloaded = uiState.isDownloaded,
                                     isDownloading = uiState.isDownloading,
-                                    downloadProgress = uiState.downloadProgress,
-                                    downloadedCount = uiState.downloadedTrackCount,
-                                    totalTrackCount = uiState.totalTrackCount,
-                                    currentDownloadingTrackTitle = uiState.currentDownloadingTrackTitle,
-                                    onDownloadClick =
-                                        if (!uiState.isOffline && songs.isNotEmpty()) {
-                                            viewModel::toggleDownload
-                                        } else {
-                                            null
-                                        },
                                     onPlayClick = {
                                         if (playableTracks.isNotEmpty()) {
                                             queueViewModel.playTracks(playableTracks, 0)
@@ -632,26 +629,37 @@ fun PlaylistDetailScreen(
                                             queueViewModel.playShuffled(playableTracks)
                                         }
                                     },
-                                    onToggleSave = if (isCustomPlaylist) null else viewModel::toggleSave,
                                     onAddToQueue = {
                                         if (playableTracks.isNotEmpty()) {
                                             queueViewModel.addAllToQueue(playableTracks)
                                         }
                                     },
-                                    accentColor = accentColor,
-                                    hasTracks = playableTracks.isNotEmpty(),
+                                    onDownloadClick =
+                                        if (!uiState.isOffline && songs.isNotEmpty()) {
+                                            viewModel::toggleDownload
+                                        } else {
+                                            null
+                                        },
+                                    onToggleSave = if (isCustomPlaylist) null else viewModel::toggleSave,
+                                    onAuthorClick =
+                                        if (isCustomPlaylist || authorText.equals(youLabel, ignoreCase = true)) {
+                                            null
+                                        } else {
+                                            { onArtistClick(authorText) }
+                                        },
+                                    onEditClick =
+                                        if (onEditPlaylist != null && localPlaylistMeta != null) {
+                                            { onEditPlaylist(PlaylistEditorTarget.EditLocal(localPlaylistMeta)) }
+                                        } else if (onEditPlaylist != null && playlist != null && canEditPlaylist) {
+                                            {
+                                                onEditPlaylist(
+                                                    PlaylistEditorTarget.EditRemote(playlist, PlaylistIdentity()),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
                                 )
-                            }
-
-                            val description = playlist?.description
-                            if (!description.isNullOrBlank()) {
-                                item {
-                                    ExpandableDescriptionCard(
-                                        title = stringResource(Res.string.detail_description_title),
-                                        description = description,
-                                        accentColor = accentColor,
-                                    )
-                                }
                             }
 
                             if (songs.isNotEmpty()) {
@@ -783,7 +791,7 @@ fun PlaylistDetailScreen(
                                         keyPrefix = "playlist",
                                     )
                                 }
-                            } else if (uiState.isLoading) {
+                            } else if (uiState.isLoading || (playlist == null && uiState.error == null)) {
                                 items(6) {
                                     Box(
                                         modifier =
@@ -803,7 +811,7 @@ fun PlaylistDetailScreen(
                                         modifier = Modifier.padding(vertical = 32.dp),
                                     )
                                 }
-                            } else if (canEditPlaylist && songs.isEmpty()) {
+                            } else if (canEditPlaylist && isPlaylistLoaded && songs.isEmpty()) {
                                 item(key = "empty_playlist_suggestions") {
                                     EmptyPlaylistSuggestionsSection(
                                         state = suggestionsState,
