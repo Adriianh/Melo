@@ -50,6 +50,7 @@ internal fun AppOverlaysHost(
     updateSettingsUseCase: UpdateSettingsUseCase,
     offlineRepository: OfflineRepository,
     onToggleTheme: () -> Unit,
+    onToggleSidebar: () -> Unit = {},
 ) {
     NowPlayingOverlay(
         titleBar = titleBar,
@@ -88,6 +89,7 @@ internal fun AppOverlaysHost(
             updateViewModel = updateViewModel,
             updateSettingsUseCase = updateSettingsUseCase,
             onToggleTheme = onToggleTheme,
+            onToggleSidebar = onToggleSidebar,
         )
     }
 
@@ -231,6 +233,7 @@ private fun AppCommandPaletteOverlay(
     updateViewModel: UpdateViewModel,
     updateSettingsUseCase: UpdateSettingsUseCase,
     onToggleTheme: () -> Unit,
+    onToggleSidebar: () -> Unit,
 ) {
     CommandPaletteHost(
         settings = overlayState.settings,
@@ -256,6 +259,7 @@ private fun AppCommandPaletteOverlay(
         onOpenSettings = appState::openSettings,
         onOpenNowPlaying = appState::openNowPlaying,
         onToggleTheme = onToggleTheme,
+        onToggleSidebar = onToggleSidebar,
         onToggleOfflineMode = {
             coroutineScope.launch {
                 updateSettingsUseCase { current -> current.copy(offlineMode = !current.offlineMode) }

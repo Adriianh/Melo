@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,12 +55,14 @@ import com.github.adriianh.melo.ui.login.LoginViewModel
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
+import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.settings.hasAvailableUpdate
 import com.github.adriianh.melo.util.LocalAnimationClock
 import com.github.adriianh.melo.util.SharedAnimationClock
 import com.github.adriianh.melo.util.SharedAnimationClockDriver
 import com.github.adriianh.melo.util.isCommandPaletteToggleKey
+import com.github.adriianh.melo.util.isSidebarToggleKey
 import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -76,6 +79,7 @@ expect fun InitImageLoader()
 fun App(
     titleBar: @Composable () -> Unit = {},
     paletteToggleTick: Int = 0,
+    sidebarToggleTick: Int = 0,
 ) {
     InitImageLoader()
 
@@ -206,16 +210,22 @@ fun App(
                     enabled = appState.isAmbientCanvasEnabled,
                     animate = settings.ambientMotion && isPlaying,
                 ) {
+                    var localSidebarToggleTick by remember { mutableIntStateOf(0) }
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
                                 .onPreviewKeyEvent { event ->
-                                    if (!windowSizeClass.isCompact && isCommandPaletteToggleKey(event)) {
-                                        appState.showCommandPalette = !appState.showCommandPalette
-                                        true
-                                    } else {
-                                        false
+                                    when {
+                                        !windowSizeClass.isCompact && isCommandPaletteToggleKey(event) -> {
+                                            appState.showCommandPalette = !appState.showCommandPalette
+                                            true
+                                        }
+                                        !windowSizeClass.isCompact && isSidebarToggleKey(event) -> {
+                                            localSidebarToggleTick++
+                                            true
+                                        }
+                                        else -> false
                                     }
                                 },
                     ) {
@@ -227,13 +237,21 @@ fun App(
                                     isSelectionMode = appState.isSelectionMode.value,
                                     onTabSelected = appState::selectTab,
                                     onOpenNowPlaying = { appState.isNowPlayingExpanded = true },
-                                    onOpenSettings = { appState.showSettingsSheet = true },
+                                    onOpenSettings = { appState.openSettings() },
+                                    onOpenAccountSettings = {
+                                        appState.openSettings(category = SettingsCategory.ACCOUNT)
+                                    },
+                                    onOpenLogin = { appState.showLoginDialog = true },
+                                    onLogout = loginViewModel::logout,
+                                    onOpenCommandPalette = { appState.showCommandPalette = true },
                                     onPlaylistClick = { id, title, artwork, author ->
                                         appState.navigateTo(ScreenRoute.Playlist(id, title, artwork, author))
                                     },
                                     onAlbumClick = { id -> appState.navigateTo(ScreenRoute.Album(id)) },
                                     onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },
                                     isDarkTheme = isDarkTheme,
+                                    reduceMotion = settings.reduceMotion,
+                                    sidebarToggleTick = sidebarToggleTick + localSidebarToggleTick,
                                     onToggleTheme = onToggleTheme,
                                 ) { _, paddingValues ->
                                     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
@@ -291,6 +309,7 @@ fun App(
                             updateSettingsUseCase = updateSettingsUseCase,
                             offlineRepository = offlineRepository,
                             onToggleTheme = onToggleTheme,
+                            onToggleSidebar = { localSidebarToggleTick++ },
                         )
                     }
                 }

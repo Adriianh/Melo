@@ -7,6 +7,7 @@ package com.github.adriianh.melo.ui.palette
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Favorite
@@ -33,6 +34,7 @@ import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.ui.settings.SettingEntry
 import com.github.adriianh.melo.ui.settings.SettingsCategory
+import com.github.adriianh.melo.util.sidebarToggleShortcutLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -47,6 +49,7 @@ internal data class CommandLabels(
     val toggleFavorite: String,
     val openNowPlaying: String,
     val toggleTheme: String,
+    val toggleSidebar: String,
     val toggleOffline: String,
     val checkUpdates: String,
     val openSettings: String,
@@ -304,6 +307,8 @@ internal fun buildAppCommands(
     playerViewModel: PlayerViewModel,
     onOpenNowPlaying: () -> Unit,
     onToggleTheme: () -> Unit,
+    canToggleSidebar: Boolean,
+    onToggleSidebar: () -> Unit,
     onToggleOfflineMode: () -> Unit,
     onCheckUpdates: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -376,6 +381,15 @@ internal fun buildAppCommands(
             keywords = listOf("theme", "dark", "light", "tema", "oscuro", "claro"),
             icon = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
             run = onToggleTheme,
+        ),
+        Command(
+            id = "toggle_sidebar",
+            title = labels.toggleSidebar,
+            shortcut = sidebarToggleShortcutLabel(),
+            keywords = listOf("sidebar", "barra lateral", "panel", "collapse", "colapsar", "rail"),
+            icon = Icons.AutoMirrored.Outlined.ViewSidebar,
+            visible = { canToggleSidebar },
+            run = onToggleSidebar,
         ),
         Command(
             id = "toggle_offline",

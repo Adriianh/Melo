@@ -1,0 +1,444 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+@file:Suppress(
+    "FunctionNaming",
+    "LongMethod",
+    "LongParameterList",
+    "ktlint:standard:function-naming",
+)
+
+package com.github.adriianh.melo.ui.sidebar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.AccountProfile
+import com.github.adriianh.core.domain.model.search.SearchResult
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.a11y_new_playlist
+import com.github.adriianh.melo.resources.sidebar_account_profile
+import com.github.adriianh.melo.resources.sidebar_account_sign_in
+import com.github.adriianh.melo.resources.sidebar_expand_tooltip
+import com.github.adriianh.melo.resources.sidebar_nav_landmark
+import com.github.adriianh.melo.resources.sidebar_playlists_landmark
+import com.github.adriianh.melo.resources.sidebar_search_tooltip
+import com.github.adriianh.melo.resources.sidebar_state_collapsed
+import com.github.adriianh.melo.ui.navigation.MainTab
+import com.github.adriianh.melo.util.LocalMeloColors
+import com.github.adriianh.melo.util.commandPaletteShortcutLabel
+import com.github.adriianh.melo.util.sidebarToggleShortcutLabel
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun SidebarCollapsedRail(
+    selectedTab: MainTab,
+    playlists: List<SearchResult.Playlist>,
+    showPlaylists: Boolean,
+    isLoggedIn: Boolean,
+    profile: AccountProfile?,
+    isDarkTheme: Boolean,
+    onToggleCollapsed: () -> Unit,
+    onOpenCommandPalette: () -> Unit,
+    onTabSelected: (MainTab) -> Unit,
+    onCreatePlaylistClick: () -> Unit,
+    onPlaylistClick: (String, String, String?, String) -> Unit,
+    onToggleTheme: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+    onOpenLogin: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    val meloColors = LocalMeloColors.current
+    val expandShortcut = remember { sidebarToggleShortcutLabel() }
+    val searchShortcut = remember { commandPaletteShortcutLabel().replace("+", " ") }
+    val expandTooltip = stringResource(Res.string.sidebar_expand_tooltip, expandShortcut)
+    val collapsedStateText = stringResource(Res.string.sidebar_state_collapsed)
+    val searchTooltip = stringResource(Res.string.sidebar_search_tooltip, searchShortcut)
+    val newPlaylistLabel = stringResource(Res.string.a11y_new_playlist)
+    val navLandmark = stringResource(Res.string.sidebar_nav_landmark)
+    val playlistsLandmark = stringResource(Res.string.sidebar_playlists_landmark)
+    val dividerColor =
+        if (meloColors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+    ) {
+        RailIconButton(
+            icon = Icons.AutoMirrored.Outlined.ViewSidebar,
+            tooltip = expandTooltip,
+            stateDesc = collapsedStateText,
+            isSelected = false,
+            onClick = onToggleCollapsed,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        RailIconButton(
+            icon = Icons.Default.Search,
+            tooltip = searchTooltip,
+            isSelected = false,
+            onClick = onOpenCommandPalette,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.semantics { contentDescription = navLandmark },
+        ) {
+            MainTab.entries.forEach { tab ->
+                val tabLabel = stringResource(tab.titleRes)
+                RailIconButton(
+                    icon = tab.icon,
+                    tooltip = tabLabel,
+                    isSelected = selectedTab == tab,
+                    role = Role.Tab,
+                    onClick = { onTabSelected(tab) },
+                )
+            }
+        }
+
+        if (showPlaylists) {
+            HorizontalDivider(
+                color = dividerColor,
+                thickness = 1.dp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+
+            RailDashedAddButton(
+                tooltip = newPlaylistLabel,
+                onClick = onCreatePlaylistClick,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .semantics { contentDescription = playlistsLandmark },
+            ) {
+                playlists.forEach { playlist ->
+                    RailPlaylistItem(
+                        title = playlist.title,
+                        artworkUrl = playlist.artworkUrl,
+                        onClick = {
+                            onPlaylistClick(
+                                playlist.id,
+                                playlist.title,
+                                playlist.artworkUrl,
+                                playlist.author,
+                            )
+                        },
+                    )
+                }
+            }
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+
+        HorizontalDivider(
+            color = dividerColor,
+            thickness = 1.dp,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+
+        SidebarSettingsButton(
+            onOpenSettings = onOpenSettings,
+            buttonSize = SidebarRailItemSize,
+            tooltipAnchor = TooltipAnchorPosition.End,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        RailAccountButton(
+            isLoggedIn = isLoggedIn,
+            profile = profile,
+            isDarkTheme = isDarkTheme,
+            onToggleTheme = onToggleTheme,
+            onOpenAccountSettings = onOpenAccountSettings,
+            onOpenLogin = onOpenLogin,
+            onLogout = onLogout,
+        )
+    }
+}
+
+@Composable
+private fun RailIconButton(
+    icon: ImageVector,
+    tooltip: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    role: Role = Role.Button,
+    stateDesc: String? = null,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val meloColors = LocalMeloColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    val bgColor =
+        when {
+            isSelected -> accent.copy(alpha = SIDEBAR_ACTIVE_PILL_ALPHA)
+            isHovered -> meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
+            else -> Color.Transparent
+        }
+    val tint =
+        when {
+            isSelected -> accent
+            isHovered -> meloColors.textPrimary
+            else -> meloColors.textSecondary
+        }
+
+    SidebarTooltip(text = tooltip, anchor = TooltipAnchorPosition.End) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(SidebarRailItemSize)
+                    .clip(SidebarNavItemShape)
+                    .background(bgColor)
+                    .sidebarFocusRing(isFocused, accent)
+                    .hoverable(interactionSource)
+                    .semantics {
+                        contentDescription = tooltip
+                        if (role == Role.Tab) selected = isSelected
+                        if (stateDesc != null) stateDescription = stateDesc
+                    }.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = role,
+                        onClick = onClick,
+                    ),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(SidebarNavIconSize),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RailDashedAddButton(
+    tooltip: String,
+    onClick: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val meloColors = LocalMeloColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val dashColor =
+        if (isHovered) {
+            meloColors.textSecondary
+        } else {
+            meloColors.textMuted.copy(alpha = 0.55f)
+        }
+
+    SidebarTooltip(text = tooltip, anchor = TooltipAnchorPosition.End) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(SidebarRailItemSize)
+                    .clip(SidebarNavItemShape)
+                    .background(
+                        if (isHovered) {
+                            meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
+                        } else {
+                            Color.Transparent
+                        },
+                    ).drawBehind {
+                        val strokeWidth = 1.dp.toPx()
+                        val inset = 4.dp.toPx()
+                        drawRoundRect(
+                            color = dashColor,
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - inset * 2, size.height - inset * 2),
+                            cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
+                            style =
+                                Stroke(
+                                    width = strokeWidth,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
+                                ),
+                        )
+                    }.sidebarFocusRing(isFocused, accent)
+                    .hoverable(interactionSource)
+                    .semantics { contentDescription = tooltip }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick,
+                    ),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                tint = if (isHovered) meloColors.textPrimary else meloColors.textSecondary,
+                modifier = Modifier.size(SidebarNavIconSize),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RailPlaylistItem(
+    title: String,
+    artworkUrl: String?,
+    onClick: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val meloColors = LocalMeloColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    SidebarTooltip(text = title, anchor = TooltipAnchorPosition.End) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(SidebarRailItemSize)
+                    .clip(SidebarNavItemShape)
+                    .background(
+                        if (isHovered) {
+                            meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
+                        } else {
+                            Color.Transparent
+                        },
+                    ).sidebarFocusRing(isFocused, accent)
+                    .hoverable(interactionSource)
+                    .semantics { contentDescription = title }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                    ),
+        ) {
+            SidebarPlaylistArtwork(
+                title = title,
+                artworkUrl = artworkUrl,
+                size = SidebarPlaylistCoverRailSize,
+                cornerRadius = 8.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RailAccountButton(
+    isLoggedIn: Boolean,
+    profile: AccountProfile?,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+    onOpenLogin: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val meloColors = LocalMeloColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    val label =
+        if (isLoggedIn) {
+            profile?.name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.sidebar_account_profile)
+        } else {
+            stringResource(Res.string.sidebar_account_sign_in)
+        }
+
+    Box {
+        SidebarTooltip(text = label, anchor = TooltipAnchorPosition.End) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .size(SidebarRailItemSize)
+                        .clip(SidebarNavItemShape)
+                        .background(
+                            if (isHovered || menuExpanded) {
+                                meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
+                            } else {
+                                Color.Transparent
+                            },
+                        ).sidebarFocusRing(isFocused, accent)
+                        .hoverable(interactionSource)
+                        .semantics { contentDescription = label }
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { menuExpanded = true },
+                        ),
+            ) {
+                SidebarAccountAvatar(
+                    isLoggedIn = isLoggedIn,
+                    profile = profile,
+                    size = 32.dp,
+                )
+            }
+        }
+
+        SidebarAccountMenu(
+            expanded = menuExpanded,
+            isLoggedIn = isLoggedIn,
+            profile = profile,
+            isDarkTheme = isDarkTheme,
+            onDismiss = { menuExpanded = false },
+            onOpenAccountSettings = onOpenAccountSettings,
+            onOpenLogin = onOpenLogin,
+            onToggleTheme = onToggleTheme,
+            onLogout = onLogout,
+        )
+    }
+}

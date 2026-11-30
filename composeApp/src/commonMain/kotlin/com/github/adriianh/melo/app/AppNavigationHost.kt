@@ -23,7 +23,12 @@ internal fun AppNavigationHost(
     appState: AppState,
 ) {
     when (currentScreen) {
-        ScreenRoute.Home -> AppHomeRoute(paddingValues = paddingValues, appState = appState)
+        ScreenRoute.Home ->
+            AppHomeRoute(
+                isCompact = isCompact,
+                paddingValues = paddingValues,
+                appState = appState,
+            )
         ScreenRoute.Search ->
             AppSearchRoute(
                 isCompact = isCompact,
@@ -76,6 +81,7 @@ internal fun AppNavigationHost(
 
 @Composable
 private fun AppHomeRoute(
+    isCompact: Boolean,
     paddingValues: PaddingValues,
     appState: AppState,
 ) {
@@ -88,6 +94,7 @@ private fun AppHomeRoute(
         },
         onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },
         onOpenSettings = { appState.showSettingsSheet = true },
+        showAccountButtonInSearchBar = isCompact,
         paddingValues = paddingValues,
     )
 }
@@ -108,6 +115,7 @@ private fun AppSearchRoute(
         },
         onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },
         onOpenSettings = { appState.showSettingsSheet = true },
+        showAccountButtonInSearchBar = isCompact,
         onOpenCompactPalette = if (isCompact) ({ appState.showCommandPalette = true }) else null,
         paddingValues = paddingValues,
     )

@@ -26,6 +26,7 @@ import com.github.adriianh.melo.ui.titlebar.WindowResizer
 import com.github.adriianh.melo.util.LocalWindowActivity
 import com.github.adriianh.melo.util.WindowActivityState
 import com.github.adriianh.melo.util.isCommandPaletteToggleKey
+import com.github.adriianh.melo.util.isSidebarToggleKey
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -130,6 +131,7 @@ fun main() {
             )
 
         var paletteToggleTick by remember { mutableIntStateOf(0) }
+        var sidebarToggleTick by remember { mutableIntStateOf(0) }
 
         Window(
             onCloseRequest = requestClose,
@@ -137,11 +139,16 @@ fun main() {
             title = windowTitle,
             undecorated = true,
             onPreviewKeyEvent = { event ->
-                if (isCommandPaletteToggleKey(event)) {
-                    paletteToggleTick++
-                    true
-                } else {
-                    false
+                when {
+                    isCommandPaletteToggleKey(event) -> {
+                        paletteToggleTick++
+                        true
+                    }
+                    isSidebarToggleKey(event) -> {
+                        sidebarToggleTick++
+                        true
+                    }
+                    else -> false
                 }
             },
         ) {
@@ -181,6 +188,7 @@ fun main() {
                         )
                     },
                     paletteToggleTick = paletteToggleTick,
+                    sidebarToggleTick = sidebarToggleTick,
                 )
             }
         }

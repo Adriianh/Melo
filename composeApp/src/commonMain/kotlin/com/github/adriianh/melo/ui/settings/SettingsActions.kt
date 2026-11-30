@@ -20,6 +20,7 @@ import com.github.adriianh.core.domain.model.LyricsLineSpacing
 import com.github.adriianh.core.domain.model.NowPlayingBackdropScrim
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.NowPlayingInitialPanel
+import com.github.adriianh.core.domain.model.SidebarStartupBehavior
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.model.ThemePreset
 import com.github.adriianh.core.domain.model.update.UpdateChannel
@@ -68,6 +69,10 @@ data class SettingsActions(
     val onDockExpandQueueByDefaultToggle: (Boolean) -> Unit = {},
     val onDockShowSuggestionsToggle: (Boolean) -> Unit = {},
     val onDockCollapsedArtworkModeSelected: (DockedCollapsedArtworkMode) -> Unit = {},
+    val onSidebarStartupBehaviorSelected: (SidebarStartupBehavior) -> Unit = {},
+    val onSidebarAutoCollapseToggle: (Boolean) -> Unit = {},
+    val onSidebarShowPlaylistsWhenCollapsedToggle: (Boolean) -> Unit = {},
+    val onSidebarAtmosphericGlowToggle: (Boolean) -> Unit = {},
     val onResetNowPlayingDefaults: () -> Unit = {},
     val onDataSaverToggle: (Boolean) -> Unit,
     val onAudioQualitySelected: (AudioQuality) -> Unit,

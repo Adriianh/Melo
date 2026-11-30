@@ -94,6 +94,12 @@ internal fun rememberSettingsActions(
             onDockExpandQueueByDefaultToggle = { v -> update { it.copy(dockExpandQueueByDefault = v) } },
             onDockShowSuggestionsToggle = { v -> update { it.copy(dockShowSuggestions = v) } },
             onDockCollapsedArtworkModeSelected = { v -> update { it.copy(dockCollapsedArtworkMode = v) } },
+            onSidebarStartupBehaviorSelected = { v -> update { it.copy(sidebarStartupBehavior = v) } },
+            onSidebarAutoCollapseToggle = { v -> update { it.copy(sidebarAutoCollapse = v) } },
+            onSidebarShowPlaylistsWhenCollapsedToggle = { v ->
+                update { it.copy(sidebarShowPlaylistsWhenCollapsed = v) }
+            },
+            onSidebarAtmosphericGlowToggle = { v -> update { it.copy(sidebarAtmosphericGlow = v) } },
             onResetNowPlayingDefaults = { update { it.resetNowPlayingDefaults() } },
             onDataSaverToggle = { v -> update { it.copy(dataSaver = v) } },
             onAudioQualitySelected = { v -> update { it.copy(audioQuality = v) } },

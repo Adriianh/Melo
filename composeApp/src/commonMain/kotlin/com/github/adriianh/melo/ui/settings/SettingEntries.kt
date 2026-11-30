@@ -54,6 +54,7 @@ internal fun rememberSettingEntries(
         addAppearanceEntries(
             settings = settings,
             actions = actions,
+            platformType = platformType,
         )
         addNowPlayingEntries(
             settings = settings,

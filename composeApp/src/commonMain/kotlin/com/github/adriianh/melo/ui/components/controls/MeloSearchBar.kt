@@ -48,6 +48,7 @@ fun MeloSearchBar(
     onSearch: (String) -> Unit = {},
     onClear: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    showAccountButton: Boolean = true,
     onFocusChanged: (Boolean) -> Unit = {},
     placeholderText: String = stringResource(Res.string.search_placeholder_home),
     modifier: Modifier = Modifier,
@@ -86,20 +87,22 @@ fun MeloSearchBar(
                             )
                         }
                     }
-                    val hasAvailableUpdate = LocalHasAvailableUpdate.current
-                    IconButton(onClick = onOpenSettings) {
-                        SettingsEntryUpdateBadge(showDot = hasAvailableUpdate, dotSize = 8.dp) {
-                            Icon(
-                                imageVector = Icons.Default.AccountCircle,
-                                contentDescription =
-                                    if (hasAvailableUpdate) {
-                                        stringResource(Res.string.a11y_account_update_available)
-                                    } else {
-                                        stringResource(Res.string.a11y_account)
-                                    },
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp),
-                            )
+                    if (showAccountButton) {
+                        val hasAvailableUpdate = LocalHasAvailableUpdate.current
+                        IconButton(onClick = onOpenSettings) {
+                            SettingsEntryUpdateBadge(showDot = hasAvailableUpdate, dotSize = 8.dp) {
+                                Icon(
+                                    imageVector = Icons.Default.AccountCircle,
+                                    contentDescription =
+                                        if (hasAvailableUpdate) {
+                                            stringResource(Res.string.a11y_account_update_available)
+                                        } else {
+                                            stringResource(Res.string.a11y_account)
+                                        },
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
                         }
                     }
                 }

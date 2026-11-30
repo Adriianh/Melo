@@ -1,17 +1,20 @@
+@file:Suppress(
+    "FunctionNaming",
+    "LongMethod",
+    "LongParameterList",
+    "ktlint:standard:function-naming",
+)
+
 package com.github.adriianh.melo.ui
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,58 +23,51 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.melo.resources.Res
-import com.github.adriianh.melo.resources.a11y_melo_logo
 import com.github.adriianh.melo.resources.a11y_new_playlist
-import com.github.adriianh.melo.resources.a11y_sidebar_collapse
-import com.github.adriianh.melo.resources.a11y_sidebar_expand
-import com.github.adriianh.melo.resources.a11y_toggle_theme
-import com.github.adriianh.melo.resources.nav_settings
-import com.github.adriianh.melo.resources.nav_settings_update_available
+import com.github.adriianh.melo.resources.sidebar_nav_landmark
+import com.github.adriianh.melo.resources.sidebar_playlists_landmark
 import com.github.adriianh.melo.resources.sidebar_section_playlists
 import com.github.adriianh.melo.ui.navigation.MainTab
-import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
-import com.github.adriianh.melo.ui.settings.SettingsEntryUpdateBadge
+import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
+import com.github.adriianh.melo.ui.sidebar.SidebarCollapsedRail
+import com.github.adriianh.melo.ui.sidebar.SidebarExpandedFooter
+import com.github.adriianh.melo.ui.sidebar.SidebarExpandedHeader
+import com.github.adriianh.melo.ui.sidebar.SidebarNavItem
+import com.github.adriianh.melo.ui.sidebar.SidebarPlaylistRow
+import com.github.adriianh.melo.ui.sidebar.SidebarSearchButton
+import com.github.adriianh.melo.ui.sidebar.sidebarAtmosphericSurface
 import com.github.adriianh.melo.util.LocalMeloColors
-import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+
+private val SidebarCardShape = RoundedCornerShape(20.dp)
+private val PlaylistsHeaderActionSize = 40.dp
+private const val WIDTH_ANIM_MS = 220
+private const val CONTENT_CROSSFADE_MS = 140
+private const val ACCENT_ANIM_MS = 450
 
 @Composable
 internal fun MainSidebar(
@@ -82,19 +78,54 @@ internal fun MainSidebar(
     collapsed: Boolean,
     onToggleCollapsed: () -> Unit,
     isDarkTheme: Boolean = true,
+    reduceMotion: Boolean = false,
+    glowFactor: Float = 1.0f,
+    showPlaylistsWhenCollapsed: Boolean = true,
     onToggleTheme: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenAccountSettings: () -> Unit = onOpenSettings,
+    onOpenLogin: () -> Unit = {},
+    onLogout: () -> Unit = {},
+    onOpenCommandPalette: () -> Unit = {},
     viewModel: SidebarViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
     val meloColors = LocalMeloColors.current
-    val instanceLabel = LocalInstanceLabel.current
+    val effectiveReduceMotion = reduceMotion || rememberPrefersReducedMotion()
+    val animatedAccent by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.primary,
+        animationSpec =
+            if (effectiveReduceMotion) {
+                snap()
+            } else {
+                tween(durationMillis = ACCENT_ANIM_MS, easing = FastOutSlowInEasing)
+            },
+        label = "sidebarAccent",
+    )
+
+    val targetTotalWidth =
+        (if (collapsed) SidebarCollapsedCardWidth else SidebarExpandedCardWidth) + SidebarPanelGutter
     val sidebarWidthState =
         animateDpAsState(
-            targetValue = if (collapsed) 72.dp else 240.dp,
-            animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+            targetValue = targetTotalWidth,
+            animationSpec =
+                if (effectiveReduceMotion) {
+                    snap()
+                } else {
+                    tween(durationMillis = WIDTH_ANIM_MS, easing = FastOutSlowInEasing)
+                },
             label = "sidebarWidth",
         )
+    val effectiveGlowFactor by animateFloatAsState(
+        targetValue = if (collapsed) 0f else glowFactor,
+        animationSpec =
+            if (effectiveReduceMotion) {
+                snap()
+            } else {
+                tween(durationMillis = WIDTH_ANIM_MS, easing = FastOutSlowInEasing)
+            },
+        label = "sidebarGlowFactor",
+    )
 
     Column(
         modifier =
@@ -109,422 +140,177 @@ internal fun MainSidebar(
                         placeable.placeRelative(0, 0)
                     }
                 }.fillMaxHeight()
-                .padding(top = 12.dp, bottom = 12.dp, start = 12.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(meloColors.playerBarFill)
-                .border(0.5.dp, meloColors.playerBarBorder, RoundedCornerShape(20.dp)),
-        verticalArrangement = Arrangement.SpaceBetween,
+                .padding(top = SidebarPanelGutter, bottom = SidebarPanelGutter, start = SidebarPanelGutter)
+                .sidebarAtmosphericSurface(
+                    shape = SidebarCardShape,
+                    accent = animatedAccent,
+                    isDarkTheme = isDarkTheme,
+                    reduceTransparency = meloColors.reduceTransparency,
+                    fallbackSurface = meloColors.surface0,
+                    fallbackBorder = meloColors.border,
+                    glowFactor = effectiveGlowFactor,
+                ),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement =
-                    if (collapsed) {
-                        Arrangement.Center
-                    } else {
-                        Arrangement.spacedBy(
-                            12.dp,
-                        )
-                    },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = if (collapsed) 0.dp else 12.dp, vertical = 14.dp),
-            ) {
-                IconButton(onClick = onToggleCollapsed, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Default.Menu,
-                        contentDescription =
-                            stringResource(
-                                if (collapsed) Res.string.a11y_sidebar_expand else Res.string.a11y_sidebar_collapse,
-                            ),
-                        tint = MeloColors.textPrimary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-
-                if (!collapsed) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier =
-                            Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClick = { onTabSelected(MainTab.HOME) }),
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.MusicNote,
-                                    contentDescription = stringResource(Res.string.a11y_melo_logo),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                        Text(
-                            "Melo",
-                            style = MeloType.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MeloColors.textPrimary,
-                        )
-                        if (instanceLabel != null) {
-                            Text(
-                                text = "· $instanceLabel",
-                                style = MeloType.labelSmall,
-                                color = MeloColors.textMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Crossfade(
-                targetState = collapsed,
-                animationSpec = tween(durationMillis = 150),
-                label = "sidebarContent",
-            ) { isCollapsed ->
-                if (isCollapsed) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        MainTab.entries.forEach { tab ->
-                            SidebarNavItem(
-                                label = stringResource(tab.titleRes),
-                                icon = tab.icon,
-                                isSelected = selectedTab == tab,
-                                onClick = { onTabSelected(tab) },
-                                collapsed = true,
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            MainTab.entries.forEach { tab ->
-                                SidebarNavItem(
-                                    label = stringResource(tab.titleRes),
-                                    icon = tab.icon,
-                                    isSelected = selectedTab == tab,
-                                    onClick = { onTabSelected(tab) },
-                                    collapsed = false,
-                                )
-                            }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(Res.string.sidebar_section_playlists),
-                                    style = MeloType.labelSmall,
-                                    letterSpacing = 1.2.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MeloColors.textMuted,
-                                )
-                                IconButton(
-                                    onClick = { onTabSelected(MainTab.LIBRARY) },
-                                    modifier = Modifier.size(20.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Default.Add,
-                                        contentDescription = stringResource(Res.string.a11y_new_playlist),
-                                        tint = MeloColors.textMuted,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-
-                            if (state.playlists.isNotEmpty()) {
-                                state.playlists.forEach { playlist ->
-                                    SidebarPlaylistRow(
-                                        title = playlist.title,
-                                        artworkUrl = playlist.artworkUrl,
-                                        onClick = {
-                                            onPlaylistClick(
-                                                playlist.id,
-                                                playlist.title,
-                                                playlist.artworkUrl,
-                                                playlist.author,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        Crossfade(
+            targetState = collapsed,
+            animationSpec =
+                if (effectiveReduceMotion) snap() else tween(durationMillis = CONTENT_CROSSFADE_MS),
+            label = "sidebarContent",
+        ) { isCollapsed ->
+            if (isCollapsed) {
+                SidebarCollapsedRail(
+                    selectedTab = selectedTab,
+                    playlists = state.playlists,
+                    showPlaylists = showPlaylistsWhenCollapsed,
+                    isLoggedIn = state.isLoggedIn,
+                    profile = state.profile,
+                    isDarkTheme = isDarkTheme,
+                    onToggleCollapsed = onToggleCollapsed,
+                    onOpenCommandPalette = onOpenCommandPalette,
+                    onTabSelected = onTabSelected,
+                    onCreatePlaylistClick = { onTabSelected(MainTab.LIBRARY) },
+                    onPlaylistClick = onPlaylistClick,
+                    onToggleTheme = onToggleTheme,
+                    onOpenSettings = onOpenSettings,
+                    onOpenAccountSettings = onOpenAccountSettings,
+                    onOpenLogin = onOpenLogin,
+                    onLogout = onLogout,
+                )
+            } else {
+                SidebarExpandedContent(
+                    selectedTab = selectedTab,
+                    state = state,
+                    isDarkTheme = isDarkTheme,
+                    onLogoClick = { onTabSelected(MainTab.HOME) },
+                    onToggleCollapsed = onToggleCollapsed,
+                    onOpenCommandPalette = onOpenCommandPalette,
+                    onTabSelected = onTabSelected,
+                    onCreatePlaylistClick = { onTabSelected(MainTab.LIBRARY) },
+                    onPlaylistClick = onPlaylistClick,
+                    onToggleTheme = onToggleTheme,
+                    onOpenSettings = onOpenSettings,
+                    onOpenAccountSettings = onOpenAccountSettings,
+                    onOpenLogin = onOpenLogin,
+                    onLogout = onLogout,
+                )
             }
         }
-
-        SidebarUtils(
-            isDarkTheme = isDarkTheme,
-            onToggleTheme = onToggleTheme,
-            onOpenSettings = onOpenSettings,
-            collapsed = collapsed,
-        )
     }
 }
 
 @Composable
-private fun SidebarUtils(
+private fun SidebarExpandedContent(
+    selectedTab: MainTab,
+    state: SidebarUiState,
     isDarkTheme: Boolean,
+    onLogoClick: () -> Unit,
+    onToggleCollapsed: () -> Unit,
+    onOpenCommandPalette: () -> Unit,
+    onTabSelected: (MainTab) -> Unit,
+    onCreatePlaylistClick: () -> Unit,
+    onPlaylistClick: (String, String, String?, String) -> Unit,
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
-    collapsed: Boolean,
+    onOpenAccountSettings: () -> Unit,
+    onOpenLogin: () -> Unit,
+    onLogout: () -> Unit,
 ) {
-    val hasAvailableUpdate = LocalHasAvailableUpdate.current
-    val settingsDescription =
-        stringResource(
-            if (hasAvailableUpdate) Res.string.nav_settings_update_available else Res.string.nav_settings,
+    val navLandmark = stringResource(Res.string.sidebar_nav_landmark)
+    val playlistsLandmark = stringResource(Res.string.sidebar_playlists_landmark)
+
+    Column(modifier = Modifier.fillMaxHeight()) {
+        SidebarExpandedHeader(
+            onLogoClick = onLogoClick,
+            onToggleCollapsed = onToggleCollapsed,
         )
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (collapsed) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                UtilIconButton(
-                    icon = Icons.Default.Settings,
-                    onClick = onOpenSettings,
-                    contentDescription = settingsDescription,
-                    showBadge = hasAvailableUpdate,
-                )
-                UtilIconButton(
-                    icon = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                    onClick = onToggleTheme,
-                    contentDescription = stringResource(Res.string.a11y_toggle_theme),
-                )
-            }
-        } else {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                UtilIconButton(
-                    icon = Icons.Default.Settings,
-                    onClick = onOpenSettings,
-                    contentDescription = settingsDescription,
-                    showBadge = hasAvailableUpdate,
-                )
-                UtilIconButton(
-                    icon = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                    onClick = onToggleTheme,
-                    contentDescription = stringResource(Res.string.a11y_toggle_theme),
-                )
-            }
-        }
-    }
-}
 
-@Composable
-private fun UtilIconButton(
-    icon: ImageVector,
-    onClick: () -> Unit,
-    contentDescription: String? = null,
-    size: Dp = 36.dp,
-    showBadge: Boolean = false,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val meloColors = LocalMeloColors.current
+        SidebarSearchButton(
+            onClick = onOpenCommandPalette,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
 
-    Box(
-        modifier =
-            Modifier
-                .size(size)
-                .clip(RoundedCornerShape(10.dp))
-                .background(
-                    if (isHovered) {
-                        meloColors.glassSurface.copy(alpha = 0.35f)
-                    } else {
-                        meloColors.glassSurface.copy(alpha = 0.15f)
-                    },
-                ).border(
-                    width = 0.5.dp,
-                    color =
-                        if (isHovered) {
-                            meloColors.glassBorder.copy(alpha = 0.5f)
-                        } else {
-                            meloColors.glassBorder.copy(alpha = 0.2f)
-                        },
-                    shape = RoundedCornerShape(10.dp),
-                ).hoverable(interactionSource)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onClick,
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        SettingsEntryUpdateBadge(showDot = showBadge, dotSize = 7.dp) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (isHovered) meloColors.textPrimary else meloColors.textSecondary,
-                modifier = Modifier.size(19.dp),
-            )
-        }
-    }
-}
+        Spacer(modifier = Modifier.height(10.dp))
 
-@Composable
-private fun SidebarNavItem(
-    label: String,
-    icon: ImageVector,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    collapsed: Boolean,
-) {
-    val iconTint = if (isSelected) MaterialTheme.colorScheme.primary else MeloColors.textSecondary
-    val labelStyle = if (collapsed) MeloType.labelSmall.copy(fontSize = 10.sp) else MeloType.body
-    val labelWeight =
-        when {
-            isSelected && collapsed -> FontWeight.Bold
-            isSelected -> FontWeight.SemiBold
-            else -> FontWeight.Normal
-        }
-    val labelColor =
-        if (isSelected) {
-            if (collapsed) MaterialTheme.colorScheme.primary else MeloColors.textPrimary
-        } else {
-            if (collapsed) MeloColors.textMuted else MeloColors.textSecondary
-        }
-
-    if (collapsed) {
         Column(
-            modifier =
-                Modifier
-                    .width(64.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) MeloColors.surface2 else Color.Transparent)
-                    .clickable(onClick = onClick)
-                    .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                label,
-                style = labelStyle,
-                fontWeight = labelWeight,
-                color = labelColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
-        }
-    } else {
-        Row(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (isSelected) MeloColors.surface2 else Color.Transparent)
-                    .clickable(onClick = onClick)
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(horizontal = 12.dp)
+                    .semantics { contentDescription = navLandmark },
         ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                label,
-                style = labelStyle,
-                fontWeight = labelWeight,
-                color = labelColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SidebarPlaylistRow(
-    title: String,
-    artworkUrl: String?,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (!artworkUrl.isNullOrBlank()) {
-            MeloAsyncImage(
-                url = artworkUrl,
-                contentDescription = title,
-                size = 28.dp,
-                shape = RoundedCornerShape(4.dp),
-            )
-        } else {
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = MeloColors.surface2,
-                modifier = Modifier.size(28.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.PlaylistPlay,
-                        contentDescription = null,
-                        tint = MeloColors.textMuted,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+            MainTab.entries.forEach { tab ->
+                SidebarNavItem(
+                    label = stringResource(tab.titleRes),
+                    icon = tab.icon,
+                    isSelected = selectedTab == tab,
+                    onClick = { onTabSelected(tab) },
+                )
             }
         }
-        Text(
-            title,
-            style = MeloType.body,
-            color = MeloColors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.sidebar_section_playlists),
+                style = MeloType.labelSmall.copy(fontSize = 11.5.sp),
+                letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.Bold,
+                color = MeloColors.textMuted,
+            )
+            IconButton(
+                onClick = onCreatePlaylistClick,
+                modifier = Modifier.size(PlaylistsHeaderActionSize),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(Res.string.a11y_new_playlist),
+                    tint = MeloColors.textMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp)
+                    .semantics { contentDescription = playlistsLandmark },
+        ) {
+            state.playlists.forEach { playlist ->
+                SidebarPlaylistRow(
+                    title = playlist.title,
+                    artworkUrl = playlist.artworkUrl,
+                    onClick = {
+                        onPlaylistClick(
+                            playlist.id,
+                            playlist.title,
+                            playlist.artworkUrl,
+                            playlist.author,
+                        )
+                    },
+                )
+            }
+        }
+
+        SidebarExpandedFooter(
+            isLoggedIn = state.isLoggedIn,
+            profile = state.profile,
+            isDarkTheme = isDarkTheme,
+            onToggleTheme = onToggleTheme,
+            onOpenSettings = onOpenSettings,
+            onOpenAccountSettings = onOpenAccountSettings,
+            onOpenLogin = onOpenLogin,
+            onLogout = onLogout,
         )
     }
 }

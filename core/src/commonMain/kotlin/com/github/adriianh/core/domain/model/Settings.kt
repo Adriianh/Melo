@@ -224,6 +224,12 @@ data class Settings(
     val dockExpandQueueByDefault: Boolean = false,
     val dockShowSuggestions: Boolean = true,
     val dockCollapsedArtworkMode: DockedCollapsedArtworkMode = DockedCollapsedArtworkMode.COMPACT,
+    val sidebarCollapsed: Boolean = false,
+    val sidebarUserPinnedExpanded: Boolean = false,
+    val sidebarStartupBehavior: SidebarStartupBehavior = SidebarStartupBehavior.REMEMBER_LAST,
+    val sidebarAutoCollapse: Boolean = true,
+    val sidebarShowPlaylistsWhenCollapsed: Boolean = true,
+    val sidebarAtmosphericGlow: Boolean = true,
     val paletteRecents: List<PaletteRecentEntry> = emptyList(),
 ) {
     fun resolvedLyricsFontScale(): Float =
@@ -440,4 +446,11 @@ enum class DockedInitialTab {
 enum class DockedCollapsedArtworkMode {
     COMPACT,
     HIDDEN,
+}
+
+@Serializable
+enum class SidebarStartupBehavior {
+    REMEMBER_LAST,
+    EXPANDED,
+    COLLAPSED,
 }

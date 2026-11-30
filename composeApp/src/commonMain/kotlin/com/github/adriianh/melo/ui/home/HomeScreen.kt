@@ -76,6 +76,7 @@ fun HomeScreen(
     onPlaylistClick: (id: String, title: String, artwork: String?, author: String) -> Unit = { _, _, _, _ -> },
     onArtistClick: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    showAccountButtonInSearchBar: Boolean = true,
     paddingValues: PaddingValues = PaddingValues(0.dp),
     viewModel: HomeViewModel = koinViewModel(),
     queueViewModel: QueueViewModel = koinViewModel(),
@@ -164,6 +165,7 @@ fun HomeScreen(
             onQueryChange = viewModel::onSearchQueryChange,
             onClear = viewModel::clearSearch,
             onOpenSettings = onOpenSettings,
+            showAccountButton = showAccountButtonInSearchBar,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
         )
 

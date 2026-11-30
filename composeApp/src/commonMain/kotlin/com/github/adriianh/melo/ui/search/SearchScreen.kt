@@ -59,6 +59,7 @@ fun SearchScreen(
     onPlaylistClick: (String, String, String?, String) -> Unit = { _, _, _, _ -> },
     onArtistClick: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    showAccountButtonInSearchBar: Boolean = true,
     onOpenCompactPalette: (() -> Unit)? = null,
     paddingValues: PaddingValues = PaddingValues(0.dp),
     viewModel: SearchViewModel = koinViewModel(),
@@ -152,6 +153,7 @@ fun SearchScreen(
                 viewModel.clearQuery()
             },
             onOpenSettings = onOpenSettings,
+            showAccountButton = showAccountButtonInSearchBar,
             onFocusChanged = { focused ->
                 if (focused) {
                     if (onOpenCompactPalette != null) {
