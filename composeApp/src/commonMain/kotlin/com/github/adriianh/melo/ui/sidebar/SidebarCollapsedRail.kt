@@ -9,6 +9,7 @@
 package com.github.adriianh.melo.ui.sidebar
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -66,6 +70,8 @@ import com.github.adriianh.melo.resources.sidebar_playlist_playing_a11y
 import com.github.adriianh.melo.resources.sidebar_playlists_landmark
 import com.github.adriianh.melo.resources.sidebar_search_tooltip
 import com.github.adriianh.melo.resources.sidebar_state_collapsed
+import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
+import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.commandPaletteShortcutLabel
@@ -336,6 +342,13 @@ private fun RailPlaylistItem(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
     val playingLabel = stringResource(Res.string.sidebar_playlist_playing_a11y)
+    val dragController = LocalTrackDragController.current
+    val acceptsDrop = entry.isLocal || entry.isLikedMusic || entry.isEditable
+    val isDropHovered = dragController?.state?.hoveredTargetId == entry.id
+
+    DisposableEffect(dragController, entry.id) {
+        onDispose { dragController?.unregisterTarget(entry.id) }
+    }
 
     SidebarTooltip(text = entry.title, anchor = TooltipAnchorPosition.End) {
         Box(
@@ -343,12 +356,27 @@ private fun RailPlaylistItem(
             modifier =
                 Modifier
                     .size(SidebarRailItemSize)
-                    .clip(SidebarNavItemShape)
+                    .onGloballyPositioned { coords ->
+                        dragController?.registerTarget(
+                            TrackDropTarget(
+                                id = entry.id,
+                                title = entry.title,
+                                boundsInRoot = coords.boundsInRoot(),
+                                acceptsDrop = acceptsDrop,
+                            ),
+                        )
+                    }.clip(SidebarNavItemShape)
                     .background(
-                        if (isHovered) {
-                            meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
+                        when {
+                            isDropHovered -> accent.copy(alpha = 0.22f)
+                            isHovered -> meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
+                            else -> Color.Transparent
+                        },
+                    ).then(
+                        if (isDropHovered) {
+                            Modifier.border(2.dp, accent, SidebarNavItemShape)
                         } else {
-                            Color.Transparent
+                            Modifier
                         },
                     ).sidebarFocusRing(isFocused, accent)
                     .hoverable(interactionSource)

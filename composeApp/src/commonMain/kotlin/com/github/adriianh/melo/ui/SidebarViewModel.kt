@@ -14,6 +14,9 @@ import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.player.PlaybackManager
 import com.github.adriianh.core.domain.repository.LibraryUpdateEvent
+import com.github.adriianh.core.domain.usecase.library.AddFavoriteUseCase
+import com.github.adriianh.core.domain.usecase.library.AddTrackToRemotePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.AddTracksToPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistUseCase
@@ -25,12 +28,17 @@ import com.github.adriianh.core.domain.usecase.library.GetPlaylistsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetRemotePlaylistIdentitiesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserPlaylistsUseCase
 import com.github.adriianh.core.domain.usecase.library.ObserveLibraryUpdatesUseCase
+import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteUseCase
+import com.github.adriianh.core.domain.usecase.library.RemoveTrackFromPlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.RemoveTrackFromRemotePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.ToggleLikeTrackUseCase
 import com.github.adriianh.core.domain.usecase.library.UpdatePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.UpsertRemotePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.search.GetEntityDetailsUseCase
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.util.MeloDispatchers
+import com.github.adriianh.melo.ui.sidebar.SIDEBAR_LIKED_MUSIC_ID
 import com.github.adriianh.melo.ui.sidebar.SidebarPlaylistEntry
 import com.github.adriianh.melo.util.deletePlaylistCoverFile
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,7 +53,24 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
+
+sealed interface SidebarDropResult {
+    data class Added(
+        val targetTitle: String,
+        val addedCount: Int = 1,
+        val undo: (() -> Unit)? = null,
+    ) : SidebarDropResult
+
+    data class AlreadyPresent(
+        val targetTitle: String,
+    ) : SidebarDropResult
+
+    data class Failed(
+        val targetTitle: String,
+    ) : SidebarDropResult
+}
 
 data class SidebarUiState(
     val isLoggedIn: Boolean = false,
@@ -86,6 +111,13 @@ class SidebarViewModel(
     private val deletePlaylistUseCase: DeletePlaylistUseCase? = null,
     private val deleteRemotePlaylistUseCase: DeleteRemotePlaylistUseCase? = null,
     private val deleteRemotePlaylistIdentityUseCase: DeleteRemotePlaylistIdentityUseCase? = null,
+    private val addTracksToPlaylistUseCase: AddTracksToPlaylistUseCase? = null,
+    private val removeTrackFromPlaylistUseCase: RemoveTrackFromPlaylistUseCase? = null,
+    private val addFavoriteUseCase: AddFavoriteUseCase? = null,
+    private val removeFavoriteUseCase: RemoveFavoriteUseCase? = null,
+    private val toggleLikeTrackUseCase: ToggleLikeTrackUseCase? = null,
+    private val addTrackToRemotePlaylistUseCase: AddTrackToRemotePlaylistUseCase? = null,
+    private val removeTrackFromRemotePlaylistUseCase: RemoveTrackFromRemotePlaylistUseCase? = null,
     private val observeLibraryUpdatesUseCase: ObserveLibraryUpdatesUseCase? = null,
     private val playbackManager: PlaybackManager? = null,
     private val libraryCache: LibraryCache,
@@ -328,6 +360,137 @@ class SidebarViewModel(
                 deleteRemotePlaylistIdentityUseCase?.invoke(entry.id)
                 deletePlaylistCoverFile(entry.coverUri)
             }
+        }
+    }
+
+    suspend fun dropTracksOnPlaylist(
+        targetId: String,
+        targetTitle: String,
+        tracks: List<Track>,
+    ): SidebarDropResult =
+        withContext(ioDispatcher) {
+            val uniqueTracks = tracks.distinctBy { it.id }
+            when {
+                uniqueTracks.isEmpty() -> SidebarDropResult.Failed(targetTitle)
+                targetId == SIDEBAR_LIKED_MUSIC_ID -> dropTracksOnLikedMusic(targetTitle, uniqueTracks)
+                targetId.startsWith("local:") -> dropTracksOnLocalPlaylist(targetId, targetTitle, uniqueTracks)
+                else -> dropTracksOnRemotePlaylist(targetId, targetTitle, uniqueTracks)
+            }
+        }
+
+    private suspend fun dropTracksOnLikedMusic(
+        targetTitle: String,
+        tracks: List<Track>,
+    ): SidebarDropResult {
+        val currentLikes = getFavoritesUseCase?.invoke()?.firstOrNull().orEmpty()
+        val currentLikeIds = currentLikes.map { it.id }.toSet()
+        val toAdd = tracks.filterNot { it.id in currentLikeIds }
+        if (toAdd.isEmpty()) {
+            return SidebarDropResult.AlreadyPresent(targetTitle)
+        }
+        val isLoggedIn = _uiState.value.isLoggedIn
+        toAdd.forEach { track ->
+            addFavoriteUseCase?.invoke(track)
+            val sourceId = track.sourceId
+            if (isLoggedIn && !sourceId.isNullOrBlank()) {
+                toggleLikeTrackUseCase?.invoke(sourceId, true)
+            }
+        }
+        return SidebarDropResult.Added(
+            targetTitle = targetTitle,
+            addedCount = toAdd.size,
+            undo = {
+                viewModelScope.launch(ioDispatcher) {
+                    toAdd.forEach { track ->
+                        removeFavoriteUseCase?.invoke(track.id)
+                        val sourceId = track.sourceId
+                        if (isLoggedIn && !sourceId.isNullOrBlank()) {
+                            toggleLikeTrackUseCase?.invoke(sourceId, false)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    private suspend fun dropTracksOnLocalPlaylist(
+        targetId: String,
+        targetTitle: String,
+        tracks: List<Track>,
+    ): SidebarDropResult {
+        val localId = targetId.removePrefix("local:").toLongOrNull()
+        val addUseCase = addTracksToPlaylistUseCase
+        val existingIds =
+            if (localId != null) {
+                runCatching { getPlaylistTracksUseCase?.invoke(localId)?.firstOrNull().orEmpty() }
+                    .getOrDefault(emptyList())
+                    .map { it.id }
+                    .toSet()
+            } else {
+                emptySet()
+            }
+        val newlyAddedIds = tracks.filterNot { it.id in existingIds }.map { it.id }
+        val addedCount =
+            if (localId != null && addUseCase != null) {
+                runCatching { addUseCase(localId, tracks, skipDuplicates = true) }.getOrNull()
+            } else {
+                null
+            }
+        return when {
+            addedCount == null || localId == null -> SidebarDropResult.Failed(targetTitle)
+            addedCount == 0 -> SidebarDropResult.AlreadyPresent(targetTitle)
+            else ->
+                SidebarDropResult.Added(
+                    targetTitle = targetTitle,
+                    addedCount = addedCount,
+                    undo = {
+                        viewModelScope.launch(ioDispatcher) {
+                            newlyAddedIds.forEach { trackId ->
+                                removeTrackFromPlaylistUseCase?.invoke(localId, trackId)
+                            }
+                        }
+                    },
+                )
+        }
+    }
+
+    private suspend fun dropTracksOnRemotePlaylist(
+        targetId: String,
+        targetTitle: String,
+        tracks: List<Track>,
+    ): SidebarDropResult {
+        val addRemote = addTrackToRemotePlaylistUseCase ?: return SidebarDropResult.Failed(targetTitle)
+        val addedPairs = mutableListOf<Pair<String, String?>>()
+        tracks.forEach { track ->
+            val videoId = track.sourceId ?: track.id.removePrefix("piped:")
+            val res = addRemote(targetId, videoId)
+            if (res.isSuccess) {
+                addedPairs += videoId to res.getOrNull()
+            }
+        }
+        return if (addedPairs.isEmpty()) {
+            SidebarDropResult.Failed(targetTitle)
+        } else {
+            val undoable =
+                addedPairs.mapNotNull { (vid, setVid) ->
+                    setVid?.takeIf { it.isNotBlank() }?.let { vid to it }
+                }
+            SidebarDropResult.Added(
+                targetTitle = targetTitle,
+                addedCount = addedPairs.size,
+                undo =
+                    if (undoable.isNotEmpty()) {
+                        {
+                            viewModelScope.launch(ioDispatcher) {
+                                undoable.forEach { (videoId, setVideoId) ->
+                                    removeTrackFromRemotePlaylistUseCase?.invoke(targetId, videoId, setVideoId)
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+            )
         }
     }
 

@@ -230,6 +230,10 @@
     <string name="sidebar_playlist_action_add_queue">Add to queue</string>
     <string name="sidebar_playlist_action_edit">Edit details</string>
     <string name="sidebar_playlist_reorder_a11y">Reorder playlist</string>
+    <string name="sidebar_drop_added_to_playlist">Added to %1$s</string>
+    <string name="sidebar_drop_added_many_to_playlist">%1$d songs added to %2$s</string>
+    <string name="sidebar_drop_already_in_playlist">Already in %1$s</string>
+    <string name="sidebar_drop_failed">Couldn’t add to %1$s</string>
 
     <!-- Playlist identity editor -->
     <string name="playlist_editor_create_title">New playlist</string>

@@ -41,12 +41,22 @@ import com.github.adriianh.melo.app.AppUpdateEffects
 import com.github.adriianh.melo.app.rememberAppState
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.app_offline_disabled_snackbar
+import com.github.adriianh.melo.resources.common_action_undo
+import com.github.adriianh.melo.resources.sidebar_drop_added_many_to_playlist
+import com.github.adriianh.melo.resources.sidebar_drop_added_to_playlist
+import com.github.adriianh.melo.resources.sidebar_drop_already_in_playlist
+import com.github.adriianh.melo.resources.sidebar_drop_failed
 import com.github.adriianh.melo.resources.sidebar_liked_music
 import com.github.adriianh.melo.theme.MeloTheme
 import com.github.adriianh.melo.theme.resolveDarkTheme
 import com.github.adriianh.melo.theme.toAccentColor
 import com.github.adriianh.melo.ui.AdaptiveScaffold
 import com.github.adriianh.melo.ui.LocalSelectionMode
+import com.github.adriianh.melo.ui.SidebarDropResult
+import com.github.adriianh.melo.ui.SidebarViewModel
+import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
+import com.github.adriianh.melo.ui.components.drag.TrackDragController
+import com.github.adriianh.melo.ui.components.drag.TrackDragGhostOverlay
 import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSplashScreen
 import com.github.adriianh.melo.ui.components.layout.AmbientCanvas
@@ -90,6 +100,7 @@ fun App(
     val playerViewModel: PlayerViewModel = koinViewModel()
     val loginViewModel: LoginViewModel = koinViewModel()
     val updateViewModel: UpdateViewModel = koinViewModel()
+    val sidebarViewModel: SidebarViewModel = koinViewModel()
     val getSettingsUseCase: GetSettingsUseCase = koinInject()
     val updateSettingsUseCase: UpdateSettingsUseCase = koinInject()
     val offlineRepository: OfflineRepository = koinInject()
@@ -202,11 +213,79 @@ fun App(
             val animationClock = remember { SharedAnimationClock() }
             SharedAnimationClockDriver(clock = animationClock)
 
+            val trackDragController =
+                remember(sidebarViewModel, coroutineScope, appState.snackbarState, finalAccent) {
+                    lateinit var controllerRef: TrackDragController
+                    controllerRef =
+                        TrackDragController(
+                            onDrop = { payload, target ->
+                                if (payload.tracks.isEmpty()) return@TrackDragController
+                                coroutineScope.launch {
+                                    when (
+                                        val result =
+                                            sidebarViewModel.dropTracksOnPlaylist(
+                                                target.id,
+                                                target.title,
+                                                payload.tracks,
+                                            )
+                                    ) {
+                                        is SidebarDropResult.Added -> {
+                                            if (payload.clearSelectionAfterDrop) {
+                                                controllerRef.onClearBatchSelection?.invoke()
+                                            }
+                                            val msg =
+                                                if (result.addedCount > 1) {
+                                                    UiText.Resource(
+                                                        Res.string.sidebar_drop_added_many_to_playlist,
+                                                        listOf(result.addedCount, result.targetTitle),
+                                                    )
+                                                } else {
+                                                    UiText.Resource(
+                                                        Res.string.sidebar_drop_added_to_playlist,
+                                                        listOf(result.targetTitle),
+                                                    )
+                                                }
+                                            appState.snackbarState.show(
+                                                msg = msg,
+                                                action =
+                                                    result.undo?.let {
+                                                        UiText.Resource(Res.string.common_action_undo)
+                                                    },
+                                                actionColor = finalAccent,
+                                                onAction = result.undo,
+                                            )
+                                        }
+
+                                        is SidebarDropResult.AlreadyPresent ->
+                                            appState.snackbarState.show(
+                                                msg =
+                                                    UiText.Resource(
+                                                        Res.string.sidebar_drop_already_in_playlist,
+                                                        listOf(result.targetTitle),
+                                                    ),
+                                            )
+
+                                        is SidebarDropResult.Failed ->
+                                            appState.snackbarState.show(
+                                                msg =
+                                                    UiText.Resource(
+                                                        Res.string.sidebar_drop_failed,
+                                                        listOf(result.targetTitle),
+                                                    ),
+                                            )
+                                    }
+                                }
+                            },
+                        )
+                    controllerRef
+                }
+
             CompositionLocalProvider(
                 LocalMeloSnackbar provides appState.snackbarState,
                 LocalSelectionMode provides appState.isSelectionMode,
                 LocalHasAvailableUpdate provides updateState.hasAvailableUpdate(),
                 LocalAnimationClock provides animationClock,
+                LocalTrackDragController provides trackDragController,
             ) {
                 AmbientCanvas(
                     accentColor = finalAccent,
@@ -330,6 +409,8 @@ fun App(
                             onToggleTheme = onToggleTheme,
                             onToggleSidebar = { localSidebarToggleTick++ },
                         )
+
+                        TrackDragGhostOverlay(controller = trackDragController)
                     }
                 }
             }

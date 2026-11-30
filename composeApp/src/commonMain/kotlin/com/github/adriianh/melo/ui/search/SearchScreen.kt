@@ -38,6 +38,7 @@ import com.github.adriianh.melo.resources.search_placeholder_library
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.LocalQueueSwipeContext
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
+import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
 import com.github.adriianh.melo.ui.components.track.TrackInteractionContextMenu
 import com.github.adriianh.melo.ui.components.track.rememberTrackInteraction
@@ -312,6 +313,18 @@ fun SearchScreen(
                     viewModel.onSuggestionSelected(selectedQuery)
                 },
                 onDeleteRecentSearch = viewModel::deleteRecentSearch,
+            )
+
+            BindBatchSelectionForDrag(
+                selectedTracks =
+                    remember(visibleSongs, selectedTrackIds) {
+                        if (selectedTrackIds.isEmpty()) {
+                            emptyList()
+                        } else {
+                            visibleSongs.filter { it.id in selectedTrackIds }
+                        }
+                    },
+                onClearSelection = { selectedTrackIds = emptySet() },
             )
 
             BatchSelectionBottomBar(

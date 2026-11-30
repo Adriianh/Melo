@@ -230,6 +230,10 @@
     <string name="sidebar_playlist_action_add_queue">Añadir a la cola</string>
     <string name="sidebar_playlist_action_edit">Editar detalles</string>
     <string name="sidebar_playlist_reorder_a11y">Reordenar playlist</string>
+    <string name="sidebar_drop_added_to_playlist">Añadida a %1$s</string>
+    <string name="sidebar_drop_added_many_to_playlist">%1$d canciones añadidas a %2$s</string>
+    <string name="sidebar_drop_already_in_playlist">Ya está en %1$s</string>
+    <string name="sidebar_drop_failed">No se pudo añadir a %1$s</string>
 
     <!-- Editor de identidad de playlist -->
     <string name="playlist_editor_create_title">Nueva playlist</string>
