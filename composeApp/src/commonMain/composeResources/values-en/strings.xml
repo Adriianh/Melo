@@ -1114,4 +1114,16 @@
     <string name="merge_review_a11y_excluded">Excluded %1$d songs</string>
     <string name="merge_review_a11y_remove_source">Remove %1$s from merge</string>
     <string name="merge_review_no_playlists_to_add">No more playlists available</string>
+    <string name="playlist_sheet_filter_placeholder">Filter playlists…</string>
+    <string name="playlist_batch_selected_count">%1$d playlists selected</string>
+    <string name="playlist_batch_merge_action">Merge (%1$d)</string>
+    <string name="playlist_batch_select_for_merge">Select to merge</string>
+    <string name="playlist_batch_deselect">Remove from selection</string>
+    <string name="entity_menu_open">Open</string>
+    <string name="entity_menu_play">Play</string>
+    <string name="entity_menu_add_to_queue">Add to queue</string>
+    <string name="entity_menu_add_all_to_playlist">Add to playlist…</string>
+    <string name="entity_menu_merge_playlist">Merge with…</string>
+    <string name="entity_menu_save_library">Save to library</string>
+    <string name="entity_menu_remove_library">Remove from library</string>
 </resources>

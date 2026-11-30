@@ -1114,4 +1114,16 @@
     <string name="merge_review_a11y_excluded">Excluidas %1$d canciones</string>
     <string name="merge_review_a11y_remove_source">Quitar %1$s de la fusión</string>
     <string name="merge_review_no_playlists_to_add">No hay más playlists disponibles</string>
+    <string name="playlist_sheet_filter_placeholder">Buscar playlist…</string>
+    <string name="playlist_batch_selected_count">%1$d playlists seleccionadas</string>
+    <string name="playlist_batch_merge_action">Fusionar (%1$d)</string>
+    <string name="playlist_batch_select_for_merge">Seleccionar para fusionar</string>
+    <string name="playlist_batch_deselect">Quitar de la selección</string>
+    <string name="entity_menu_open">Abrir</string>
+    <string name="entity_menu_play">Reproducir</string>
+    <string name="entity_menu_add_to_queue">Añadir a la cola</string>
+    <string name="entity_menu_add_all_to_playlist">Añadir a playlist…</string>
+    <string name="entity_menu_merge_playlist">Fusionar con…</string>
+    <string name="entity_menu_save_library">Guardar en biblioteca</string>
+    <string name="entity_menu_remove_library">Quitar de biblioteca</string>
 </resources>
