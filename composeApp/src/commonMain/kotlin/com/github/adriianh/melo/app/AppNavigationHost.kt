@@ -117,7 +117,6 @@ private fun AppSearchRoute(
         onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },
         onOpenSettings = { appState.showSettingsSheet = true },
         showAccountButtonInSearchBar = isCompact,
-        onOpenCompactPalette = if (isCompact) ({ appState.showCommandPalette = true }) else null,
         paddingValues = paddingValues,
     )
 }

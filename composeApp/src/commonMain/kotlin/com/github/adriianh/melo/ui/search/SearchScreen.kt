@@ -64,7 +64,6 @@ fun SearchScreen(
     onArtistClick: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     showAccountButtonInSearchBar: Boolean = true,
-    onOpenCompactPalette: (() -> Unit)? = null,
     paddingValues: PaddingValues = PaddingValues(0.dp),
     viewModel: SearchViewModel = koinViewModel(),
     queueViewModel: QueueViewModel = koinViewModel(),
@@ -170,14 +169,9 @@ fun SearchScreen(
             showAccountButton = showAccountButtonInSearchBar,
             onFocusChanged = { focused ->
                 if (focused) {
-                    if (onOpenCompactPalette != null) {
-                        focusManager.clearFocus()
-                        onOpenCompactPalette()
-                    } else {
-                        isSearchActive = true
-                        if (uiState.query.isNotBlank()) {
-                            viewModel.onQueryChange(uiState.query)
-                        }
+                    isSearchActive = true
+                    if (uiState.query.isNotBlank()) {
+                        viewModel.onQueryChange(uiState.query)
                     }
                 }
             },
