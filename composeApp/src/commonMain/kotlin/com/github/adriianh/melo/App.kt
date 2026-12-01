@@ -345,7 +345,8 @@ fun App(
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 AdaptiveScaffold(
                                     selectedTab = appState.selectedTab,
-                                    isSelectionMode = appState.isSelectionMode.value,
+                                    isSelectionMode =
+                                        appState.isSelectionMode.value || playlistBatchSelection.isSelectionMode,
                                     onTabSelected = appState::selectTab,
                                     onOpenNowPlaying = { appState.isNowPlayingExpanded = true },
                                     onOpenSettings = { appState.openSettings() },

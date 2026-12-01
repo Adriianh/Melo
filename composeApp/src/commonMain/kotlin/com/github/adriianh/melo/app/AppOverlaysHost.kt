@@ -153,8 +153,8 @@ private fun GlobalPlaylistMergeOverlay(
     val accent = MaterialTheme.colorScheme.primary
 
     if (batchController != null) {
-        val dockInset = LocalDockInsets.current.totalBottomInset
-        val barBottomPadding = if (dockInset > 0.dp) dockInset + 8.dp else 96.dp
+        val isMobileDockMode = LocalDockInsets.current.dockHeight > 0.dp
+        val barBottomPadding = if (isMobileDockMode) 0.dp else 96.dp
         Box(
             modifier = Modifier.fillMaxSize().padding(bottom = barBottomPadding),
             contentAlignment = Alignment.BottomCenter,
