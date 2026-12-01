@@ -123,12 +123,25 @@ fun EntityContextMenuHost(
             null -> IntOffset(0, 0)
         }
 
+    val sheetTitle =
+        when (current) {
+            is EntityContextTarget.Album -> current.album.title
+            is EntityContextTarget.Playlist -> current.playlist.title
+        }
+    val sheetSubtitle =
+        when (current) {
+            is EntityContextTarget.Album -> current.album.author
+            is EntityContextTarget.Playlist -> current.playlist.author
+        }
+
     Box(modifier = modifier) {
         MeloContextMenu(
             expanded = true,
             onDismissRequest = state::dismiss,
             alignment = Alignment.TopStart,
             offset = popupOffset,
+            sheetTitle = sheetTitle,
+            sheetSubtitle = sheetSubtitle,
         ) {
             MeloContextMenuItem(
                 text = stringResource(Res.string.entity_menu_open),

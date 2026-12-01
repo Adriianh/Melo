@@ -23,13 +23,13 @@ interface MeloColorScheme {
     val chromePillBorder: Color
     val brandAccent: Color get() = Color(0xFFFF2D55)
     val reduceTransparency: Boolean get() = false
-    val menuLikeTint: Color get() = Color(0xFFFFA8C9)
-    val menuQueueTint: Color get() = Color(0xFF9FC9F5)
-    val menuDestructive: Color get() = Color(0xFFFFB4A8)
-    val menuSheetSurface: Color get() = Color(0xFF262626)
-    val menuPopupSurface: Color get() = Color(0xFF2B2B2B)
-    val menuPopupBorder: Color get() = Color(0xFF3D3D3D)
-    val menuDivider: Color get() = Color(0xFF333333)
+    val menuLikeTint: Color get() = if (isDark) Color(0xFFFFA8C9) else Color(0xFFD81B60)
+    val menuQueueTint: Color get() = if (isDark) Color(0xFF9FC9F5) else Color(0xFF1565C0)
+    val menuDestructive: Color get() = if (isDark) Color(0xFFFFB4A8) else Color(0xFFC62828)
+    val menuSheetSurface: Color get() = if (isDark) Color(0xFF262626) else surface1
+    val menuPopupSurface: Color get() = if (isDark) Color(0xFF2B2B2B) else surface1
+    val menuPopupBorder: Color get() = if (isDark) Color(0xFF3D3D3D) else borderStrong
+    val menuDivider: Color get() = if (isDark) Color(0xFF333333) else border
 }
 
 object DarkMeloColors : MeloColorScheme {
