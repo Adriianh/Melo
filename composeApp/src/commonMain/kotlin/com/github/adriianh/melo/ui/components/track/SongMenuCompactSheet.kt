@@ -140,7 +140,12 @@ internal fun SongMenuCompactSheetContent(
                     SongMenuCompactRow(
                         icon = entry.icon,
                         label = entry.label.resolve(),
-                        iconTint = entry.tint ?: textColor,
+                        iconTint =
+                            if (entry.style == SongMenuEntryStyle.Destructive) {
+                                textColor
+                            } else {
+                                entry.tint ?: textColor
+                            },
                         textColor = textColor,
                         enabled = entry.enabled,
                         onClick = {

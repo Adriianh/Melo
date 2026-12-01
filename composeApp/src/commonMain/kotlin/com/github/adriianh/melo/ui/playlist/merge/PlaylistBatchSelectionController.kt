@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Playlist
@@ -199,9 +200,10 @@ fun PlaylistBatchSelectionBar(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -221,6 +223,8 @@ fun PlaylistBatchSelectionBar(
                             style = MeloType.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MeloColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
 
@@ -245,6 +249,8 @@ fun PlaylistBatchSelectionBar(
                             style = MeloType.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = accent,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
