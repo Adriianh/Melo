@@ -596,9 +596,8 @@ fun PlaylistDetailScreen(
                                         ?: playlist?.description?.takeIf { it.isNotBlank() }
                                 val headerArtworks =
                                     if (isCustomPlaylist) {
-                                        songs
-                                            .mapNotNull { it.artworkUrl }
-                                            .ifEmpty { localPlaylistMeta?.artworks.orEmpty() }
+                                        localPlaylistMeta?.artworks
+                                            ?: songs.mapNotNull { it.artworkUrl }
                                     } else {
                                         listOfNotNull(effectiveArtwork)
                                     }
