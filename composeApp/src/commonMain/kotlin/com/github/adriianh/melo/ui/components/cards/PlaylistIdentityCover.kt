@@ -34,13 +34,13 @@ import com.github.adriianh.melo.util.MeloColors
  */
 @Composable
 fun PlaylistIdentityCover(
+    modifier: Modifier = Modifier,
     title: String,
     artworks: List<String>,
     coverMode: PlaylistCoverMode = PlaylistCoverMode.AUTO,
     coverUri: String? = null,
     accent: PlaylistAccent = PlaylistAccent.Auto,
     icon: PlaylistIcon? = null,
-    modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(10.dp),
     glyphSize: Dp = 40.dp,
 ) {

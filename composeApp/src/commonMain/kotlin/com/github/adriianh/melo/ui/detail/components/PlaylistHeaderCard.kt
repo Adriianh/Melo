@@ -67,6 +67,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PlaylistHeaderCard(
+    modifier: Modifier = Modifier,
     title: String,
     author: String?,
     description: String?,
@@ -90,7 +91,6 @@ fun PlaylistHeaderCard(
     onToggleSave: (() -> Unit)? = null,
     onAuthorClick: (() -> Unit)? = null,
     onEditClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     val coverShape = RoundedCornerShape(16.dp)
     if (isExpanded) {

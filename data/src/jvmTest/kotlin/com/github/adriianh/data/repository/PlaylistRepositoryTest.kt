@@ -197,6 +197,22 @@ class PlaylistRepositoryTest {
         }
 
     @Test
+    fun `getPlaylists orders artworks by playlist position`() =
+        runTest {
+            val playlistId = repo.createPlaylist("Reordered Artworks")
+            repo.addTrackToPlaylist(playlistId, fakeTrack("t1", "art1"))
+            repo.addTrackToPlaylist(playlistId, fakeTrack("t2", "art2"))
+            repo.addTrackToPlaylist(playlistId, fakeTrack("t3", "art3"))
+            repo.addTrackToPlaylist(playlistId, fakeTrack("t4", "art4"))
+
+            repo.reorderPlaylistTracks(playlistId, listOf("t4", "t1", "t2", "t3"))
+
+            val playlists = repo.getPlaylists().first()
+            val pl = playlists.first { it.id == playlistId }
+            assertEquals(listOf("art4", "art1", "art2", "art3"), pl.artworks)
+        }
+
+    @Test
     fun `addTracksToPlaylist inserts batch and skips duplicates when enabled`() =
         runTest {
             val playlistId = repo.createPlaylist("Batch Test")
