@@ -9,6 +9,7 @@ import dev.tamboui.tui.bindings.Actions
 import dev.tamboui.tui.event.KeyCode
 import dev.tamboui.tui.event.KeyEvent
 import kotlinx.coroutines.launch
+import java.time.Year
 
 internal fun MeloScreen.loadStats(period: StatsPeriod? = null) {
     val current = (state.screen as? ScreenState.Stats) ?: cachedStatsScreen
@@ -55,18 +56,19 @@ internal fun MeloScreen.handleStatsKey(event: KeyEvent): EventResult {
         return EventResult.HANDLED
     }
 
-    val periods = StatsPeriod.entries
+    val periods = StatsPeriod.defaultTabs(Year.now().value)
     val units = StatsTimeUnit.entries
     val current = s.statsPeriod
+    val currentIndex = periods.indexOf(current).coerceAtLeast(0)
     when {
         event.code() == KeyCode.TAB || event.isCharIgnoreCase('l') -> {
-            val next = periods[(current.ordinal + 1) % periods.size]
+            val next = periods[(currentIndex + 1) % periods.size]
             loadStats(next)
             return EventResult.HANDLED
         }
 
         event.isCharIgnoreCase('h') -> {
-            val prev = periods[(current.ordinal - 1 + periods.size) % periods.size]
+            val prev = periods[(currentIndex - 1 + periods.size) % periods.size]
             loadStats(prev)
             return EventResult.HANDLED
         }

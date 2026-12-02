@@ -237,7 +237,7 @@ sealed interface ScreenState {
     ) : ScreenState
 
     data class Stats(
-        val statsPeriod: StatsPeriod = StatsPeriod.ALL_TIME,
+        val statsPeriod: StatsPeriod = StatsPeriod.AllTime,
         val statsTimeUnit: StatsTimeUnit = StatsTimeUnit.MINUTES,
         val statsTopTracks: List<TrackStat> = emptyList(),
         val statsTopArtists: List<ArtistStat> = emptyList(),
@@ -320,30 +320,23 @@ fun MeloState.isPlayable(track: Track): Boolean {
     if (byId) return true
 
     val sourceId = track.sourceId
-    if (sourceId != null) {
-        return collections.offlineTracks.any {
+    return sourceId != null &&
+        collections.offlineTracks.any {
             it.track.sourceId == sourceId && it.downloadStatus == DownloadStatus.COMPLETED
         }
-    }
-
-    return false
 }
 
 /**
  * Checks if a search result entity can be opened and played in offline mode.
  */
-fun MeloState.isEntityAvailableOffline(entity: SearchResult): Boolean {
-    if (!isOfflineMode) return true
-    return coreIsEntityAvailableOffline(entity, collections.offlineTracks)
-}
+fun MeloState.isEntityAvailableOffline(entity: SearchResult): Boolean =
+    !isOfflineMode || coreIsEntityAvailableOffline(entity, collections.offlineTracks)
 
 /**
  * Checks if a favorite entity has downloaded content in offline mode.
  */
-fun MeloState.isFavoriteEntityAvailableOffline(entity: FavoriteEntity): Boolean {
-    if (!isOfflineMode) return true
-    return coreIsFavoriteEntityAvailableOffline(entity, collections.offlineTracks)
-}
+fun MeloState.isFavoriteEntityAvailableOffline(entity: FavoriteEntity): Boolean =
+    !isOfflineMode || coreIsFavoriteEntityAvailableOffline(entity, collections.offlineTracks)
 
 /**
  * Returns merged local and remote playback history, with deduplication.

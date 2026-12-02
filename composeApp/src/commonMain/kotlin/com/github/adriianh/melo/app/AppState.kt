@@ -51,6 +51,7 @@ internal class AppState {
     var showLoginDialog by mutableStateOf(false)
     var isNowPlayingExpanded by mutableStateOf(false)
     var playlistEditorTarget by mutableStateOf<PlaylistEditorTarget?>(null)
+    var activeWrappedYear by mutableStateOf<Int?>(null)
 
     val currentScreen: ScreenRoute
         get() = navigationStack.lastOrNull() ?: ScreenRoute.Home
@@ -103,6 +104,16 @@ internal class AppState {
     fun openNowPlaying() {
         showSettingsSheet = false
         isNowPlayingExpanded = true
+    }
+
+    fun openWrapped(year: Int) {
+        showSettingsSheet = false
+        isNowPlayingExpanded = false
+        activeWrappedYear = year
+    }
+
+    fun closeWrapped() {
+        activeWrappedYear = null
     }
 
     fun navigateFromOverlay(destination: ScreenRoute) {

@@ -82,6 +82,8 @@ data class SettingsActions(
     val onCacheSizeLimitSelected: (CacheSizeLimit) -> Unit = {},
     val onOfflineModeToggle: (Boolean) -> Unit = {},
     val onClearCache: () -> Unit = {},
+    val onListeningHistoryPausedToggle: (Boolean) -> Unit = {},
+    val onClearListeningHistory: () -> Unit = {},
     val onAutoplayToggle: (Boolean) -> Unit = {},
     val onResumeLastActiveSessionToggle: (Boolean) -> Unit = {},
     val onStopPlaybackOnTaskRemovalToggle: (Boolean) -> Unit = {},

@@ -38,6 +38,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun LibraryScreen(
     onOpenSettings: () -> Unit = {},
+    onOpenStatistics: () -> Unit = {},
     onAlbumClick: (id: String, title: String, artwork: String?, author: String) -> Unit = { _, _, _, _ -> },
     onPlaylistClick: (id: String, title: String, artwork: String?, author: String) -> Unit = { _, _, _, _ -> },
     onArtistClick: (id: String, name: String, artwork: String?) -> Unit = { _, _, _ -> },
@@ -154,6 +155,7 @@ fun LibraryScreen(
             onSortOrderChange = viewModel::setSortOrder,
             onViewModeChange = viewModel::setViewMode,
             onOpenSettings = onOpenSettings,
+            onOpenStatistics = onOpenStatistics,
             onRefresh = viewModel::refreshAll,
         )
 

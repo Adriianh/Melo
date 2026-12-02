@@ -75,6 +75,7 @@ fun main() {
                     cleanupTasks =
                         listOf(
                             { warmupScope.cancel() },
+                            { koinApp.koin.getOrNull<PlaybackManager>()?.flushActivePlayEvent() },
                             { koinApp.koin.getOrNull<PlaybackManager>()?.release() },
                             { koinApp.koin.getOrNull<MediaSessionManager>()?.release() },
                             { koinApp.koin.getOrNull<DiscordRpcManager>()?.release() },

@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Person
@@ -71,6 +72,7 @@ import com.github.adriianh.melo.resources.sidebar_account_sign_in
 import com.github.adriianh.melo.resources.sidebar_account_sign_out
 import com.github.adriianh.melo.resources.sidebar_account_theme_dark
 import com.github.adriianh.melo.resources.sidebar_account_theme_light
+import com.github.adriianh.melo.resources.stats_title
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloType
@@ -90,6 +92,7 @@ internal fun SidebarExpandedFooter(
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAccountSettings: () -> Unit,
+    onOpenStatistics: () -> Unit = {},
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -110,6 +113,7 @@ internal fun SidebarExpandedFooter(
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme,
                 onOpenAccountSettings = onOpenAccountSettings,
+                onOpenStatistics = onOpenStatistics,
                 onOpenLogin = onOpenLogin,
                 onLogout = onLogout,
                 modifier = Modifier.weight(1f),
@@ -130,6 +134,7 @@ private fun SidebarAccountChip(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
     onOpenAccountSettings: () -> Unit,
+    onOpenStatistics: () -> Unit = {},
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -194,6 +199,7 @@ private fun SidebarAccountChip(
             isDarkTheme = isDarkTheme,
             onDismiss = { menuExpanded = false },
             onOpenAccountSettings = onOpenAccountSettings,
+            onOpenStatistics = onOpenStatistics,
             onOpenLogin = onOpenLogin,
             onToggleTheme = onToggleTheme,
             onLogout = onLogout,
@@ -242,6 +248,7 @@ internal fun SidebarAccountMenu(
     isDarkTheme: Boolean,
     onDismiss: () -> Unit,
     onOpenAccountSettings: () -> Unit,
+    onOpenStatistics: () -> Unit = {},
     onOpenLogin: () -> Unit,
     onToggleTheme: () -> Unit,
     onLogout: () -> Unit,
@@ -290,6 +297,17 @@ internal fun SidebarAccountMenu(
                     onClick = {
                         onDismiss()
                         if (isLoggedIn) onOpenAccountSettings() else onOpenLogin()
+                    },
+                )
+
+                AccountMenuActionRow(
+                    label = stringResource(Res.string.stats_title),
+                    icon = Icons.Default.BarChart,
+                    contentColor = meloColors.textPrimary,
+                    iconTint = meloColors.textSecondary,
+                    onClick = {
+                        onDismiss()
+                        onOpenStatistics()
                     },
                 )
 

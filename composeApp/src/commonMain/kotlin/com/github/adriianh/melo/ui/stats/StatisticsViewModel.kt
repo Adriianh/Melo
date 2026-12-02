@@ -1,0 +1,96 @@
+package com.github.adriianh.melo.ui.stats
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.StatsPeriod
+import com.github.adriianh.core.domain.model.StatsSnapshot
+import com.github.adriianh.core.domain.model.currentStatsDate
+import com.github.adriianh.core.domain.usecase.stats.GetStatsSnapshotUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetWrappedSummaryUseCase
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class StatisticsUiState(
+    val selectedPeriod: StatsPeriod,
+    val availablePeriods: List<StatsPeriod>,
+    val snapshot: StatsSnapshot? = null,
+    val isLoading: Boolean = true,
+    val isLowData: Boolean = false,
+    val wrappedYear: Int,
+    val isWrappedProminent: Boolean = false,
+    val isWrappedAvailable: Boolean = false,
+)
+
+class StatisticsViewModel(
+    private val getStatsSnapshotUseCase: GetStatsSnapshotUseCase,
+    private val getWrappedSummaryUseCase: GetWrappedSummaryUseCase,
+    dateProvider: () -> CurrentStatsDate = { currentStatsDate() },
+) : ViewModel() {
+    private val currentDate = dateProvider()
+    private val currentYear = currentDate.year
+    private val defaultPeriods = StatsPeriod.defaultTabs(currentYear)
+
+    private val _uiState =
+        MutableStateFlow(
+            StatisticsUiState(
+                selectedPeriod = StatsPeriod.Year(currentYear),
+                availablePeriods = defaultPeriods,
+                wrappedYear = currentYear,
+                isWrappedProminent = currentDate.isDecember,
+            ),
+        )
+    val uiState: StateFlow<StatisticsUiState> = _uiState.asStateFlow()
+
+    init {
+        loadPeriod(StatsPeriod.Year(currentYear))
+        refreshWrappedAvailability()
+    }
+
+    fun selectPeriod(period: StatsPeriod) {
+        if (_uiState.value.selectedPeriod == period && _uiState.value.snapshot != null) return
+        loadPeriod(period)
+    }
+
+    fun refresh() {
+        loadPeriod(_uiState.value.selectedPeriod)
+        refreshWrappedAvailability()
+    }
+
+    private fun loadPeriod(period: StatsPeriod) {
+        _uiState.update { it.copy(selectedPeriod = period, isLoading = true) }
+        viewModelScope.launch {
+            val snapshot = runCatching { getStatsSnapshotUseCase(period, topLimit = TOP_LIMIT) }.getOrNull()
+            _uiState.update { state ->
+                state.copy(
+                    snapshot = snapshot,
+                    isLoading = false,
+                    isLowData = (snapshot?.playCount ?: 0) < MIN_STATS_PLAYS,
+                )
+            }
+        }
+    }
+
+    private fun refreshWrappedAvailability() {
+        viewModelScope.launch {
+            val currentSummary = runCatching { getWrappedSummaryUseCase(currentYear) }.getOrNull()
+            val (year, available) =
+                if (currentSummary != null) {
+                    currentYear to true
+                } else {
+                    val prevYear = currentYear - 1
+                    val prevSummary = runCatching { getWrappedSummaryUseCase(prevYear) }.getOrNull()
+                    if (prevSummary != null) prevYear to true else currentYear to false
+                }
+            _uiState.update { it.copy(wrappedYear = year, isWrappedAvailable = available) }
+        }
+    }
+
+    companion object {
+        const val MIN_STATS_PLAYS: Int = 20
+        private const val TOP_LIMIT = 5
+    }
+}

@@ -64,6 +64,7 @@ import com.github.adriianh.melo.ui.dock.MeloDock
 import com.github.adriianh.melo.ui.dock.rememberDockScrollState
 import com.github.adriianh.melo.ui.dock.resolveDockHeight
 import com.github.adriianh.melo.ui.navigation.MainTab
+import com.github.adriianh.melo.ui.navigation.ScreenRoute
 import com.github.adriianh.melo.ui.player.DesktopNowPlayingDockedPane
 import com.github.adriianh.melo.ui.player.PanelSection
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
@@ -83,6 +84,7 @@ fun AdaptiveScaffold(
     onOpenNowPlaying: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenAccountSettings: () -> Unit = onOpenSettings,
+    onOpenStatistics: () -> Unit = {},
     onOpenLogin: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenCommandPalette: () -> Unit = {},
@@ -123,6 +125,8 @@ fun AdaptiveScaffold(
                 onOpenNowPlaying = onOpenNowPlaying,
                 onOpenSettings = onOpenSettings,
                 onOpenAccountSettings = onOpenAccountSettings,
+                onOpenStatistics = onOpenStatistics,
+                isStatisticsSelected = currentDestinationKey == ScreenRoute.Statistics,
                 onOpenLogin = onOpenLogin,
                 onLogout = onLogout,
                 onOpenCommandPalette = onOpenCommandPalette,
@@ -165,6 +169,8 @@ private fun DesktopMainLayout(
     onOpenNowPlaying: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAccountSettings: () -> Unit,
+    onOpenStatistics: () -> Unit = {},
+    isStatisticsSelected: Boolean = false,
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
     onOpenCommandPalette: () -> Unit,
@@ -261,6 +267,8 @@ private fun DesktopMainLayout(
                     onToggleTheme = onToggleTheme,
                     onOpenSettings = onOpenSettings,
                     onOpenAccountSettings = onOpenAccountSettings,
+                    onOpenStatistics = onOpenStatistics,
+                    isStatisticsSelected = isStatisticsSelected,
                     onOpenLogin = onOpenLogin,
                     onLogout = onLogout,
                     onOpenCommandPalette = onOpenCommandPalette,

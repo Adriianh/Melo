@@ -41,6 +41,8 @@ sealed interface ScreenRoute {
 
     data object Library : ScreenRoute
 
+    data object Statistics : ScreenRoute
+
     data class Album(
         val id: String,
         val title: String = "",

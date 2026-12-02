@@ -1,5 +1,6 @@
 @file:Suppress(
     "FunctionNaming",
+    "LongMethod",
     "LongParameterList",
     "ktlint:standard:function-naming",
 )
@@ -27,6 +28,7 @@ import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.repository.OfflineRepository
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
+import com.github.adriianh.core.domain.usecase.stats.ClearListeningHistoryUseCase
 import com.github.adriianh.core.util.MeloVersion
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_undo
@@ -57,10 +59,12 @@ import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.SettingsModal
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.settings.rememberSettingsActions
+import com.github.adriianh.melo.ui.wrapped.WrappedScreen
 import com.github.adriianh.melo.util.MeloMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -130,6 +134,17 @@ internal fun AppOverlaysHost(
         appState = appState,
         overlayState = overlayState,
     )
+
+    appState.activeWrappedYear?.let { year ->
+        WrappedScreen(
+            year = year,
+            reduceMotion = overlayState.settings.reduceMotion,
+            onClose = appState::closeWrapped,
+            onShowFeedback = { msg ->
+                appState.snackbarState.show(msg = msg, vector = Icons.Default.Check)
+            },
+        )
+    }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -303,11 +318,13 @@ private fun SettingsModalOverlay(
     updateSettingsUseCase: UpdateSettingsUseCase,
     offlineRepository: OfflineRepository,
 ) {
+    val clearListeningHistoryUseCase: ClearListeningHistoryUseCase = koinInject()
     val settingsActions =
         rememberSettingsActions(
             coroutineScope = coroutineScope,
             updateSettingsUseCase = updateSettingsUseCase,
             offlineRepository = offlineRepository,
+            clearListeningHistoryUseCase = clearListeningHistoryUseCase,
             loginViewModel = loginViewModel,
             snackbarState = appState.snackbarState,
             onOpenLogin = {
