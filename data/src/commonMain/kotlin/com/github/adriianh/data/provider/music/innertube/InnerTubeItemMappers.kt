@@ -4,6 +4,7 @@ import com.github.adriianh.core.domain.model.HomeSectionType
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.innertube.models.AlbumItem
+import com.github.adriianh.innertube.models.Artist
 import com.github.adriianh.innertube.models.ArtistItem
 import com.github.adriianh.innertube.models.PlaylistItem
 import com.github.adriianh.innertube.models.SongItem
@@ -18,28 +19,29 @@ internal fun mapYTItem(item: YTItem): SearchResult? =
         is PlaylistItem -> mapPlaylistItem(item)
     }
 
-internal fun mapSongItem(item: SongItem): Track {
-    val validArtists =
-        item.artists
-            .map { it.name.trim() }
-            .filter { it.isNotEmpty() && !it.isInvalidArtistName() }
-    val artistName =
-        if (validArtists.isNotEmpty()) {
-            validArtists.joinToString(", ")
-        } else {
-            "Unknown"
-        }
-    return Track(
+internal fun formatArtists(
+    artists: List<Artist>?,
+    fallback: String = "Unknown",
+): String =
+    artists
+        .orEmpty()
+        .map { it.name.trim() }
+        .filter { it.isNotEmpty() && !it.isInvalidArtistName() }
+        .distinct()
+        .joinToString(", ")
+        .ifEmpty { fallback }
+
+internal fun mapSongItem(item: SongItem): Track =
+    Track(
         id = "piped:${item.id}",
         title = item.title,
-        artist = artistName,
+        artist = formatArtists(item.artists),
         durationMs = item.duration?.times(1000L) ?: 0L,
         album = item.album?.name ?: "",
         genres = emptyList(),
         artworkUrl = item.thumbnail,
         sourceId = item.id,
     )
-}
 
 internal fun mapAlbumItem(item: AlbumItem): SearchResult.Album =
     SearchResult.Album(

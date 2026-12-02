@@ -100,6 +100,23 @@ fun List<List<Run>>.clean(): List<List<Run>> =
     if (getOrNull(0)?.getOrNull(0)?.navigationEndpoint != null) this
     else this.drop(1)
 
+private val ARTIST_SYMBOL_SEPARATORS = setOf(",", "&", "•", "/", "|")
+private val ARTIST_WORD_SEPARATORS =
+    setOf(
+        "y",
+        "e",
+        "and",
+        "with",
+        "con",
+        "et",
+        "und",
+        "x",
+        "feat.",
+        "ft.",
+        "feat",
+        "featuring",
+    )
+
 fun List<Run>.extractArtists(): List<Artist> {
     if (isEmpty()) return emptyList()
 
@@ -109,7 +126,8 @@ fun List<Run>.extractArtists(): List<Artist> {
 
     fun flush() {
         val name = currentName.toString().trim()
-        if (name.isNotEmpty() && name != "•" && name != "&" && name != "," && name != "/" && name != "|") {
+        val lower = name.lowercase()
+        if (name.isNotEmpty() && name !in ARTIST_SYMBOL_SEPARATORS && lower !in ARTIST_WORD_SEPARATORS) {
             if (!name.isInvalidArtistName()) {
                 artists.add(Artist(name = name, id = currentId))
             }
@@ -118,16 +136,12 @@ fun List<Run>.extractArtists(): List<Artist> {
         currentId = null
     }
 
-    for (run in this) {
-        val trimmed = run.text.trim()
-        val isSeparator = trimmed == "," || trimmed == "&" || trimmed == "•" ||
-                trimmed == "/" || trimmed == "|" ||
-                trimmed.equals("feat.", ignoreCase = true) ||
-                trimmed.equals("ft.", ignoreCase = true) ||
-                trimmed.equals("feat", ignoreCase = true) ||
-                trimmed.equals("featuring", ignoreCase = true)
-
-        val runBrowseId = run.navigationEndpoint?.browseEndpoint?.browseId
+    for ((text, navigationEndpoint) in this) {
+        val trimmed = text.trim()
+        val runBrowseId = navigationEndpoint?.browseEndpoint?.browseId
+        val isSeparator =
+            trimmed in ARTIST_SYMBOL_SEPARATORS ||
+                (runBrowseId == null && trimmed.lowercase() in ARTIST_WORD_SEPARATORS)
 
         if (isSeparator) {
             flush()
@@ -138,9 +152,9 @@ fun List<Run>.extractArtists(): List<Artist> {
             if (currentId == null) {
                 currentId = runBrowseId
             }
-            currentName.append(run.text)
+            currentName.append(text)
         } else {
-            currentName.append(run.text)
+            currentName.append(text)
         }
     }
     flush()
@@ -155,10 +169,13 @@ fun List<Run>.extractArtists(): List<Artist> {
     }
 }
 
-fun List<Run>.oddElements(): List<Run> {
-    return extractArtists().map {
-        Run(text = it.name, navigationEndpoint = it.id?.let { id ->
-            NavigationEndpoint(browseEndpoint = BrowseEndpoint(browseId = id))
-        })
+fun List<Run>.oddElements(): List<Run> =
+    extractArtists().map {
+        Run(
+            text = it.name,
+            navigationEndpoint =
+                it.id?.let { id ->
+                    NavigationEndpoint(browseEndpoint = BrowseEndpoint(browseId = id))
+                },
+        )
     }
-}
