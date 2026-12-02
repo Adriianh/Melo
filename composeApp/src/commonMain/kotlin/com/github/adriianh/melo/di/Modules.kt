@@ -115,6 +115,7 @@ val dataModule =
                 networkMonitor = getOrNull(),
                 ioDispatcher = MeloDispatchers.IO,
                 getOfflineSuggestionsUseCase = getOrNull(),
+                playEventRecorder = getOrNull(),
             )
         }
 

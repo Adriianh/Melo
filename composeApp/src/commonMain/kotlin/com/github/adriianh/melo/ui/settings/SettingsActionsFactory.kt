@@ -12,9 +12,11 @@ import androidx.compose.runtime.remember
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.repository.OfflineRepository
+import com.github.adriianh.core.domain.repository.PlayEventRepository
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.app_cache_cleared_snackbar
+import com.github.adriianh.melo.resources.settings_listening_history_cleared_snackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.login.LoginViewModel
@@ -26,6 +28,7 @@ internal fun rememberSettingsActions(
     coroutineScope: CoroutineScope,
     updateSettingsUseCase: UpdateSettingsUseCase,
     offlineRepository: OfflineRepository,
+    playEventRepository: PlayEventRepository,
     loginViewModel: LoginViewModel,
     snackbarState: MeloSnackbarState,
     onOpenLogin: () -> Unit,
@@ -35,6 +38,7 @@ internal fun rememberSettingsActions(
         coroutineScope,
         updateSettingsUseCase,
         offlineRepository,
+        playEventRepository,
         loginViewModel,
         snackbarState,
         onOpenLogin,
@@ -112,6 +116,13 @@ internal fun rememberSettingsActions(
                 coroutineScope.launch {
                     offlineRepository.cleanupCache(0)
                     snackbarState.show(UiText.Resource(Res.string.app_cache_cleared_snackbar))
+                }
+            },
+            onListeningHistoryPausedToggle = { v -> update { it.copy(listeningHistoryPaused = v) } },
+            onClearListeningHistory = {
+                coroutineScope.launch {
+                    playEventRepository.clearAllHistory()
+                    snackbarState.show(UiText.Resource(Res.string.settings_listening_history_cleared_snackbar))
                 }
             },
             onAutoplayToggle = { v -> update { it.copy(autoplay = v) } },

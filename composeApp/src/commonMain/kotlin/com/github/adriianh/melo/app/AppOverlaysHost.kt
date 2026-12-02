@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.repository.OfflineRepository
+import com.github.adriianh.core.domain.repository.PlayEventRepository
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.util.MeloVersion
 import com.github.adriianh.melo.resources.Res
@@ -61,6 +62,7 @@ import com.github.adriianh.melo.util.MeloMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -303,11 +305,13 @@ private fun SettingsModalOverlay(
     updateSettingsUseCase: UpdateSettingsUseCase,
     offlineRepository: OfflineRepository,
 ) {
+    val playEventRepository: PlayEventRepository = koinInject()
     val settingsActions =
         rememberSettingsActions(
             coroutineScope = coroutineScope,
             updateSettingsUseCase = updateSettingsUseCase,
             offlineRepository = offlineRepository,
+            playEventRepository = playEventRepository,
             loginViewModel = loginViewModel,
             snackbarState = appState.snackbarState,
             onOpenLogin = {

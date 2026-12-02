@@ -1133,4 +1133,18 @@
     <string name="settings_compact_dock_unified_title">Unified bottom dock</string>
     <string name="settings_compact_dock_unified_desc">Combine the mini player and navigation bar into a single floating container. Turn off to show them detached.</string>
     <string name="settings_kw_compact_dock_unified">dock navigation bar mini player unified detached separate mobile</string>
+
+    <!-- Listening history & statistics -->
+    <string name="settings_section_listening_history">Listening history</string>
+    <string name="settings_pause_history_title">Pause listening history</string>
+    <string name="settings_pause_history_desc">Stop recording new plays into your local statistics until you turn it back on.</string>
+    <string name="settings_kw_pause_history">listening history pause privacy stats statistics wrapped</string>
+    <string name="settings_clear_history_title">Clear listening history</string>
+    <string name="settings_clear_history_desc">Permanently delete your local play history and reset all statistics.</string>
+    <string name="settings_kw_clear_history">clear delete reset listening history stats statistics wrapped</string>
+    <string name="settings_clear_history_action">Clear history</string>
+    <string name="settings_clear_history_confirm_title">Clear listening history?</string>
+    <string name="settings_clear_history_confirm_body">All recorded plays on this device will be deleted and your statistics will reset to zero. This action cannot be undone.</string>
+    <string name="settings_clear_history_confirm_action">Clear all</string>
+    <string name="settings_listening_history_cleared_snackbar">Listening history cleared</string>
 </resources>

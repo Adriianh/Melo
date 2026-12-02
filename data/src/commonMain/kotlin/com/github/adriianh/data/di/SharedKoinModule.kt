@@ -9,6 +9,7 @@ import com.github.adriianh.core.domain.repository.FavoritesRepository
 import com.github.adriianh.core.domain.repository.LoginRepository
 import com.github.adriianh.core.domain.repository.LyricsRepository
 import com.github.adriianh.core.domain.repository.MusicRepository
+import com.github.adriianh.core.domain.repository.PlayEventRepository
 import com.github.adriianh.core.domain.repository.PlaylistRepository
 import com.github.adriianh.core.domain.repository.RemoteLibraryRepository
 import com.github.adriianh.core.domain.repository.SearchHistoryRepository
@@ -124,6 +125,7 @@ import com.github.adriianh.core.domain.usecase.update.DownloadUpdateUseCase
 import com.github.adriianh.core.domain.usecase.update.GetReleaseForVersionUseCase
 import com.github.adriianh.core.util.MeloDispatchers
 import com.github.adriianh.data.cache.HomeFeedCacheImpl
+import com.github.adriianh.data.player.PlayEventRecorder
 import com.github.adriianh.data.provider.artwork.CompositeArtworkProvider
 import com.github.adriianh.data.provider.artwork.DeezerArtworkProvider
 import com.github.adriianh.data.provider.artwork.ItunesArtworkProvider
@@ -140,6 +142,7 @@ import com.github.adriianh.data.repository.InnerTubeLoginRepository
 import com.github.adriianh.data.repository.LibraryCacheImpl
 import com.github.adriianh.data.repository.LyricsRepositoryImpl
 import com.github.adriianh.data.repository.MusicRepositoryImpl
+import com.github.adriianh.data.repository.PlayEventRepositoryImpl
 import com.github.adriianh.data.repository.PlaylistRepositoryImpl
 import com.github.adriianh.data.repository.RemoteLibraryRepositoryImpl
 import com.github.adriianh.data.repository.SearchHistoryRepositoryImpl
@@ -153,6 +156,7 @@ import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import kotlin.time.Clock
 
 /**
  * Shared Koin bindings used by every Melo frontend (Compose app and TUI).
@@ -206,6 +210,16 @@ val sharedModule: Module =
         single<DiscoveryRepository> { DiscoveryRepositoryImpl(get()) }
 
         singleOf(::PlaylistRepositoryImpl) { bind<PlaylistRepository>() }
+        single<Clock> { Clock.System }
+        singleOf(::PlayEventRepositoryImpl) { bind<PlayEventRepository>() }
+        single {
+            PlayEventRecorder(
+                playEventRepository = get(),
+                getSettingsUseCase = getOrNull(),
+                updateSettingsUseCase = getOrNull(),
+                clock = get(),
+            )
+        }
         singleOf(::StatsRepositoryImpl) { bind<StatsRepository>() }
         single<SuggestionProvider> {
             DefaultSuggestionProvider(

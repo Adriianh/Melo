@@ -1,5 +1,6 @@
 package com.github.adriianh.core.domain.player
 
+import com.github.adriianh.core.domain.model.PlaySource
 import com.github.adriianh.core.domain.model.Track
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -66,6 +67,13 @@ interface PlaybackManager {
     fun refreshAudioOutputs() = Unit
 
     fun selectAudioOutput(deviceId: String?) = Unit
+
+    fun setPlaybackSource(
+        source: PlaySource,
+        sourceId: String? = null,
+    ) = Unit
+
+    fun flushActivePlayEvent() = Unit
 
     fun release()
 }

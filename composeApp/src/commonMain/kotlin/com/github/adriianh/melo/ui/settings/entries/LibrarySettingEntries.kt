@@ -11,8 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.CacheSizeLimit
@@ -20,26 +27,38 @@ import com.github.adriianh.core.domain.model.DownloadFormat
 import com.github.adriianh.core.domain.model.DownloadQuality
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.common_action_cancel
 import com.github.adriianh.melo.resources.settings_cache_size_desc
 import com.github.adriianh.melo.resources.settings_cache_size_title
 import com.github.adriianh.melo.resources.settings_clear_cache_action
 import com.github.adriianh.melo.resources.settings_clear_cache_desc
 import com.github.adriianh.melo.resources.settings_clear_cache_title
+import com.github.adriianh.melo.resources.settings_clear_history_action
+import com.github.adriianh.melo.resources.settings_clear_history_confirm_action
+import com.github.adriianh.melo.resources.settings_clear_history_confirm_body
+import com.github.adriianh.melo.resources.settings_clear_history_confirm_title
+import com.github.adriianh.melo.resources.settings_clear_history_desc
+import com.github.adriianh.melo.resources.settings_clear_history_title
 import com.github.adriianh.melo.resources.settings_download_format_desc
 import com.github.adriianh.melo.resources.settings_download_format_title
 import com.github.adriianh.melo.resources.settings_download_quality_desc
 import com.github.adriianh.melo.resources.settings_download_quality_title
 import com.github.adriianh.melo.resources.settings_kw_cache_size
 import com.github.adriianh.melo.resources.settings_kw_clear_cache
+import com.github.adriianh.melo.resources.settings_kw_clear_history
 import com.github.adriianh.melo.resources.settings_kw_download_format
 import com.github.adriianh.melo.resources.settings_kw_download_quality
 import com.github.adriianh.melo.resources.settings_kw_local_folders
 import com.github.adriianh.melo.resources.settings_kw_offline_mode
+import com.github.adriianh.melo.resources.settings_kw_pause_history
 import com.github.adriianh.melo.resources.settings_local_folders_desc
 import com.github.adriianh.melo.resources.settings_local_folders_title
 import com.github.adriianh.melo.resources.settings_offline_mode_desc
 import com.github.adriianh.melo.resources.settings_offline_mode_title
+import com.github.adriianh.melo.resources.settings_pause_history_desc
+import com.github.adriianh.melo.resources.settings_pause_history_title
 import com.github.adriianh.melo.resources.settings_section_downloads
+import com.github.adriianh.melo.resources.settings_section_listening_history
 import com.github.adriianh.melo.ui.components.LocalFolderPathsEditor
 import com.github.adriianh.melo.ui.i18n.uiHint
 import com.github.adriianh.melo.ui.i18n.uiTitle
@@ -76,6 +95,11 @@ internal fun MutableList<SettingEntry>.addLibraryEntries(
     addOfflineAndCacheEntries(settings = settings, actions = actions, context = downloadsContext)
     addDownloadEntries(settings = settings, actions = actions, context = downloadsContext)
     addClearCacheEntry(actions = actions, context = downloadsContext)
+    addListeningHistoryEntries(
+        settings = settings,
+        actions = actions,
+        categoryTitle = categoryTitle,
+    )
     addLocalFoldersEntry(
         settings = settings,
         actions = actions,
@@ -249,4 +273,106 @@ private fun MutableList<SettingEntry>.addLocalFoldersEntry(
             )
         }
     }
+}
+
+@Composable
+private fun MutableList<SettingEntry>.addListeningHistoryEntries(
+    settings: Settings,
+    actions: SettingsActions,
+    categoryTitle: String,
+) {
+    val historyContext =
+        SettingSectionContext(
+            category = SettingsCategory.LIBRARY,
+            categoryTitle = categoryTitle,
+            section = stringResource(Res.string.settings_section_listening_history),
+        )
+    addEntry(
+        context = historyContext,
+        id = "library_pause_history",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_pause_history_title,
+                description = Res.string.settings_pause_history_desc,
+                keywords = Res.string.settings_kw_pause_history,
+            ),
+    ) { title, desc ->
+        SettingToggleRow(
+            title = title,
+            subtitle = desc,
+            checked = settings.listeningHistoryPaused,
+            onCheckedChange = actions.onListeningHistoryPausedToggle,
+        )
+    }
+    addEntry(
+        context = historyContext,
+        id = "library_clear_history",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_clear_history_title,
+                description = Res.string.settings_clear_history_desc,
+                keywords = Res.string.settings_kw_clear_history,
+            ),
+    ) { title, desc ->
+        var showConfirmDialog by remember { mutableStateOf(false) }
+        SettingActionRow(title = title, subtitle = desc) {
+            SettingActionButton(
+                text = stringResource(Res.string.settings_clear_history_action),
+                onClick = { showConfirmDialog = true },
+                emphasis = SettingActionEmphasis.DESTRUCTIVE,
+                icon = Icons.Default.DeleteSweep,
+                modifier = Modifier.actionWidth(),
+            )
+        }
+        if (showConfirmDialog) {
+            ClearListeningHistoryConfirmDialog(
+                onConfirm = {
+                    showConfirmDialog = false
+                    actions.onClearListeningHistory()
+                },
+                onDismiss = { showConfirmDialog = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClearListeningHistoryConfirmDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MeloColors.surface1,
+        title = {
+            Text(
+                text = stringResource(Res.string.settings_clear_history_confirm_title),
+                style = MeloType.titleMedium,
+                color = MeloColors.textPrimary,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(Res.string.settings_clear_history_confirm_body),
+                style = MeloType.bodyMedium,
+                color = MeloColors.textSecondary,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(Res.string.settings_clear_history_confirm_action),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(Res.string.common_action_cancel),
+                    color = MeloColors.textSecondary,
+                )
+            }
+        },
+    )
 }

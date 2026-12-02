@@ -1,6 +1,7 @@
 package com.github.adriianh.data.player
 
 import com.github.adriianh.core.domain.manager.DownloadManager
+import com.github.adriianh.core.domain.model.PlaySource
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.player.AudioOutputDevice
@@ -51,6 +52,7 @@ class PlaybackManagerImpl(
     private val networkMonitor: NetworkMonitor? = null,
     ioDispatcher: CoroutineDispatcher? = null,
     getOfflineSuggestionsUseCase: GetOfflineSuggestionsUseCase? = null,
+    private val playEventRecorder: PlayEventRecorder? = null,
 ) : PlaybackManager {
     private val dispatcher: CoroutineDispatcher =
         ioDispatcher
@@ -149,6 +151,9 @@ class PlaybackManagerImpl(
 
     init {
         audioSettings.start()
+        playEventRecorder?.let { recorder ->
+            scope.launch(dispatcher) { recorder.recoverOpenEvent() }
+        }
         sessionPersistence.restore { tracks, validIndex, track, positionMs ->
             queueController.update { it.copy(tracks = tracks, currentIndex = validIndex) }
             meloPlayer.setIdleTrack(track, positionMs)
@@ -160,6 +165,7 @@ class PlaybackManagerImpl(
     private fun observePlayerState() {
         scope.launch(dispatcher) {
             meloPlayer.state.collect { state ->
+                playEventRecorder?.onPlaybackState(state)
                 val trackId = state.currentTrack?.id
                 val loadError = state.error
                 when {
@@ -255,7 +261,21 @@ class PlaybackManagerImpl(
 
     override fun selectAudioOutput(deviceId: String?) = audioSettings.selectAudioOutput(deviceId)
 
+    override fun setPlaybackSource(
+        source: PlaySource,
+        sourceId: String?,
+    ) {
+        playEventRecorder?.setPlaybackSource(source, sourceId)
+    }
+
+    override fun flushActivePlayEvent() {
+        playEventRecorder?.let { recorder ->
+            scope.launch(dispatcher) { recorder.flushOpenEvent() }
+        }
+    }
+
     override fun release() {
+        flushActivePlayEvent()
         recovery.clearRecovery()
         autoplayCoordinator.cancel()
         streamResolver.cancelPrefetch()
@@ -277,6 +297,7 @@ class PlaybackManagerImpl(
         tracks: List<Track>,
         startIndex: Int,
     ) {
+        recordSkipIfActive()
         recovery.clearRecovery()
         autoplayCoordinator.cancel()
         streamResolver.cancelPrefetch()
@@ -344,6 +365,7 @@ class PlaybackManagerImpl(
     }
 
     override fun playNext() {
+        recordSkipIfActive()
         recovery.clearRecovery()
         sessionPersistence.clearPendingRestore()
         if (!queueController.advanceNext()) {
@@ -360,6 +382,7 @@ class PlaybackManagerImpl(
             return
         }
         if (!queueController.stepPrevious()) return
+        recordSkipIfActive()
         sessionPersistence.clearPendingRestore()
         playCurrentQueueTrack()
     }
@@ -453,6 +476,7 @@ class PlaybackManagerImpl(
         meloPlayer.load(url, track, targetSeek)
         emitPlaybackEvent(PlaybackEvent.TrackStarted(track, positionMs = targetSeek))
         persistCurrentSession(immediate = true)
+        recordPlayEventStartAsync(track)
         recordPlayAsync(track)
         streamResolver.scheduleAutoCache(track, url)
         streamResolver.resolveSourceIdAsync(track) { sid ->
@@ -524,7 +548,35 @@ class PlaybackManagerImpl(
     }
 
     private fun handleTrackFinished() {
-        if (queueController.current.hasNext) playNext() else triggerAutoplay(forcePlayNext = true)
+        playEventRecorder?.let { recorder ->
+            scope.launch(dispatcher) { recorder.onTrackCompleted() }
+        }
+        if (queueController.current.hasNext) playNextFromFinish() else triggerAutoplay(forcePlayNext = true)
+    }
+
+    private fun playNextFromFinish() {
+        recovery.clearRecovery()
+        sessionPersistence.clearPendingRestore()
+        if (!queueController.advanceNext()) {
+            triggerAutoplay(forcePlayNext = true)
+            return
+        }
+        playCurrentQueueTrack()
+    }
+
+    private fun recordSkipIfActive() {
+        if (!isTrackLoaded || playbackState.value.isFinished) return
+        val positionMs = playbackState.value.progressMs
+        playEventRecorder?.let { recorder ->
+            scope.launch(dispatcher) { recorder.onTrackSkipped(positionMs) }
+        }
+    }
+
+    private fun recordPlayEventStartAsync(track: Track) {
+        val offline = recovery.isEffectivelyOffline
+        playEventRecorder?.let { recorder ->
+            scope.launch(dispatcher) { recorder.onTrackStarted(track, offline = offline) }
+        }
     }
 
     private fun persistCurrentSession(immediate: Boolean = false) {

@@ -236,6 +236,8 @@ data class Settings(
     val playlistSuggestionsPanelOpen: Boolean = false,
     val reviewBeforeMerging: Boolean = true,
     val compactDockUnified: Boolean = true,
+    val listeningHistoryPaused: Boolean = false,
+    val statsDeviceId: String? = null,
 ) {
     fun resolvedLyricsFontScale(): Float =
         when (lyricsFontScale) {

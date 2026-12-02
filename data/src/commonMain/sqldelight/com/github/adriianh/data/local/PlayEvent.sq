@@ -1,0 +1,141 @@
+CREATE TABLE IF NOT EXISTS play_event (
+    id                TEXT    NOT NULL PRIMARY KEY,
+    track_id          TEXT    NOT NULL,
+    started_at_utc    INTEGER NOT NULL,
+    tz_offset_minutes INTEGER NOT NULL,
+    ms_played         INTEGER NOT NULL,
+    track_duration_ms INTEGER NOT NULL,
+    completed         INTEGER NOT NULL DEFAULT 0,
+    skipped_at_ms     INTEGER,
+    source            TEXT    NOT NULL,
+    source_id         TEXT,
+    offline           INTEGER NOT NULL DEFAULT 0,
+    device_id         TEXT    NOT NULL,
+    track_title       TEXT    NOT NULL,
+    artwork_url       TEXT,
+    artist_id         TEXT    NOT NULL,
+    artist_name       TEXT    NOT NULL,
+    album_id          TEXT    NOT NULL,
+    album_title       TEXT    NOT NULL,
+    genre             TEXT,
+    counted           INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_play_event_started_at ON play_event(started_at_utc);
+CREATE INDEX IF NOT EXISTS idx_play_event_counted_started ON play_event(counted, started_at_utc);
+CREATE INDEX IF NOT EXISTS idx_play_event_track_id ON play_event(track_id);
+CREATE INDEX IF NOT EXISTS idx_play_event_artist_id ON play_event(artist_id);
+CREATE INDEX IF NOT EXISTS idx_play_event_album_id ON play_event(album_id);
+CREATE INDEX IF NOT EXISTS idx_play_event_genre ON play_event(genre);
+
+CREATE TABLE IF NOT EXISTS play_event_open (
+    singleton_id      INTEGER NOT NULL PRIMARY KEY DEFAULT 1,
+    id                TEXT    NOT NULL,
+    track_id          TEXT    NOT NULL,
+    started_at_utc    INTEGER NOT NULL,
+    tz_offset_minutes INTEGER NOT NULL,
+    ms_played         INTEGER NOT NULL,
+    track_duration_ms INTEGER NOT NULL,
+    source            TEXT    NOT NULL,
+    source_id         TEXT,
+    offline           INTEGER NOT NULL DEFAULT 0,
+    device_id         TEXT    NOT NULL,
+    track_title       TEXT    NOT NULL,
+    artwork_url       TEXT,
+    artist_id         TEXT    NOT NULL,
+    artist_name       TEXT    NOT NULL,
+    album_id          TEXT    NOT NULL,
+    album_title       TEXT    NOT NULL,
+    genre             TEXT,
+    last_flushed_utc  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS play_daily_summary (
+    local_day   TEXT    NOT NULL PRIMARY KEY,
+    year        INTEGER NOT NULL,
+    month       INTEGER NOT NULL,
+    total_ms    INTEGER NOT NULL DEFAULT 0,
+    play_count  INTEGER NOT NULL DEFAULT 0,
+    offline_ms  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_play_daily_summary_year_month ON play_daily_summary(year, month);
+
+insertPlayEvent:
+INSERT OR REPLACE INTO play_event (
+    id,
+    track_id,
+    started_at_utc,
+    tz_offset_minutes,
+    ms_played,
+    track_duration_ms,
+    completed,
+    skipped_at_ms,
+    source,
+    source_id,
+    offline,
+    device_id,
+    track_title,
+    artwork_url,
+    artist_id,
+    artist_name,
+    album_id,
+    album_title,
+    genre,
+    counted
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+upsertOpenPlayEvent:
+INSERT OR REPLACE INTO play_event_open (
+    singleton_id,
+    id,
+    track_id,
+    started_at_utc,
+    tz_offset_minutes,
+    ms_played,
+    track_duration_ms,
+    source,
+    source_id,
+    offline,
+    device_id,
+    track_title,
+    artwork_url,
+    artist_id,
+    artist_name,
+    album_id,
+    album_title,
+    genre,
+    last_flushed_utc
+) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectOpenPlayEvent:
+SELECT * FROM play_event_open WHERE singleton_id = 1;
+
+deleteOpenPlayEvent:
+DELETE FROM play_event_open WHERE singleton_id = 1;
+
+insertIgnoreDailySummary:
+INSERT OR IGNORE INTO play_daily_summary (local_day, year, month, total_ms, play_count, offline_ms)
+VALUES (:localDay, :year, :month, 0, 0, 0);
+
+incrementDailySummary:
+UPDATE play_daily_summary
+SET total_ms = total_ms + :msPlayed,
+    play_count = play_count + 1,
+    offline_ms = offline_ms + :offlineMs
+WHERE local_day = :localDay;
+
+deleteAllPlayEvents:
+DELETE FROM play_event;
+
+deleteAllDailySummaries:
+DELETE FROM play_daily_summary;
+
+deleteAllPlayHistory:
+DELETE FROM play_history;
+
+selectAllPlayEvents:
+SELECT * FROM play_event ORDER BY started_at_utc ASC;
+
+selectAllDailySummaries:
+SELECT * FROM play_daily_summary ORDER BY local_day ASC;

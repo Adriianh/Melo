@@ -1133,4 +1133,18 @@
     <string name="settings_compact_dock_unified_title">Dock inferior unificado</string>
     <string name="settings_compact_dock_unified_desc">Une el mini reproductor y la barra de navegación en un solo contenedor flotante. Desactívalo para mostrarlos separados.</string>
     <string name="settings_kw_compact_dock_unified">dock barra navegacion mini reproductor unido separado desatar movil</string>
+
+    <!-- Historial de escucha y estadísticas -->
+    <string name="settings_section_listening_history">Historial de escucha</string>
+    <string name="settings_pause_history_title">Pausar historial de escucha</string>
+    <string name="settings_pause_history_desc">Deja de registrar nuevas reproducciones en tus estadísticas locales hasta que lo reactives.</string>
+    <string name="settings_kw_pause_history">historial escucha pausar privacidad estadisticas wrapped</string>
+    <string name="settings_clear_history_title">Borrar historial de escucha</string>
+    <string name="settings_clear_history_desc">Elimina permanentemente tu historial local de reproducciones y reinicia tus estadísticas.</string>
+    <string name="settings_kw_clear_history">borrar eliminar historial escucha estadisticas wrapped reiniciar</string>
+    <string name="settings_clear_history_action">Borrar historial</string>
+    <string name="settings_clear_history_confirm_title">¿Borrar el historial de escucha?</string>
+    <string name="settings_clear_history_confirm_body">Se eliminarán todas las reproducciones registradas en este dispositivo y tus estadísticas volverán a cero. Esta acción no se puede deshacer.</string>
+    <string name="settings_clear_history_confirm_action">Borrar todo</string>
+    <string name="settings_listening_history_cleared_snackbar">Historial de escucha borrado</string>
 </resources>
