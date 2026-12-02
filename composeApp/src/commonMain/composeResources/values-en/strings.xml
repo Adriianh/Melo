@@ -1147,4 +1147,45 @@
     <string name="settings_clear_history_confirm_body">All recorded plays on this device will be deleted and your statistics will reset to zero. This action cannot be undone.</string>
     <string name="settings_clear_history_confirm_action">Clear all</string>
     <string name="settings_listening_history_cleared_snackbar">Listening history cleared</string>
+
+    <!-- Statistics -->
+    <string name="stats_title">Statistics</string>
+    <string name="a11y_open_statistics">Open statistics</string>
+    <string name="stats_period_4w">4 weeks</string>
+    <string name="stats_period_4w_short">4 wk</string>
+    <string name="stats_period_6m">6 months</string>
+    <string name="stats_period_year">Year</string>
+    <string name="stats_period_all">All</string>
+    <string name="stats_wrapped_badge">WRAPPED %1$d</string>
+    <string name="stats_wrapped_title">Your year in music</string>
+    <string name="stats_wrapped_compact_action">View recap</string>
+    <string name="stats_kpi_time">Listening time</string>
+    <string name="stats_kpi_hours_value">%1$d h</string>
+    <string name="stats_kpi_minutes_subtitle">%1$s minutes</string>
+    <string name="stats_kpi_distinct_songs">Distinct songs</string>
+    <string name="stats_kpi_plays_subtitle">%1$s plays</string>
+    <string name="stats_kpi_artists">Artists</string>
+    <string name="stats_kpi_artists_new">%1$d new this period</string>
+    <string name="stats_kpi_streak">Longest streak</string>
+    <string name="stats_kpi_streak_short">Best streak</string>
+    <string name="stats_kpi_streak_days">%1$d days</string>
+    <string name="stats_card_monthly_time">Listening time by month</string>
+    <string name="stats_card_top_artists">Top artists</string>
+    <string name="stats_card_heatmap">When you listen</string>
+    <string name="stats_card_genres">Genres</string>
+    <string name="stats_unit_hours">hours</string>
+    <string name="stats_favorite_hour">Your favorite hour: %1$s</string>
+    <string name="stats_genre_other">Other</string>
+    <string name="stats_months_initials">J,F,M,A,M,J,J,A,S,O,N,D</string>
+    <string name="stats_weekdays_short">Mon,Tue,Wed,Thu,Fri,Sat,Sun</string>
+    <string name="stats_a11y_show_table">View data table</string>
+    <string name="stats_a11y_show_chart">View chart</string>
+    <string name="stats_chart_empty">Not enough data yet to display this chart.</string>
+    <string name="stats_low_data_title">Keep listening</string>
+    <string name="stats_low_data_body">Play at least 20 tracks to unlock your listening charts and trends.</string>
+    <string name="stats_low_data_progress">%1$d of %2$d plays</string>
+    <string name="stats_summary_bar_peak">Highest month: %1$s with %2$s hours</string>
+    <string name="stats_summary_top_artist">Top artist: %1$s (%2$s), %3$d artists shown</string>
+    <string name="stats_summary_heatmap_peak">Most active on %1$s between %2$s (%3$s)</string>
+    <string name="stats_summary_donut_top">Top genre: %1$s at %2$s, %3$d genres shown</string>
 </resources>

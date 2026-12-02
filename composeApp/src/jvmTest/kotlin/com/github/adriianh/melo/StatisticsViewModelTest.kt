@@ -1,0 +1,139 @@
+package com.github.adriianh.melo
+
+import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.NewVsRepeatArtistsStat
+import com.github.adriianh.core.domain.model.StatsPeriod
+import com.github.adriianh.core.domain.model.StatsSnapshot
+import com.github.adriianh.core.domain.model.StreakStat
+import com.github.adriianh.core.domain.model.WrappedSummary
+import com.github.adriianh.core.domain.repository.StatsRepository
+import com.github.adriianh.core.domain.usecase.stats.GetStatsSnapshotUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetWrappedSummaryUseCase
+import com.github.adriianh.melo.ui.stats.StatisticsViewModel
+import io.mockk.coEvery
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class StatisticsViewModelTest {
+    private val testDispatcher = StandardTestDispatcher()
+
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun emptySnapshot(
+        period: StatsPeriod,
+        playCount: Int,
+    ) = StatsSnapshot(
+        period = period,
+        totalMs = playCount * 180_000L,
+        offlineMs = 0L,
+        playCount = playCount,
+        distinctTracks = playCount,
+        distinctArtists = playCount / 2,
+        longestStreak = StreakStat(3, "2026-10-01", "2026-10-03"),
+        newVsRepeatArtists = NewVsRepeatArtistsStat(2, 1),
+        skipRate = 0.1f,
+        timeByMonth = emptyList(),
+        timeByWeek = emptyList(),
+        timeByDay = emptyList(),
+        topTracksByMinutes = emptyList(),
+        topTracksByPlays = emptyList(),
+        topArtistsByMinutes = emptyList(),
+        topArtistsByPlays = emptyList(),
+        topAlbumsByMinutes = emptyList(),
+        topAlbumsByPlays = emptyList(),
+        heatmap = emptyList(),
+        hourlyDistribution = emptyList(),
+        peakHour = 23,
+        peakHourShareFraction = 0.2f,
+        genres = emptyList(),
+        sources = emptyList(),
+    )
+
+    @Test
+    fun emitsLowDataStateWhenPlayCountUnder20() =
+        runTest {
+            val repo = mockk<StatsRepository>()
+            coEvery { repo.getStatsSnapshot(any(), any()) } returns emptySnapshot(StatsPeriod.Year(2026), playCount = 12)
+            coEvery { repo.getWrappedSummary(any()) } returns null
+
+            val vm =
+                StatisticsViewModel(
+                    getStatsSnapshotUseCase = GetStatsSnapshotUseCase(repo),
+                    getWrappedSummaryUseCase = GetWrappedSummaryUseCase(repo),
+                    dateProvider = { CurrentStatsDate(year = 2026, monthNumber = 10) },
+                )
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.isLowData)
+            assertFalse(vm.uiState.value.isWrappedAvailable)
+            assertFalse(vm.uiState.value.isWrappedProminent)
+        }
+
+    @Test
+    fun switchesPeriodAndReloadsSnapshot() =
+        runTest {
+            val repo = mockk<StatsRepository>()
+            coEvery { repo.getStatsSnapshot(StatsPeriod.Year(2026), any()) } returns
+                emptySnapshot(StatsPeriod.Year(2026), playCount = 50)
+            coEvery { repo.getStatsSnapshot(StatsPeriod.Last4Weeks, any()) } returns
+                emptySnapshot(StatsPeriod.Last4Weeks, playCount = 25)
+            coEvery { repo.getWrappedSummary(any()) } returns null
+
+            val vm =
+                StatisticsViewModel(
+                    getStatsSnapshotUseCase = GetStatsSnapshotUseCase(repo),
+                    getWrappedSummaryUseCase = GetWrappedSummaryUseCase(repo),
+                    dateProvider = { CurrentStatsDate(year = 2026, monthNumber = 10) },
+                )
+            advanceUntilIdle()
+            val initialSnapshot = vm.uiState.value.snapshot
+            assertEquals(50, initialSnapshot?.playCount)
+
+            vm.selectPeriod(StatsPeriod.Last4Weeks)
+            advanceUntilIdle()
+            val updatedSnapshot = vm.uiState.value.snapshot
+            assertEquals(StatsPeriod.Last4Weeks, vm.uiState.value.selectedPeriod)
+            assertEquals(25, updatedSnapshot?.playCount)
+            assertFalse(vm.uiState.value.isLowData)
+        }
+
+    @Test
+    fun wrappedBannerIsProminentOnlyInDecember() =
+        runTest {
+            val repo = mockk<StatsRepository>()
+            val summary = mockk<WrappedSummary>(relaxed = true)
+            coEvery { repo.getStatsSnapshot(any(), any()) } returns emptySnapshot(StatsPeriod.Year(2026), playCount = 40)
+            coEvery { repo.getWrappedSummary(2026) } returns summary
+
+            val decVm =
+                StatisticsViewModel(
+                    getStatsSnapshotUseCase = GetStatsSnapshotUseCase(repo),
+                    getWrappedSummaryUseCase = GetWrappedSummaryUseCase(repo),
+                    dateProvider = { CurrentStatsDate(year = 2026, monthNumber = 12) },
+                )
+            advanceUntilIdle()
+            assertTrue(decVm.uiState.value.isWrappedProminent)
+            assertTrue(decVm.uiState.value.isWrappedAvailable)
+        }
+}

@@ -1,5 +1,26 @@
 package com.github.adriianh.core.domain.model
 
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+
+data class CurrentStatsDate(
+    val year: Int,
+    val monthNumber: Int,
+) {
+    val isDecember: Boolean get() = monthNumber == DECEMBER_MONTH
+
+    private companion object {
+        private const val DECEMBER_MONTH = 12
+    }
+}
+
+fun currentStatsDate(clock: Clock = Clock.System): CurrentStatsDate {
+    val localDate = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    return CurrentStatsDate(year = localDate.year, monthNumber = localDate.month.number)
+}
+
 data class TrackStat(
     val track: Track,
     val playCount: Int,

@@ -1,6 +1,7 @@
 package com.github.adriianh.melo.di
 
 import com.github.adriianh.core.domain.manager.DownloadManager
+import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.core.domain.player.PlaybackManager
 import com.github.adriianh.core.domain.provider.DiscoveryProvider
 import com.github.adriianh.core.domain.provider.MusicProvider
@@ -26,6 +27,7 @@ import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewModel
 import com.github.adriianh.melo.ui.search.SearchViewModel
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
+import com.github.adriianh.melo.ui.stats.StatisticsViewModel
 import com.github.adriianh.melo.util.PlatformUpdateInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -300,6 +302,13 @@ val viewModelModule =
             )
         }
         viewModelOf(::UpdateViewModel)
+        viewModel {
+            StatisticsViewModel(
+                getStatsSnapshotUseCase = get(),
+                getWrappedSummaryUseCase = get(),
+                dateProvider = { currentStatsDate(get()) },
+            )
+        }
     }
 
 expect val platformModule: Module
