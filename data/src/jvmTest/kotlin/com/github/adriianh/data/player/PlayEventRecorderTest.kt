@@ -341,4 +341,23 @@ class PlayEventRecorderTest {
             val event = fixture.allEvents().single()
             assertEquals("Hip-Hop/Rap", event.genre)
         }
+
+    @Test
+    fun attributesMultiArtistCollaborationsToPrimaryArtist() =
+        runTest {
+            val fixture = createFixture()
+            val collab = sampleTrack(id = "t1").copy(artist = "Kendrick Lamar, SZA")
+            val staleTrailing = sampleTrack(id = "t2").copy(artist = "Kanye West y")
+
+            fixture.recorder.onTrackStarted(collab, offline = false)
+            fixture.recorder.onTrackCompleted()
+            fixture.recorder.onTrackStarted(staleTrailing, offline = false)
+            fixture.recorder.onTrackCompleted()
+
+            val events = fixture.allEvents()
+            assertEquals("kendrick lamar", events[0].artist_id)
+            assertEquals("Kendrick Lamar", events[0].artist_name)
+            assertEquals("kanye west", events[1].artist_id)
+            assertEquals("Kanye West", events[1].artist_name)
+        }
 }

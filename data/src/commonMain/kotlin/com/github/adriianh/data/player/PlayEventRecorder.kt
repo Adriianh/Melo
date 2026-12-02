@@ -75,7 +75,8 @@ class PlayEventRecorder(
             val nowMs = now.toEpochMilliseconds()
             val tzOffsetMinutes = timeZoneProvider().offsetAt(now).totalSeconds / SECONDS_PER_MINUTE
             val deviceId = resolveDeviceId()
-            val normalizedArtist = track.artist.trim().lowercase()
+            val primaryArtist = extractPrimaryArtist(track.artist).ifEmpty { track.artist.trim() }
+            val normalizedArtist = primaryArtist.lowercase()
             val normalizedAlbum = track.album.trim().lowercase()
             val session =
                 ActiveSession(
@@ -91,7 +92,7 @@ class PlayEventRecorder(
                     trackTitle = track.title,
                     artworkUrl = track.artworkUrl,
                     artistId = normalizedArtist,
-                    artistName = track.artist,
+                    artistName = primaryArtist,
                     albumId = "$normalizedArtist::$normalizedAlbum",
                     albumTitle = track.album,
                     genre =
@@ -309,6 +310,19 @@ class PlayEventRecorder(
         const val MAX_TICK_DELTA_MS: Long = 5_000L
         const val PERIODIC_FLUSH_INTERVAL_MS: Long = 10_000L
         private const val SECONDS_PER_MINUTE = 60
+        private val PRIMARY_ARTIST_SPLIT_REGEX =
+            Regex("""\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*""", RegexOption.IGNORE_CASE)
+        private val TRAILING_CONJUNCTION_REGEX =
+            Regex("""\s+(?:y|e|and|with|con|&)$""", RegexOption.IGNORE_CASE)
+
+        internal fun extractPrimaryArtist(rawArtist: String): String =
+            rawArtist
+                .split(PRIMARY_ARTIST_SPLIT_REGEX)
+                .firstOrNull()
+                ?.trim()
+                ?.replace(TRAILING_CONJUNCTION_REGEX, "")
+                ?.trim()
+                .orEmpty()
     }
 }
 
