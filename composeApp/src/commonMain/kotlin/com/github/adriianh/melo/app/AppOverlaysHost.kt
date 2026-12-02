@@ -1,5 +1,6 @@
 @file:Suppress(
     "FunctionNaming",
+    "LongMethod",
     "LongParameterList",
     "ktlint:standard:function-naming",
 )
@@ -58,6 +59,7 @@ import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.SettingsModal
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.settings.rememberSettingsActions
+import com.github.adriianh.melo.ui.wrapped.WrappedScreen
 import com.github.adriianh.melo.util.MeloMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -132,6 +134,14 @@ internal fun AppOverlaysHost(
         appState = appState,
         overlayState = overlayState,
     )
+
+    appState.activeWrappedYear?.let { year ->
+        WrappedScreen(
+            year = year,
+            reduceMotion = overlayState.settings.reduceMotion,
+            onClose = appState::closeWrapped,
+        )
+    }
 
     Box(
         modifier = Modifier.fillMaxSize(),

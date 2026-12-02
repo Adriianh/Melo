@@ -28,6 +28,7 @@ import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewM
 import com.github.adriianh.melo.ui.search.SearchViewModel
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.stats.StatisticsViewModel
+import com.github.adriianh.melo.ui.wrapped.WrappedViewModel
 import com.github.adriianh.melo.util.PlatformUpdateInstaller
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -307,6 +308,13 @@ val viewModelModule =
                 getStatsSnapshotUseCase = get(),
                 getWrappedSummaryUseCase = get(),
                 dateProvider = { currentStatsDate(get()) },
+            )
+        }
+        viewModel { (year: Int) ->
+            WrappedViewModel(
+                year = year,
+                getWrappedSummaryUseCase = get(),
+                httpClient = get(),
             )
         }
     }
