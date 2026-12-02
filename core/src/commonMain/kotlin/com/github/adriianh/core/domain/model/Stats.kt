@@ -10,6 +10,17 @@ data class ArtistStat(
     val artist: String,
     val playCount: Int,
     val totalMs: Long,
+    val artistId: String = artist.trim().lowercase(),
+    val artworkUrl: String? = null,
+)
+
+data class AlbumStat(
+    val albumId: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String?,
+    val playCount: Int,
+    val totalMs: Long,
 )
 
 data class ListeningStats(
@@ -19,9 +30,151 @@ data class ListeningStats(
     val uniqueArtists: Int,
 )
 
+data class StreakStat(
+    val days: Int,
+    val startDateIso: String?,
+    val endDateIso: String?,
+)
+
+data class TimeBucketStat(
+    val bucketKey: String,
+    val totalMs: Long,
+    val playCount: Int,
+)
+
+data class HeatmapCell(
+    val weekday: Int,
+    val twoHourBucket: Int,
+    val totalMs: Long,
+    val playCount: Int,
+)
+
+data class HourStat(
+    val hour: Int,
+    val totalMs: Long,
+    val playCount: Int,
+)
+
+data class GenreStat(
+    val genre: String,
+    val totalMs: Long,
+    val playCount: Int,
+    val shareFraction: Float,
+    val isOther: Boolean = false,
+)
+
+data class SourceStat(
+    val source: PlaySource,
+    val totalMs: Long,
+    val playCount: Int,
+    val shareFraction: Float,
+)
+
+data class NewVsRepeatArtistsStat(
+    val newArtists: Int,
+    val repeatArtists: Int,
+)
+
+data class WeekdayGenreHighlight(
+    val weekday: Int,
+    val genre: String,
+)
+
+data class StatsSnapshot(
+    val period: StatsPeriod,
+    val totalMs: Long,
+    val offlineMs: Long,
+    val playCount: Int,
+    val distinctTracks: Int,
+    val distinctArtists: Int,
+    val longestStreak: StreakStat,
+    val newVsRepeatArtists: NewVsRepeatArtistsStat,
+    val skipRate: Float,
+    val timeByMonth: List<TimeBucketStat>,
+    val timeByWeek: List<TimeBucketStat>,
+    val timeByDay: List<TimeBucketStat>,
+    val topTracksByMinutes: List<TrackStat>,
+    val topTracksByPlays: List<TrackStat>,
+    val topArtistsByMinutes: List<ArtistStat>,
+    val topArtistsByPlays: List<ArtistStat>,
+    val topAlbumsByMinutes: List<AlbumStat>,
+    val topAlbumsByPlays: List<AlbumStat>,
+    val heatmap: List<HeatmapCell>,
+    val hourlyDistribution: List<HourStat>,
+    val peakHour: Int?,
+    val peakHourShareFraction: Float,
+    val genres: List<GenreStat>,
+    val sources: List<SourceStat>,
+)
+
+data class WrappedSummary(
+    val year: Int,
+    val totalMs: Long,
+    val playCount: Int,
+    val distinctTracks: Int,
+    val distinctArtists: Int,
+    val peakMonthKey: String?,
+    val peakMonthMs: Long,
+    val monthlyTotalsMs: List<Long>,
+    val topTracks: List<TrackStat>,
+    val topArtists: List<ArtistStat>,
+    val hourlyDistribution: List<HourStat>,
+    val peakHour: Int,
+    val peakHourShareFraction: Float,
+    val genres: List<GenreStat>,
+    val secondaryWeekdayGenre: WeekdayGenreHighlight?,
+    val heroArtworkUrl: String?,
+)
+
 /** Time range for stats queries. */
-enum class StatsPeriod(val labelShort: String) {
-    WEEK("7d"),
-    MONTH("30d"),
-    ALL_TIME("All"),
+sealed interface StatsPeriod {
+    val labelShort: String
+
+    data object Last4Weeks : StatsPeriod {
+        override val labelShort: String = "4w"
+    }
+
+    data object Last6Months : StatsPeriod {
+        override val labelShort: String = "6m"
+    }
+
+    data class Year(
+        val year: Int,
+    ) : StatsPeriod {
+        override val labelShort: String = year.toString()
+    }
+
+    /** Inclusive local ISO-8601 date range (`YYYY-MM-DD` to `YYYY-MM-DD`). */
+    data class Custom(
+        val startDateIso: String,
+        val endDateIso: String,
+    ) : StatsPeriod {
+        override val labelShort: String = "$startDateIso..$endDateIso"
+    }
+
+    data object AllTime : StatsPeriod {
+        override val labelShort: String = "All"
+    }
+
+    companion object {
+        fun defaultTabs(currentYear: Int): List<StatsPeriod> =
+            listOf(
+                Last4Weeks,
+                Last6Months,
+                Year(currentYear),
+                AllTime,
+            )
+
+        fun fromCliName(
+            raw: String,
+            currentYear: Int,
+        ): StatsPeriod =
+            when (raw.trim().uppercase()) {
+                "WEEK", "4W", "LAST4WEEKS" -> Last4Weeks
+                "MONTH", "6M", "LAST6MONTHS" -> Last6Months
+                "YEAR" -> Year(currentYear)
+                "ALL", "ALL_TIME", "ALLTIME" -> AllTime
+                else -> raw.toIntOrNull()?.let(::Year) ?: Last4Weeks
+            }
+    }
 }

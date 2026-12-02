@@ -115,9 +115,7 @@ class DefaultSuggestionProvider(
         playlistId: String,
         seedTracks: List<Track>,
     ): List<Track> =
-        if (seedTracks.isNotEmpty()) {
-            seedTracks
-        } else {
+        seedTracks.ifEmpty {
             val localId = playlistId.removePrefix("local:").removePrefix("custom:").toLongOrNull()
             localId?.let { playlistRepository.getPlaylistTracks(it).firstOrNull() }.orEmpty()
         }
@@ -217,9 +215,9 @@ class DefaultSuggestionProvider(
             .map { Suggestion(track = it, reason = SuggestionReason.FromLikes, isOnline = false) }
 
     private suspend fun collectMostPlayed(): List<Suggestion> {
-        val topTracks = runCatching { statsRepository.getTopTracks(StatsPeriod.ALL_TIME, 20) }.getOrDefault(emptyList())
+        val topTracks = runCatching { statsRepository.getTopTracks(StatsPeriod.AllTime, 20) }.getOrDefault(emptyList())
         val topArtists =
-            runCatching { statsRepository.getTopArtists(StatsPeriod.ALL_TIME, 10) }
+            runCatching { statsRepository.getTopArtists(StatsPeriod.AllTime, 10) }
                 .getOrDefault(emptyList())
                 .map { it.artist.lowercase() }
                 .toSet()
@@ -280,10 +278,10 @@ class DefaultSuggestionProvider(
 
         if (results.isEmpty() || seed == SuggestionSeed.TAGS || seed == SuggestionSeed.ONLINE) {
             val queries = buildOnlineQueries(playlistTags, existingTracks)
-            for (pair in queries.take(2)) {
-                val found = runCatching { repo.search(pair.first) }.getOrDefault(emptyList())
+            for ((first, second) in queries.take(2)) {
+                val found = runCatching { repo.search(first) }.getOrDefault(emptyList())
                 found.forEach { track ->
-                    results.add(Suggestion(track = track, reason = pair.second, isOnline = true))
+                    results.add(Suggestion(track = track, reason = second, isOnline = true))
                 }
             }
         }

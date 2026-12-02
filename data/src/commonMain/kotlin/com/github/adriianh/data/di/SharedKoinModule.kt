@@ -117,9 +117,12 @@ import com.github.adriianh.core.domain.usecase.session.RestoreSessionUseCase
 import com.github.adriianh.core.domain.usecase.session.SaveSessionUseCase
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
+import com.github.adriianh.core.domain.usecase.stats.ClearListeningHistoryUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetListeningStatsUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetStatsSnapshotUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetTopArtistsUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetTopTracksUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetWrappedSummaryUseCase
 import com.github.adriianh.core.domain.usecase.update.CheckForUpdateUseCase
 import com.github.adriianh.core.domain.usecase.update.DownloadUpdateUseCase
 import com.github.adriianh.core.domain.usecase.update.GetReleaseForVersionUseCase
@@ -220,7 +223,12 @@ val sharedModule: Module =
                 clock = get(),
             )
         }
-        singleOf(::StatsRepositoryImpl) { bind<StatsRepository>() }
+        single<StatsRepository> {
+            StatsRepositoryImpl(
+                database = get(),
+                clock = get(),
+            )
+        }
         single<SuggestionProvider> {
             DefaultSuggestionProvider(
                 playlistRepository = get(),
@@ -380,6 +388,9 @@ val sharedModule: Module =
         singleOf(::GetTopTracksUseCase)
         singleOf(::GetTopArtistsUseCase)
         singleOf(::GetListeningStatsUseCase)
+        singleOf(::GetStatsSnapshotUseCase)
+        singleOf(::GetWrappedSummaryUseCase)
+        singleOf(::ClearListeningHistoryUseCase)
         singleOf(::SaveSessionUseCase)
         singleOf(::RestoreSessionUseCase)
         singleOf(::ClearSessionUseCase)

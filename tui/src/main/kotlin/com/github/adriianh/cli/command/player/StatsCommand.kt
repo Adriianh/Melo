@@ -7,7 +7,6 @@ import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
-import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.mordant.rendering.TextColors.cyan
 import com.github.ajalt.mordant.rendering.TextColors.gray
 import com.github.ajalt.mordant.rendering.TextColors.green
@@ -19,17 +18,17 @@ import org.koin.core.component.inject
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import java.time.Year
 
 class StatsCommand :
     CliktCommand(name = "stats"),
     KoinComponent {
     private val terminal = Terminal()
-    private val period by option(
+    private val periodRaw by option(
         "-p",
         "--period",
-        help = "Time range for statistics: WEEK, MONTH, YEAR, ALL_TIME (default: WEEK)",
-    ).enum<StatsPeriod>()
-        .default(StatsPeriod.WEEK)
+        help = "Time range for statistics: 4W, 6M, YEAR, ALL_TIME (default: 4W)",
+    ).default("4W")
 
     override fun help(context: Context): String = "View listening statistics, top tracks, and top artists by period."
 
@@ -46,8 +45,9 @@ class StatsCommand :
         try {
             runBlocking {
                 val stats: StatsInteractors by inject()
+                val period = StatsPeriod.fromCliName(periodRaw, Year.now().value)
 
-                terminal.println(cyan("=== Listening Stats ($period) ==="))
+                terminal.println(cyan("=== Listening Stats (${period.labelShort}) ==="))
 
                 val topTracks = stats.getTopTracks(period, limit = 5)
                 if (topTracks.isNotEmpty()) {

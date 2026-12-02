@@ -12,8 +12,8 @@ import androidx.compose.runtime.remember
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.repository.OfflineRepository
-import com.github.adriianh.core.domain.repository.PlayEventRepository
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
+import com.github.adriianh.core.domain.usecase.stats.ClearListeningHistoryUseCase
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.app_cache_cleared_snackbar
 import com.github.adriianh.melo.resources.settings_listening_history_cleared_snackbar
@@ -28,7 +28,7 @@ internal fun rememberSettingsActions(
     coroutineScope: CoroutineScope,
     updateSettingsUseCase: UpdateSettingsUseCase,
     offlineRepository: OfflineRepository,
-    playEventRepository: PlayEventRepository,
+    clearListeningHistoryUseCase: ClearListeningHistoryUseCase,
     loginViewModel: LoginViewModel,
     snackbarState: MeloSnackbarState,
     onOpenLogin: () -> Unit,
@@ -38,7 +38,7 @@ internal fun rememberSettingsActions(
         coroutineScope,
         updateSettingsUseCase,
         offlineRepository,
-        playEventRepository,
+        clearListeningHistoryUseCase,
         loginViewModel,
         snackbarState,
         onOpenLogin,
@@ -121,7 +121,7 @@ internal fun rememberSettingsActions(
             onListeningHistoryPausedToggle = { v -> update { it.copy(listeningHistoryPaused = v) } },
             onClearListeningHistory = {
                 coroutineScope.launch {
-                    playEventRepository.clearAllHistory()
+                    clearListeningHistoryUseCase()
                     snackbarState.show(UiText.Resource(Res.string.settings_listening_history_cleared_snackbar))
                 }
             },

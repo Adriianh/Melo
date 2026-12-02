@@ -354,7 +354,7 @@ private fun ClearListeningHistoryConfirmDialog(
         text = {
             Text(
                 text = stringResource(Res.string.settings_clear_history_confirm_body),
-                style = MeloType.bodyMedium,
+                style = MeloType.body,
                 color = MeloColors.textSecondary,
             )
         },

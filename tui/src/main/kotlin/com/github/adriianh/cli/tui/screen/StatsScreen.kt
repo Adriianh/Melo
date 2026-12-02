@@ -21,6 +21,7 @@ import dev.tamboui.toolkit.Toolkit.text
 import dev.tamboui.toolkit.element.Element
 import dev.tamboui.toolkit.event.EventResult
 import dev.tamboui.tui.event.KeyEvent
+import java.time.Year
 
 private const val MINUTES_IN_HOUR = 60
 private const val MINUTES_IN_DAY = 1440
@@ -188,12 +189,12 @@ fun renderStatsScreen(
 }
 
 private fun buildPeriodTabs(current: StatsPeriod): Element {
-    val tabs = StatsPeriod.entries.map { period ->
-        val selected = period == current
-        val label = "  ${period.labelShort}  "
-        if (selected) text(label).fg(PRIMARY_COLOR).bold()
-        else text(label).fg(TEXT_DIM)
-    }
+    val tabs =
+        StatsPeriod.defaultTabs(Year.now().value).map { period ->
+            val selected = period == current
+            val label = "  ${period.labelShort}  "
+            if (selected) text(label).fg(PRIMARY_COLOR).bold() else text(label).fg(TEXT_DIM)
+        }
     return row(*tabs.toTypedArray())
 }
 
