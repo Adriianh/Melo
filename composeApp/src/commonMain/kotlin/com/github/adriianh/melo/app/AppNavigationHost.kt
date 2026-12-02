@@ -1,5 +1,6 @@
 @file:Suppress(
     "FunctionNaming",
+    "LongMethod",
     "ktlint:standard:function-naming",
 )
 
@@ -14,6 +15,7 @@ import com.github.adriianh.melo.ui.home.HomeScreen
 import com.github.adriianh.melo.ui.library.LibraryScreen
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
 import com.github.adriianh.melo.ui.search.SearchScreen
+import com.github.adriianh.melo.ui.stats.StatisticsScreen
 
 @Composable
 internal fun AppNavigationHost(
@@ -36,6 +38,12 @@ internal fun AppNavigationHost(
                 appState = appState,
             )
         ScreenRoute.Library -> AppLibraryRoute(paddingValues = paddingValues, appState = appState)
+        ScreenRoute.Statistics ->
+            StatisticsScreen(
+                onBack = appState::navigateBack,
+                onOpenWrapped = appState::openWrapped,
+                paddingValues = paddingValues,
+            )
         is ScreenRoute.Album ->
             AlbumDetailScreen(
                 albumId = currentScreen.id,
@@ -128,6 +136,7 @@ private fun AppLibraryRoute(
 ) {
     LibraryScreen(
         onOpenSettings = { appState.showSettingsSheet = true },
+        onOpenStatistics = { appState.navigateTo(ScreenRoute.Statistics) },
         onAlbumClick = { id, title, artwork, author ->
             appState.navigateTo(ScreenRoute.Album(id, title, artwork, author))
         },

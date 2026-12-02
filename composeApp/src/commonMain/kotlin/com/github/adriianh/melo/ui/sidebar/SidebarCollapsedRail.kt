@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -70,6 +71,7 @@ import com.github.adriianh.melo.resources.sidebar_playlist_playing_a11y
 import com.github.adriianh.melo.resources.sidebar_playlists_landmark
 import com.github.adriianh.melo.resources.sidebar_search_tooltip
 import com.github.adriianh.melo.resources.sidebar_state_collapsed
+import com.github.adriianh.melo.resources.stats_title
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
 import com.github.adriianh.melo.ui.navigation.MainTab
@@ -96,6 +98,8 @@ internal fun SidebarCollapsedRail(
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAccountSettings: () -> Unit,
+    onOpenStatistics: () -> Unit = {},
+    isStatisticsSelected: Boolean = false,
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -141,11 +145,18 @@ internal fun SidebarCollapsedRail(
                 RailIconButton(
                     icon = tab.icon,
                     tooltip = tabLabel,
-                    isSelected = selectedTab == tab,
+                    isSelected = !isStatisticsSelected && selectedTab == tab,
                     role = Role.Tab,
                     onClick = { onTabSelected(tab) },
                 )
             }
+            RailIconButton(
+                icon = Icons.Default.BarChart,
+                tooltip = stringResource(Res.string.stats_title),
+                isSelected = isStatisticsSelected,
+                role = Role.Tab,
+                onClick = onOpenStatistics,
+            )
         }
 
         if (showPlaylists) {
@@ -201,6 +212,7 @@ internal fun SidebarCollapsedRail(
             isDarkTheme = isDarkTheme,
             onToggleTheme = onToggleTheme,
             onOpenAccountSettings = onOpenAccountSettings,
+            onOpenStatistics = onOpenStatistics,
             onOpenLogin = onOpenLogin,
             onLogout = onLogout,
         )
@@ -409,6 +421,7 @@ private fun RailAccountButton(
     onOpenAccountSettings: () -> Unit,
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
+    onOpenStatistics: () -> Unit = {},
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val meloColors = LocalMeloColors.current
@@ -463,6 +476,7 @@ private fun RailAccountButton(
             isDarkTheme = isDarkTheme,
             onDismiss = { menuExpanded = false },
             onOpenAccountSettings = onOpenAccountSettings,
+            onOpenStatistics = onOpenStatistics,
             onOpenLogin = onOpenLogin,
             onToggleTheme = onToggleTheme,
             onLogout = onLogout,

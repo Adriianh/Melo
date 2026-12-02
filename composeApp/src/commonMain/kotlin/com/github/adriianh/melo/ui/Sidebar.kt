@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -40,6 +42,7 @@ import com.github.adriianh.core.domain.model.SidebarPlaylistSort
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.sidebar_liked_music
 import com.github.adriianh.melo.resources.sidebar_nav_landmark
+import com.github.adriianh.melo.resources.stats_title
 import com.github.adriianh.melo.ui.library.components.PlaylistDeleteDialog
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
@@ -82,6 +85,8 @@ internal fun MainSidebar(
     onToggleTheme: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenAccountSettings: () -> Unit = onOpenSettings,
+    onOpenStatistics: () -> Unit = {},
+    isStatisticsSelected: Boolean = false,
     onOpenLogin: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenCommandPalette: () -> Unit = {},
@@ -244,6 +249,8 @@ internal fun MainSidebar(
                     onToggleTheme = onToggleTheme,
                     onOpenSettings = onOpenSettings,
                     onOpenAccountSettings = onOpenAccountSettings,
+                    onOpenStatistics = onOpenStatistics,
+                    isStatisticsSelected = isStatisticsSelected,
                     onOpenLogin = onOpenLogin,
                     onLogout = onLogout,
                 )
@@ -272,6 +279,8 @@ internal fun MainSidebar(
                     onToggleTheme = onToggleTheme,
                     onOpenSettings = onOpenSettings,
                     onOpenAccountSettings = onOpenAccountSettings,
+                    onOpenStatistics = onOpenStatistics,
+                    isStatisticsSelected = isStatisticsSelected,
                     onOpenLogin = onOpenLogin,
                     onLogout = onLogout,
                 )
@@ -305,6 +314,8 @@ private fun SidebarExpandedContent(
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAccountSettings: () -> Unit,
+    onOpenStatistics: () -> Unit = {},
+    isStatisticsSelected: Boolean = false,
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -335,10 +346,16 @@ private fun SidebarExpandedContent(
                 SidebarNavItem(
                     label = stringResource(tab.titleRes),
                     icon = tab.icon,
-                    isSelected = selectedTab == tab,
+                    isSelected = !isStatisticsSelected && selectedTab == tab,
                     onClick = { onTabSelected(tab) },
                 )
             }
+            SidebarNavItem(
+                label = stringResource(Res.string.stats_title),
+                icon = Icons.Default.BarChart,
+                isSelected = isStatisticsSelected,
+                onClick = onOpenStatistics,
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -371,6 +388,7 @@ private fun SidebarExpandedContent(
             onToggleTheme = onToggleTheme,
             onOpenSettings = onOpenSettings,
             onOpenAccountSettings = onOpenAccountSettings,
+            onOpenStatistics = onOpenStatistics,
             onOpenLogin = onOpenLogin,
             onLogout = onLogout,
         )

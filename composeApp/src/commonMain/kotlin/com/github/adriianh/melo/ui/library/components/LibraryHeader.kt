@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DownloadDone
@@ -67,6 +70,7 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_change_view
 import com.github.adriianh.melo.resources.a11y_clear_search
 import com.github.adriianh.melo.resources.a11y_close_search
+import com.github.adriianh.melo.resources.a11y_open_statistics
 import com.github.adriianh.melo.resources.a11y_refresh
 import com.github.adriianh.melo.resources.a11y_search_library
 import com.github.adriianh.melo.resources.a11y_sort
@@ -88,6 +92,7 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryHeader(
+    modifier: Modifier = Modifier,
     profile: AccountProfile?,
     selectedTab: LibraryTab,
     summaryText: String,
@@ -102,8 +107,8 @@ fun LibraryHeader(
     onSortOrderChange: (LibrarySortOrder) -> Unit,
     onViewModeChange: (LibraryViewMode) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenStatistics: () -> Unit = {},
     onRefresh: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val activeCategory = LibraryCategory.fromTab(selectedTab)
     var showSortMenu by remember { mutableStateOf(false) }
@@ -245,6 +250,14 @@ fun LibraryHeader(
                             tint = MeloColors.textSecondary,
                         )
                     }
+                }
+
+                IconButton(onClick = onOpenStatistics) {
+                    Icon(
+                        imageVector = Icons.Default.BarChart,
+                        contentDescription = stringResource(Res.string.a11y_open_statistics),
+                        tint = MeloColors.textSecondary,
+                    )
                 }
 
                 IconButton(onClick = onRefresh) {
