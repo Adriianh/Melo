@@ -320,24 +320,23 @@ fun MeloState.isPlayable(track: Track): Boolean {
     if (byId) return true
 
     val sourceId = track.sourceId
-    return sourceId != null && collections.offlineTracks.any {
-        it.track.sourceId == sourceId && it.downloadStatus == DownloadStatus.COMPLETED
-    }
+    return sourceId != null &&
+        collections.offlineTracks.any {
+            it.track.sourceId == sourceId && it.downloadStatus == DownloadStatus.COMPLETED
+        }
 }
 
 /**
  * Checks if a search result entity can be opened and played in offline mode.
  */
-fun MeloState.isEntityAvailableOffline(entity: SearchResult): Boolean {
-    return !isOfflineMode || coreIsEntityAvailableOffline(entity, collections.offlineTracks)
-}
+fun MeloState.isEntityAvailableOffline(entity: SearchResult): Boolean =
+    !isOfflineMode || coreIsEntityAvailableOffline(entity, collections.offlineTracks)
 
 /**
  * Checks if a favorite entity has downloaded content in offline mode.
  */
-fun MeloState.isFavoriteEntityAvailableOffline(entity: FavoriteEntity): Boolean {
-    return !isOfflineMode || coreIsFavoriteEntityAvailableOffline(entity, collections.offlineTracks)
-}
+fun MeloState.isFavoriteEntityAvailableOffline(entity: FavoriteEntity): Boolean =
+    !isOfflineMode || coreIsFavoriteEntityAvailableOffline(entity, collections.offlineTracks)
 
 /**
  * Returns merged local and remote playback history, with deduplication.

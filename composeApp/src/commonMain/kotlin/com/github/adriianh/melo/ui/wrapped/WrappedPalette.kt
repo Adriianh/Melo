@@ -151,8 +151,8 @@ data class WrappedPalette(
             hueA: Float,
             hueB: Float,
         ): WrappedCardTheme {
-            val top = ColorUtils.hslToRgb(hue = hueA, saturation = 0.78f, lightness = 0.62f)
-            val bottom = ColorUtils.hslToRgb(hue = hueB, saturation = 0.80f, lightness = 0.60f)
+            val top = ensureBrightBackground(hue = hueA, saturation = 0.78f, initialLightness = 0.68f)
+            val bottom = ensureBrightBackground(hue = hueB, saturation = 0.80f, initialLightness = 0.65f)
             val darkInk = Color(0xFF141108)
             val onSurface = ensureDualContrast(darkInk, top, bottom)
             val onSurfaceSecondary = ensureDualContrast(Color(0xFF231D0F), top, bottom)
@@ -165,6 +165,20 @@ data class WrappedPalette(
                 accent = accent,
                 cardSurface = Color.Black.copy(alpha = 0.12f),
             )
+        }
+
+        private fun ensureBrightBackground(
+            hue: Float,
+            saturation: Float,
+            initialLightness: Float,
+        ): Color {
+            var lightness = initialLightness
+            var candidate = ColorUtils.hslToRgb(hue = hue, saturation = saturation, lightness = lightness)
+            while (ColorUtils.contrastRatio(Color.Black, candidate) < MIN_CONTRAST + 0.8f && lightness < 0.88f) {
+                lightness += 0.04f
+                candidate = ColorUtils.hslToRgb(hue = hue, saturation = saturation, lightness = lightness)
+            }
+            return candidate
         }
 
         private fun buildDeepCardTheme(
