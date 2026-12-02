@@ -12,7 +12,9 @@ import com.github.adriianh.core.util.MeloDispatchers
 import com.github.adriianh.data.manager.DownloadManagerImpl
 import com.github.adriianh.data.player.PlaybackManagerImpl
 import com.github.adriianh.data.provider.audio.PipedAudioProvider
+import com.github.adriianh.data.provider.discovery.CompositeDiscoveryProvider
 import com.github.adriianh.data.provider.discovery.InnerTubeDiscoveryProvider
+import com.github.adriianh.data.provider.discovery.ItunesDiscoveryProvider
 import com.github.adriianh.data.provider.music.InnerTubeMusicProvider
 import com.github.adriianh.data.remote.createSharedHttpEngine
 import com.github.adriianh.data.repository.HistoryRepositoryImpl
@@ -77,7 +79,14 @@ val commonModule =
 val dataModule =
     module {
         single<MusicProvider> { InnerTubeMusicProvider() }
-        single<DiscoveryProvider> { InnerTubeDiscoveryProvider() }
+        single<DiscoveryProvider> {
+            CompositeDiscoveryProvider(
+                listOf(
+                    InnerTubeDiscoveryProvider(),
+                    get<ItunesDiscoveryProvider>(),
+                ),
+            )
+        }
 
         singleOf(::PipedAudioProvider)
         single<HistoryRepository> {

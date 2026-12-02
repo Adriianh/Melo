@@ -3,6 +3,7 @@ package com.github.adriianh.data.di
 import com.github.adriianh.core.domain.cache.EntityCache
 import com.github.adriianh.core.domain.cache.HomeFeedCache
 import com.github.adriianh.core.domain.cache.LibraryCache
+import com.github.adriianh.core.domain.provider.DiscoveryProvider
 import com.github.adriianh.core.domain.provider.MetadataProvider
 import com.github.adriianh.core.domain.repository.DiscoveryRepository
 import com.github.adriianh.core.domain.repository.FavoritesRepository
@@ -132,6 +133,7 @@ import com.github.adriianh.data.player.PlayEventRecorder
 import com.github.adriianh.data.provider.artwork.CompositeArtworkProvider
 import com.github.adriianh.data.provider.artwork.DeezerArtworkProvider
 import com.github.adriianh.data.provider.artwork.ItunesArtworkProvider
+import com.github.adriianh.data.provider.discovery.ItunesDiscoveryProvider
 import com.github.adriianh.data.recommendation.DefaultSuggestionProvider
 import com.github.adriianh.data.remote.deezer.DeezerApiClient
 import com.github.adriianh.data.remote.itunes.ItunesApiClient
@@ -215,12 +217,20 @@ val sharedModule: Module =
         singleOf(::PlaylistRepositoryImpl) { bind<PlaylistRepository>() }
         single<Clock> { Clock.System }
         singleOf(::PlayEventRepositoryImpl) { bind<PlayEventRepository>() }
+        singleOf(::ItunesDiscoveryProvider)
         single {
+            val discoveryProvider = getOrNull<DiscoveryProvider>()
+            val itunesDiscovery = get<ItunesDiscoveryProvider>()
             PlayEventRecorder(
                 playEventRepository = get(),
                 getSettingsUseCase = getOrNull(),
                 updateSettingsUseCase = getOrNull(),
                 clock = get(),
+                genreResolver = { track ->
+                    val primaryArtist = ItunesDiscoveryProvider.extractPrimaryArtist(track.artist)
+                    itunesDiscovery.resolveTrackGenre(track.title, track.artist)
+                        ?: discoveryProvider?.getGenres(primaryArtist)?.firstOrNull()
+                },
             )
         }
         single<StatsRepository> {
