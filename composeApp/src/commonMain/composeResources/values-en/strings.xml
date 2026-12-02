@@ -1241,4 +1241,7 @@
     <string name="wrapped_summary_toggle_genre">Genre</string>
     <string name="wrapped_summary_toggle_hour">Peak hour</string>
     <string name="wrapped_summary_toggle_chart">Monthly chart</string>
+    <string name="wrapped_export_copied">Image copied to clipboard</string>
+    <string name="wrapped_export_saved">Image saved to your gallery</string>
+    <string name="wrapped_export_failed">Could not export the image</string>
 </resources>

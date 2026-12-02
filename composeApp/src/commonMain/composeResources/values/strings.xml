@@ -1241,4 +1241,7 @@
     <string name="wrapped_summary_toggle_genre">Género</string>
     <string name="wrapped_summary_toggle_hour">Hora pico</string>
     <string name="wrapped_summary_toggle_chart">Gráfica mensual</string>
+    <string name="wrapped_export_copied">Imagen copiada al portapapeles</string>
+    <string name="wrapped_export_saved">Imagen guardada en tu galería</string>
+    <string name="wrapped_export_failed">No se pudo exportar la imagen</string>
 </resources>

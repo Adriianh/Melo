@@ -58,6 +58,9 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.wrapped_a11y_close
 import com.github.adriianh.melo.resources.wrapped_brand_full
 import com.github.adriianh.melo.resources.wrapped_brand_short
+import com.github.adriianh.melo.resources.wrapped_export_copied
+import com.github.adriianh.melo.resources.wrapped_export_failed
+import com.github.adriianh.melo.resources.wrapped_export_saved
 import com.github.adriianh.melo.resources.wrapped_insufficient_data
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.ui.wrapped.cards.WrappedGenresCard
@@ -67,8 +70,10 @@ import com.github.adriianh.melo.ui.wrapped.cards.WrappedPeakHourCard
 import com.github.adriianh.melo.ui.wrapped.cards.WrappedSummaryCard
 import com.github.adriianh.melo.ui.wrapped.cards.WrappedSummaryCustomizerSheet
 import com.github.adriianh.melo.ui.wrapped.cards.WrappedTopSongsCard
+import com.github.adriianh.melo.util.ImageExportOutcome
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.rememberIsScreenReaderEnabled
+import com.github.adriianh.melo.util.rememberPlatformImageExporter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -84,14 +89,18 @@ fun WrappedScreen(
     year: Int,
     reduceMotion: Boolean,
     onClose: () -> Unit,
-    onShareImage: (WrappedSummary, WrappedCardTheme, WrappedSummaryConfig) -> Unit = { _, _, _ -> },
-    onSaveImage: (WrappedSummary, WrappedCardTheme, WrappedSummaryConfig) -> Unit = { _, _, _ -> },
-    isExporting: Boolean = false,
+    onShowFeedback: (String) -> Unit = {},
     viewModel: WrappedViewModel = koinViewModel(key = "wrapped-$year", parameters = { parametersOf(year) }),
 ) {
     val state by viewModel.uiState.collectAsState()
     val systemReduceMotion = rememberPrefersReducedMotion()
     val isScreenReaderEnabled = rememberIsScreenReaderEnabled()
+    val exporter = rememberPlatformImageExporter()
+    val copiedMsg = stringResource(Res.string.wrapped_export_copied)
+    val savedMsg = stringResource(Res.string.wrapped_export_saved)
+    val failedMsg = stringResource(Res.string.wrapped_export_failed)
+    var exportRequest by remember { mutableStateOf<WrappedExportRequest?>(null) }
+
     val effectiveReduceMotion = reduceMotion || systemReduceMotion
     val autoAdvanceDisabled =
         shouldDisableWrappedAutoAdvance(
@@ -107,6 +116,20 @@ fun WrappedScreen(
                 .background(Color.Black.copy(alpha = 0.92f)),
         contentAlignment = Alignment.Center,
     ) {
+        WrappedSummaryCaptureHost(
+            request = exportRequest,
+            exporter = exporter,
+            onCompleted = { outcome ->
+                exportRequest = null
+                when (outcome) {
+                    ImageExportOutcome.COPIED_TO_CLIPBOARD -> onShowFeedback(copiedMsg)
+                    ImageExportOutcome.SAVED -> onShowFeedback(savedMsg)
+                    ImageExportOutcome.FAILED -> onShowFeedback(failedMsg)
+                    ImageExportOutcome.SHARED, ImageExportOutcome.CANCELLED -> Unit
+                }
+            },
+        )
+
         when {
             state.isLoading -> {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -117,15 +140,20 @@ fun WrappedScreen(
             }
 
             else -> {
+                val summary = state.summary!!
                 WrappedStoryPager(
-                    summary = state.summary!!,
+                    summary = summary,
                     palette = state.palette,
                     effectiveReduceMotion = effectiveReduceMotion,
                     autoAdvanceDisabled = autoAdvanceDisabled,
-                    isExporting = isExporting,
+                    isExporting = exportRequest != null,
                     onClose = onClose,
-                    onShareImage = { theme, config -> onShareImage(state.summary!!, theme, config) },
-                    onSaveImage = { theme, config -> onSaveImage(state.summary!!, theme, config) },
+                    onShareImage = { theme, config ->
+                        exportRequest = WrappedExportRequest(summary, theme, config, WrappedExportMode.SHARE)
+                    },
+                    onSaveImage = { theme, config ->
+                        exportRequest = WrappedExportRequest(summary, theme, config, WrappedExportMode.SAVE)
+                    },
                 )
             }
         }

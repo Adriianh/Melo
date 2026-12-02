@@ -140,6 +140,9 @@ internal fun AppOverlaysHost(
             year = year,
             reduceMotion = overlayState.settings.reduceMotion,
             onClose = appState::closeWrapped,
+            onShowFeedback = { msg ->
+                appState.snackbarState.show(msg = msg, vector = Icons.Default.Check)
+            },
         )
     }
 
