@@ -9,8 +9,14 @@ import com.github.adriianh.melo.ui.stats.charts.buildBarChartSummary
 import com.github.adriianh.melo.ui.stats.charts.buildDonutChartSummary
 import com.github.adriianh.melo.ui.stats.charts.buildHeatmapSummary
 import com.github.adriianh.melo.ui.stats.charts.buildHorizontalBarsSummary
+import com.github.adriianh.melo.ui.wrapped.WrappedPalette
+import com.github.adriianh.melo.ui.wrapped.WrappedSummaryConfig
+import com.github.adriianh.melo.ui.wrapped.WrappedSummaryPreset
+import com.github.adriianh.melo.util.AccentPalette
+import com.github.adriianh.melo.util.ColorUtils
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ChartSemanticsTest {
     @Test
@@ -57,5 +63,61 @@ class ChartSemanticsTest {
             )
         val summary = buildHorizontalBarsSummary(items, "Empty") { t, v, c -> "$t $v ($c)" }
         assertEquals("Costa Norte 94 h (2)", summary)
+    }
+
+    @Test
+    fun wrappedPaletteEnforcesMinimum45ContrastOnEveryCard() {
+        val seeds =
+            listOf(
+                AccentPalette(Color(0xFFFF2D55), Color.White, Color(0xFFFF2D55)),
+                AccentPalette(Color(0xFFE5C853), Color.Black, Color(0xFFE5C853)),
+                AccentPalette(Color(0xFF1E3A8A), Color.White, Color(0xFF1E3A8A)),
+                AccentPalette(Color(0xFF888888), Color.Black, Color(0xFF888888)),
+            )
+        seeds.forEach { seed ->
+            val palette = WrappedPalette.fromSeed(seed)
+            palette.allCards().forEach { card ->
+                assertTrue(ColorUtils.contrastRatio(card.onSurface, card.gradientTop) >= 4.5f)
+                assertTrue(ColorUtils.contrastRatio(card.onSurface, card.gradientBottom) >= 4.5f)
+                assertTrue(ColorUtils.contrastRatio(card.accent, card.gradientTop) >= 4.5f)
+                assertTrue(ColorUtils.contrastRatio(card.accent, card.gradientBottom) >= 4.5f)
+            }
+        }
+    }
+
+    @Test
+    fun wrappedSummaryPresetsAndCustomHuesEnforceMinimum45Contrast() {
+        val palette = WrappedPalette.default
+        WrappedSummaryPreset.entries.forEach { preset ->
+            val card = palette.summaryThemeFor(preset, customHue = 210f, customDark = false)
+            assertTrue(ColorUtils.contrastRatio(card.onSurface, card.gradientTop) >= 4.5f)
+            assertTrue(ColorUtils.contrastRatio(card.onSurface, card.gradientBottom) >= 4.5f)
+            assertTrue(ColorUtils.contrastRatio(card.accent, card.gradientTop) >= 4.5f)
+            assertTrue(ColorUtils.contrastRatio(card.accent, card.gradientBottom) >= 4.5f)
+        }
+        listOf(0f, 60f, 120f, 180f, 240f, 300f).forEach { hue ->
+            listOf(false, true).forEach { isDark ->
+                val card = WrappedPalette.fromCustomHue(hue, isDark)
+                assertTrue(ColorUtils.contrastRatio(card.onSurface, card.gradientTop) >= 4.5f)
+                assertTrue(ColorUtils.contrastRatio(card.onSurface, card.gradientBottom) >= 4.5f)
+            }
+        }
+    }
+
+    @Test
+    fun wrappedSummaryConfigPreventsDisablingLastActiveSection() {
+        val singleOnly =
+            WrappedSummaryConfig(
+                showCoverArt = false,
+                showTopArtists = true,
+                showTopSongs = false,
+                showMinutes = false,
+                showTopGenre = false,
+                showPeakHour = false,
+                showMonthlyChart = false,
+            )
+        assertEquals(1, singleOnly.activeSectionCount)
+        assertTrue(!singleOnly.canDisable(singleOnly.showTopArtists))
+        assertTrue(singleOnly.canDisable(singleOnly.showTopSongs))
     }
 }
