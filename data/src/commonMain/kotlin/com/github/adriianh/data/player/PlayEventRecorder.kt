@@ -9,6 +9,11 @@ import com.github.adriianh.core.domain.player.PlaybackState
 import com.github.adriianh.core.domain.repository.PlayEventRepository
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
@@ -24,6 +29,7 @@ import kotlin.uuid.Uuid
  * playing and not buffering, so seeking forward/backward or pausing never inflates `msPlayed`.
  */
 @OptIn(ExperimentalUuidApi::class)
+@Suppress("TooManyFunctions")
 class PlayEventRecorder(
     private val playEventRepository: PlayEventRepository,
     private val getSettingsUseCase: GetSettingsUseCase? = null,
@@ -31,9 +37,12 @@ class PlayEventRecorder(
     private val clock: Clock = Clock.System,
     private val timeZoneProvider: () -> TimeZone = { TimeZone.currentSystemDefault() },
     private val idGenerator: () -> String = { Uuid.random().toString() },
+    private val genreResolver: (suspend (Track) -> String?)? = null,
+    private val enrichmentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     private val mutex = Mutex()
     private var activeSession: ActiveSession? = null
+    private var genreEnrichmentJob: Job? = null
     private var currentSource: PlaySource = PlaySource.OTHER
     private var currentSourceId: String? = null
     private var cachedDeviceId: String? = null
@@ -66,7 +75,8 @@ class PlayEventRecorder(
             val nowMs = now.toEpochMilliseconds()
             val tzOffsetMinutes = timeZoneProvider().offsetAt(now).totalSeconds / SECONDS_PER_MINUTE
             val deviceId = resolveDeviceId()
-            val normalizedArtist = track.artist.trim().lowercase()
+            val primaryArtist = extractPrimaryArtist(track.artist).ifEmpty { track.artist.trim() }
+            val normalizedArtist = primaryArtist.lowercase()
             val normalizedAlbum = track.album.trim().lowercase()
             val session =
                 ActiveSession(
@@ -82,7 +92,7 @@ class PlayEventRecorder(
                     trackTitle = track.title,
                     artworkUrl = track.artworkUrl,
                     artistId = normalizedArtist,
-                    artistName = track.artist,
+                    artistName = primaryArtist,
                     albumId = "$normalizedArtist::$normalizedAlbum",
                     albumTitle = track.album,
                     genre =
@@ -96,8 +106,41 @@ class PlayEventRecorder(
                 )
             activeSession = session
             playEventRepository.upsertOpenEvent(session.toOpenEvent(nowMs))
+            genreEnrichmentJob?.cancel()
+            genreEnrichmentJob =
+                if (session.genre == null && !offline && genreResolver != null) {
+                    launchGenreEnrichment(sessionId = session.id, track = track)
+                } else {
+                    null
+                }
         }
     }
+
+    internal suspend fun awaitGenreEnrichment() {
+        genreEnrichmentJob?.join()
+    }
+
+    private fun launchGenreEnrichment(
+        sessionId: String,
+        track: Track,
+    ): Job =
+        enrichmentScope.launch {
+            val resolved =
+                runCatching { genreResolver?.invoke(track) }
+                    .getOrNull()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: return@launch
+            mutex.withLock {
+                val current = activeSession
+                if (current != null && current.id == sessionId && current.genre == null) {
+                    current.genre = resolved
+                    playEventRepository.upsertOpenEvent(
+                        current.toOpenEvent(clock.now().toEpochMilliseconds()),
+                    )
+                }
+            }
+        }
 
     suspend fun onPlaybackState(state: PlaybackState) {
         mutex.withLock {
@@ -208,7 +251,7 @@ class PlayEventRecorder(
         val artistName: String,
         val albumId: String,
         val albumTitle: String,
-        val genre: String?,
+        var genre: String?,
         var msPlayed: Long,
         var lastPlayingTickUtc: Long?,
         var lastFlushedUtc: Long,
@@ -267,6 +310,19 @@ class PlayEventRecorder(
         const val MAX_TICK_DELTA_MS: Long = 5_000L
         const val PERIODIC_FLUSH_INTERVAL_MS: Long = 10_000L
         private const val SECONDS_PER_MINUTE = 60
+        private val PRIMARY_ARTIST_SPLIT_REGEX =
+            Regex("""\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*""", RegexOption.IGNORE_CASE)
+        private val TRAILING_CONJUNCTION_REGEX =
+            Regex("""\s+(?:y|e|and|with|con|&)$""", RegexOption.IGNORE_CASE)
+
+        internal fun extractPrimaryArtist(rawArtist: String): String =
+            rawArtist
+                .split(PRIMARY_ARTIST_SPLIT_REGEX)
+                .firstOrNull()
+                ?.trim()
+                ?.replace(TRAILING_CONJUNCTION_REGEX, "")
+                ?.trim()
+                .orEmpty()
     }
 }
 

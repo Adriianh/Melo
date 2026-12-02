@@ -130,8 +130,10 @@ internal class InnerTubeDetailsDelegate(
                     id = "piped:${song.id}",
                     title = song.title,
                     artist =
-                        song.artists.firstOrNull()?.name ?: albumItem.artists?.firstOrNull()?.name
-                            ?: "Unknown",
+                        formatArtists(
+                            song.artists,
+                            fallback = formatArtists(albumItem.artists),
+                        ),
                     durationMs = song.duration?.times(1000L) ?: 0L,
                     album = albumItem.title.ifBlank { cleanId },
                     genres = emptyList(),
@@ -208,7 +210,7 @@ internal class InnerTubeDetailsDelegate(
                                     Track(
                                         id = "piped:${item.id}",
                                         title = item.title,
-                                        artist = item.artists.firstOrNull()?.name ?: result.artist.title,
+                                        artist = formatArtists(item.artists, fallback = result.artist.title),
                                         durationMs = item.duration?.times(1000L) ?: 0L,
                                         album = item.album?.name ?: "",
                                         genres = emptyList(),
@@ -264,7 +266,7 @@ internal class InnerTubeDetailsDelegate(
                 Track(
                     id = "piped:${song.id}",
                     title = song.title,
-                    artist = song.artists.firstOrNull()?.name ?: result.artist.title,
+                    artist = formatArtists(song.artists, fallback = result.artist.title),
                     durationMs = song.duration?.times(1000L) ?: 0L,
                     album = song.album?.name ?: "",
                     genres = emptyList(),
@@ -306,7 +308,7 @@ internal class InnerTubeDetailsDelegate(
                 Track(
                     id = "piped:${song.id}",
                     title = song.title,
-                    artist = song.artists.firstOrNull()?.name ?: "Unknown",
+                    artist = formatArtists(song.artists),
                     durationMs = song.duration?.times(1000L) ?: 0L,
                     album = song.album?.name ?: "",
                     genres = emptyList(),

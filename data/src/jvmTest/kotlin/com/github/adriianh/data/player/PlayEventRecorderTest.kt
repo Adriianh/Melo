@@ -11,6 +11,7 @@ import com.github.adriianh.data.local.MeloDatabase
 import com.github.adriianh.data.repository.FakeClock
 import com.github.adriianh.data.repository.PlayEventRepositoryImpl
 import com.github.adriianh.data.repository.createInMemoryDatabase
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.runTest
@@ -60,6 +61,8 @@ class PlayEventRecorderTest {
         initialSettings: Settings = Settings(),
         initialInstant: Instant = Instant.parse("2026-10-15T18:00:00Z"),
         timeZone: TimeZone = TimeZone.of("UTC-6"),
+        genreResolver: (suspend (Track) -> String?)? = null,
+        enrichmentScope: CoroutineScope? = null,
     ): Fixture {
         val db = createInMemoryDatabase()
         val repo = PlayEventRepositoryImpl(db)
@@ -67,14 +70,28 @@ class PlayEventRecorderTest {
         val clock = FakeClock(initialInstant)
         var counter = 0
         val recorder =
-            PlayEventRecorder(
-                playEventRepository = repo,
-                getSettingsUseCase = GetSettingsUseCase(settingsRepo),
-                updateSettingsUseCase = UpdateSettingsUseCase(settingsRepo),
-                clock = clock,
-                timeZoneProvider = { timeZone },
-                idGenerator = { "id-${++counter}" },
-            )
+            if (enrichmentScope != null) {
+                PlayEventRecorder(
+                    playEventRepository = repo,
+                    getSettingsUseCase = GetSettingsUseCase(settingsRepo),
+                    updateSettingsUseCase = UpdateSettingsUseCase(settingsRepo),
+                    clock = clock,
+                    timeZoneProvider = { timeZone },
+                    idGenerator = { "id-${++counter}" },
+                    genreResolver = genreResolver,
+                    enrichmentScope = enrichmentScope,
+                )
+            } else {
+                PlayEventRecorder(
+                    playEventRepository = repo,
+                    getSettingsUseCase = GetSettingsUseCase(settingsRepo),
+                    updateSettingsUseCase = UpdateSettingsUseCase(settingsRepo),
+                    clock = clock,
+                    timeZoneProvider = { timeZone },
+                    idGenerator = { "id-${++counter}" },
+                    genreResolver = genreResolver,
+                )
+            }
         return Fixture(db, repo, settingsRepo, clock, recorder)
     }
 
@@ -306,5 +323,41 @@ class PlayEventRecorderTest {
             assertTrue(fixture.allEvents().isEmpty())
             assertTrue(fixture.allSummaries().isEmpty())
             assertTrue(fixture.recentHistory().isEmpty())
+        }
+
+    @Test
+    fun backgroundGenreResolverPopulatesEmptyTrackGenreBeforeFinalization() =
+        runTest {
+            val fixture =
+                createFixture(
+                    genreResolver = { "Hip-Hop/Rap" },
+                    enrichmentScope = backgroundScope,
+                )
+            val track = sampleTrack(genres = emptyList())
+            fixture.recorder.onTrackStarted(track, offline = false)
+            fixture.recorder.awaitGenreEnrichment()
+            fixture.recorder.onTrackCompleted()
+
+            val event = fixture.allEvents().single()
+            assertEquals("Hip-Hop/Rap", event.genre)
+        }
+
+    @Test
+    fun attributesMultiArtistCollaborationsToPrimaryArtist() =
+        runTest {
+            val fixture = createFixture()
+            val collab = sampleTrack(id = "t1").copy(artist = "Kendrick Lamar, SZA")
+            val staleTrailing = sampleTrack(id = "t2").copy(artist = "Kanye West y")
+
+            fixture.recorder.onTrackStarted(collab, offline = false)
+            fixture.recorder.onTrackCompleted()
+            fixture.recorder.onTrackStarted(staleTrailing, offline = false)
+            fixture.recorder.onTrackCompleted()
+
+            val events = fixture.allEvents()
+            assertEquals("kendrick lamar", events[0].artist_id)
+            assertEquals("Kendrick Lamar", events[0].artist_name)
+            assertEquals("kanye west", events[1].artist_id)
+            assertEquals("Kanye West", events[1].artist_name)
         }
 }

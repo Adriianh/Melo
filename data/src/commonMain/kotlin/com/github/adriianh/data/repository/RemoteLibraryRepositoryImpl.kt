@@ -6,6 +6,7 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.repository.LibraryUpdateEvent
 import com.github.adriianh.core.domain.repository.RemoteLibraryRepository
+import com.github.adriianh.data.provider.music.innertube.formatArtists
 import com.github.adriianh.innertube.YouTube
 import com.github.adriianh.innertube.models.AlbumItem
 import com.github.adriianh.innertube.models.ArtistItem
@@ -55,7 +56,7 @@ class RemoteLibraryRepositoryImpl : RemoteLibraryRepository {
                 Track(
                     id = "piped:${item.id}",
                     title = item.title,
-                    artist = item.artists.firstOrNull()?.name ?: "Unknown",
+                    artist = formatArtists(item.artists),
                     durationMs = item.duration?.times(1000L) ?: 0L,
                     album = item.album?.name ?: "",
                     genres = emptyList(),
@@ -101,7 +102,7 @@ class RemoteLibraryRepositoryImpl : RemoteLibraryRepository {
                             Track(
                                 id = "piped:${item.id}",
                                 title = item.title,
-                                artist = item.artists.firstOrNull()?.name ?: "Unknown",
+                                artist = formatArtists(item.artists),
                                 durationMs = item.duration?.times(1000L) ?: 0L,
                                 album = item.album?.name ?: "",
                                 genres = emptyList(),
