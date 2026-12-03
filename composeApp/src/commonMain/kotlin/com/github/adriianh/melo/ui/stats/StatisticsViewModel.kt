@@ -11,6 +11,7 @@ import com.github.adriianh.core.domain.usecase.stats.GetWrappedSummaryUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -54,13 +55,14 @@ class StatisticsViewModel(
     val uiState: StateFlow<StatisticsUiState> = _uiState.asStateFlow()
 
     init {
-        loadPeriod(StatsPeriod.Year(currentYear))
+        loadPeriod(StatsPeriod.Year(currentYear), showLoading = true)
         refreshWrappedAvailability()
+        observePlayEventUpdates()
     }
 
     fun selectPeriod(period: StatsPeriod) {
         if (_uiState.value.selectedPeriod == period && _uiState.value.snapshot != null) return
-        loadPeriod(period)
+        loadPeriod(period, showLoading = true)
     }
 
     fun selectTimeUnit(unit: StatsTimeUnit) {
@@ -69,12 +71,32 @@ class StatisticsViewModel(
     }
 
     fun refresh() {
-        loadPeriod(_uiState.value.selectedPeriod)
+        loadPeriod(_uiState.value.selectedPeriod, showLoading = true)
         refreshWrappedAvailability()
     }
 
-    private fun loadPeriod(period: StatsPeriod) {
-        _uiState.update { it.copy(selectedPeriod = period, isLoading = true) }
+    private fun observePlayEventUpdates() {
+        viewModelScope.launch {
+            getStatsSnapshotUseCase
+                .observeUpdates()
+                .drop(1)
+                .collect {
+                    loadPeriod(_uiState.value.selectedPeriod, showLoading = false)
+                    refreshWrappedAvailability()
+                }
+        }
+    }
+
+    private fun loadPeriod(
+        period: StatsPeriod,
+        showLoading: Boolean,
+    ) {
+        _uiState.update {
+            it.copy(
+                selectedPeriod = period,
+                isLoading = if (showLoading) true else it.isLoading,
+            )
+        }
         viewModelScope.launch {
             val snapshot = runCatching { getStatsSnapshotUseCase(period, topLimit = TOP_LIMIT) }.getOrNull()
             _uiState.update { state ->

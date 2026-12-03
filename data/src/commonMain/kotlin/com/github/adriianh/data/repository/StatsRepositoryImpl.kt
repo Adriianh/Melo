@@ -1,5 +1,7 @@
 package com.github.adriianh.data.repository
 
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToOne
 import com.github.adriianh.core.domain.model.ArtistStat
 import com.github.adriianh.core.domain.model.ListeningStats
 import com.github.adriianh.core.domain.model.NewVsRepeatArtistsStat
@@ -12,6 +14,9 @@ import com.github.adriianh.core.domain.model.WrappedSummary
 import com.github.adriianh.core.domain.repository.StatsRepository
 import com.github.adriianh.core.util.MeloDispatchers
 import com.github.adriianh.data.local.MeloDatabase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -126,6 +131,14 @@ class StatsRepositoryImpl(
                 computed
             }
         }
+
+    override fun observePlayEventsVersion(): Flow<Long> =
+        queries
+            .selectPlayEventCount()
+            .asFlow()
+            .mapToOne(MeloDispatchers.IO)
+            .distinctUntilChanged()
+            .onEach { invalidateCache() }
 
     override fun invalidateCache() {
         wrappedCache.clear()

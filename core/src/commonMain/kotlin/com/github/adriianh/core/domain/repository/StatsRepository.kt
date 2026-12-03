@@ -6,6 +6,8 @@ import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.TrackStat
 import com.github.adriianh.core.domain.model.WrappedSummary
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** Provides aggregated listening statistics derived from play events. */
 interface StatsRepository {
@@ -27,6 +29,8 @@ interface StatsRepository {
     ): StatsSnapshot
 
     suspend fun getWrappedSummary(year: Int): WrappedSummary?
+
+    fun observePlayEventsVersion(): Flow<Long> = emptyFlow()
 
     fun invalidateCache() = Unit
 }
