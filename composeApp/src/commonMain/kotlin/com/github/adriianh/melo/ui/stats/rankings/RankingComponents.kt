@@ -18,6 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,9 +33,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,18 +48,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,10 +87,13 @@ import com.github.adriianh.melo.resources.rankings_delta_new
 import com.github.adriianh.melo.resources.rankings_delta_new_a11y
 import com.github.adriianh.melo.resources.rankings_delta_same_a11y
 import com.github.adriianh.melo.resources.rankings_delta_up_a11y
+import com.github.adriianh.melo.resources.rankings_plays_count
 import com.github.adriianh.melo.resources.rankings_plays_short
-import com.github.adriianh.melo.resources.rankings_plays_times
 import com.github.adriianh.melo.resources.rankings_podium_a11y
-import com.github.adriianh.melo.resources.rankings_search_placeholder
+import com.github.adriianh.melo.resources.rankings_search_albums
+import com.github.adriianh.melo.resources.rankings_search_artists
+import com.github.adriianh.melo.resources.rankings_search_playlists
+import com.github.adriianh.melo.resources.rankings_search_songs
 import com.github.adriianh.melo.resources.rankings_sort_minutes
 import com.github.adriianh.melo.resources.rankings_sort_plays
 import com.github.adriianh.melo.resources.rankings_tab_albums
@@ -90,6 +106,7 @@ import com.github.adriianh.melo.ui.stats.formatDurationForUnit
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val DeltaUpColor = Color(0xFF4ADE80)
@@ -100,42 +117,123 @@ internal fun RankingTabsRow(
     selectedTab: RankingTab,
     onSelectTab: (RankingTab) -> Unit,
     modifier: Modifier = Modifier,
+    equalWidth: Boolean = false,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RankingTab.entries.forEach { tab ->
-            val isSelected = tab == selectedTab
-            val label = rankingTabLabel(tab)
-            Surface(
-                shape = CircleShape,
-                color = if (isSelected) accent.copy(alpha = 0.14f) else Color.Transparent,
-                border =
-                    BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) accent else MeloColors.glassBorder,
-                    ),
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
                 modifier =
-                    Modifier
-                        .defaultMinSize(minHeight = 44.dp)
-                        .clip(CircleShape)
-                        .semantics {
-                            role = Role.Tab
-                            selected = isSelected
-                        }.clickable { onSelectTab(tab) },
+                    if (equalWidth) {
+                        Modifier.weight(1f)
+                    } else {
+                        Modifier.weight(1f).horizontalScroll(rememberScrollState())
+                    },
+                horizontalArrangement = Arrangement.spacedBy(if (equalWidth) 0.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
+                RankingTab.entries.forEach { tab ->
+                    val isSelected = tab == selectedTab
+                    val label = rankingTabLabel(tab)
+                    Column(
+                        modifier =
+                            Modifier
+                                .let { if (equalWidth) it.weight(1f) else it.width(IntrinsicSize.Max) }
+                                .defaultMinSize(minHeight = 44.dp)
+                                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }.clickable { onSelectTab(tab) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = if (equalWidth) 4.dp else 12.dp, vertical = 11.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MeloType.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) accent else MeloColors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .background(if (isSelected) accent else Color.Transparent),
+                        )
+                    }
+                }
+            }
+            if (trailingContent != null) {
+                Box(modifier = Modifier.padding(start = 12.dp)) {
+                    trailingContent()
+                }
+            }
+        }
+        HorizontalDivider(color = MeloColors.surface2)
+    }
+}
+
+@Composable
+internal fun RankingSortToggle(
+    selectedSort: RankingSort,
+    onSelectSort: (RankingSort) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val timeLabel = stringResource(Res.string.rankings_sort_minutes)
+    val playsLabel = stringResource(Res.string.rankings_sort_plays)
+
+    Surface(
+        shape = CircleShape,
+        color = MeloColors.surface1.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RankingSort.entries.forEach { sort ->
+                val isSelected = sort == selectedSort
+                val label = if (sort == RankingSort.MINUTES) timeLabel else playsLabel
+                Row(
+                    modifier =
+                        Modifier
+                            .defaultMinSize(minHeight = 38.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) accent.copy(alpha = 0.18f) else Color.Transparent)
+                            .semantics { selected = isSelected }
+                            .clickable { onSelectSort(sort) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                     Text(
                         text = label,
                         style = MeloType.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (isSelected) accent else MeloColors.textSecondary,
+                        maxLines = 1,
                     )
                 }
             }
@@ -144,93 +242,26 @@ internal fun RankingTabsRow(
 }
 
 @Composable
-internal fun RankingSortToggle(
-    selectedSort: RankingSort,
-    onSelectSort: (RankingSort) -> Unit,
-    compact: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val minutesLabel = stringResource(Res.string.rankings_sort_minutes)
-    val playsLabel = stringResource(Res.string.rankings_sort_plays)
-    if (compact) {
-        val nextSort = if (selectedSort == RankingSort.MINUTES) RankingSort.PLAYS else RankingSort.MINUTES
-        val currentLabel = if (selectedSort == RankingSort.MINUTES) minutesLabel else playsLabel
-        Surface(
-            shape = CircleShape,
-            color = MeloColors.surface1,
-            border = BorderStroke(1.dp, MeloColors.glassBorder),
-            modifier =
-                modifier
-                    .defaultMinSize(minHeight = 44.dp)
-                    .clip(CircleShape)
-                    .clickable { onSelectSort(nextSort) },
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.SwapVert,
-                    contentDescription = null,
-                    tint = MeloColors.textSecondary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = currentLabel,
-                    style = MeloType.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MeloColors.textPrimary,
-                )
-            }
-        }
-    } else {
-        Surface(
-            shape = CircleShape,
-            color = MeloColors.surface1,
-            border = BorderStroke(1.dp, MeloColors.glassBorder),
-            modifier = modifier,
-        ) {
-            Row(
-                modifier = Modifier.padding(3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RankingSort.entries.forEach { sort ->
-                    val isSelected = sort == selectedSort
-                    val label = if (sort == RankingSort.MINUTES) minutesLabel else playsLabel
-                    Box(
-                        modifier =
-                            Modifier
-                                .defaultMinSize(minHeight = 38.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) MeloColors.surface2 else Color.Transparent)
-                                .semantics { selected = isSelected }
-                                .clickable { onSelectSort(sort) }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = MeloType.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isSelected) MeloColors.textPrimary else MeloColors.textSecondary,
-                        )
-                    }
-                }
-            }
-        }
+internal fun rankingSearchPlaceholder(tab: RankingTab): String =
+    when (tab) {
+        RankingTab.SONGS -> stringResource(Res.string.rankings_search_songs)
+        RankingTab.ALBUMS -> stringResource(Res.string.rankings_search_albums)
+        RankingTab.ARTISTS -> stringResource(Res.string.rankings_search_artists)
+        RankingTab.PLAYLISTS -> stringResource(Res.string.rankings_search_playlists)
     }
-}
 
 @Composable
 internal fun RankingSearchBar(
     query: String,
+    placeholder: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    onCollapse: (() -> Unit)? = null,
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MeloColors.surface1,
+        color = MeloColors.surface1.copy(alpha = 0.85f),
         border = BorderStroke(1.dp, MeloColors.glassBorder),
         modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
     ) {
@@ -248,25 +279,44 @@ internal fun RankingSearchBar(
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
                     Text(
-                        text = stringResource(Res.string.rankings_search_placeholder),
+                        text = placeholder,
                         style = MeloType.body,
                         color = MeloColors.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                val fieldModifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
+                        .semantics { contentDescription = placeholder }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                                if (query.isNotEmpty()) onQueryChange("")
+                                onCollapse?.invoke()
+                                true
+                            } else {
+                                false
+                            }
+                        }
                 BasicTextField(
                     value = query,
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = MeloType.body.copy(color = MeloColors.textPrimary),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = fieldModifier,
                 )
             }
-            if (query.isNotEmpty()) {
+            if (query.isNotEmpty() || onCollapse != null) {
                 IconButton(
-                    onClick = { onQueryChange("") },
+                    onClick = {
+                        if (query.isNotEmpty()) {
+                            onQueryChange("")
+                        }
+                        onCollapse?.invoke()
+                    },
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
@@ -285,6 +335,7 @@ internal fun RankingSearchBar(
 internal fun RankingPodium(
     topThree: List<RankingEntry>,
     tab: RankingTab,
+    sort: RankingSort,
     artistAvatars: Map<String, String>,
     selectedEntityId: String?,
     compact: Boolean,
@@ -315,6 +366,7 @@ internal fun RankingPodium(
         PodiumCard(
             entry = second,
             tab = tab,
+            sort = sort,
             artworkUrl = resolveEntryArtwork(second, tab, artistAvatars),
             isWinner = false,
             isSelected = second.entityId == selectedEntityId,
@@ -325,6 +377,7 @@ internal fun RankingPodium(
         PodiumCard(
             entry = first,
             tab = tab,
+            sort = sort,
             artworkUrl = resolveEntryArtwork(first, tab, artistAvatars),
             isWinner = true,
             isSelected = first.entityId == selectedEntityId,
@@ -335,6 +388,7 @@ internal fun RankingPodium(
         PodiumCard(
             entry = third,
             tab = tab,
+            sort = sort,
             artworkUrl = resolveEntryArtwork(third, tab, artistAvatars),
             isWinner = false,
             isSelected = third.entityId == selectedEntityId,
@@ -400,6 +454,7 @@ private fun rememberPodiumStyle(
 private fun PodiumCard(
     entry: RankingEntry,
     tab: RankingTab,
+    sort: RankingSort,
     artworkUrl: String?,
     isWinner: Boolean,
     isSelected: Boolean,
@@ -411,8 +466,10 @@ private fun PodiumCard(
     val deletedFallback = stringResource(Res.string.rankings_deleted_playlist)
     val title = entry.displayTitle(deletedFallback)
     val durationText = formatDurationForUnit(entry.totalMs, StatsTimeUnit.AUTO)
-    val playsText = stringResource(Res.string.rankings_plays_times, entry.playCount)
-    val metaText = if (compact) durationText else "$durationText · $playsText"
+    val playsText = pluralStringResource(Res.plurals.rankings_plays_count, entry.playCount, entry.playCount)
+    val primaryMetric = if (sort == RankingSort.PLAYS) playsText else durationText
+    val secondaryMetric = if (sort == RankingSort.PLAYS) durationText else playsText
+    val metaText = if (compact) primaryMetric else "$primaryMetric · $secondaryMetric"
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -480,6 +537,7 @@ private fun PodiumCard(
 internal fun RankingListRow(
     entry: RankingEntry,
     tab: RankingTab,
+    sort: RankingSort,
     artworkUrl: String?,
     maxShareFraction: Float,
     isSelected: Boolean,
@@ -487,12 +545,24 @@ internal fun RankingListRow(
     reduceMotion: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    highlightQuery: String = "",
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val deletedFallback = stringResource(Res.string.rankings_deleted_playlist)
     val title = entry.displayTitle(deletedFallback)
     val durationText = formatDurationForUnit(entry.totalMs, StatsTimeUnit.AUTO)
     val playsShort = stringResource(Res.string.rankings_plays_short, entry.playCount)
+    val playsFull = pluralStringResource(Res.plurals.rankings_plays_count, entry.playCount, entry.playCount)
+    val primaryMetric = if (sort == RankingSort.PLAYS) playsFull else durationText
+    val secondaryMetric = if (sort == RankingSort.PLAYS) durationText else playsShort
+    val highlightedTitle =
+        remember(title, highlightQuery, accent) {
+            buildHighlightedText(title, highlightQuery, accent)
+        }
+    val highlightedSubtitle =
+        remember(entry.subtitle, highlightQuery, accent) {
+            buildHighlightedText(entry.subtitle, highlightQuery, accent)
+        }
     val barTarget =
         if (maxShareFraction > 0f) {
             (entry.shareFraction / maxShareFraction).coerceIn(0.04f, 1f)
@@ -540,25 +610,35 @@ internal fun RankingListRow(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = title,
-                    style = MeloType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MeloColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (entry.isDeleted) {
-                    DeletedPlaylistChip()
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = highlightedTitle,
+                        style = MeloType.body,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MeloColors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (entry.isDeleted) {
+                        DeletedPlaylistChip()
+                    }
+                }
+                if (compact && entry.delta != RankDelta.None) {
+                    RankDeltaBadge(delta = entry.delta)
                 }
             }
             if (entry.subtitle.isNotBlank()) {
                 Text(
-                    text = entry.subtitle,
+                    text = highlightedSubtitle,
                     style = MeloType.labelSmall,
                     color = MeloColors.textSecondary,
                     maxLines = 1,
@@ -572,37 +652,71 @@ internal fun RankingListRow(
         if (!compact) {
             ShareBar(fraction = barFraction, accent = accent, modifier = Modifier.width(96.dp).height(5.dp))
             Text(
-                text = playsShort,
+                text = secondaryMetric,
                 style = MeloType.labelSmall,
                 color = MeloColors.textMuted,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(44.dp),
+                modifier = Modifier.width(56.dp),
             )
             Text(
-                text = durationText,
+                text = primaryMetric,
                 style = MeloType.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MeloColors.textPrimary,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(74.dp),
+                modifier = Modifier.width(78.dp),
             )
         } else {
-            if (entry.delta != RankDelta.None) {
-                RankDeltaBadge(delta = entry.delta)
-            }
-            Column(horizontalAlignment = Alignment.End) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.padding(start = 4.dp),
+            ) {
                 Text(
-                    text = durationText,
+                    text = primaryMetric,
                     style = MeloType.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MeloColors.textPrimary,
                 )
                 Text(
-                    text = playsShort,
+                    text = secondaryMetric,
                     style = MeloType.labelSmall,
                     color = MeloColors.textMuted,
                 )
             }
+        }
+    }
+}
+
+internal fun buildHighlightedText(
+    text: String,
+    query: String,
+    highlightColor: Color,
+): AnnotatedString {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty() || text.isEmpty()) return AnnotatedString(text)
+    val lowerText = text.lowercase()
+    val lowerQuery = trimmed.lowercase()
+    return buildAnnotatedString {
+        var cursor = 0
+        while (cursor < text.length) {
+            val matchIndex = lowerText.indexOf(lowerQuery, startIndex = cursor)
+            if (matchIndex < 0) {
+                append(text.substring(cursor))
+                break
+            }
+            if (matchIndex > cursor) {
+                append(text.substring(cursor, matchIndex))
+            }
+            withStyle(
+                SpanStyle(
+                    color = highlightColor,
+                    fontWeight = FontWeight.Bold,
+                    background = highlightColor.copy(alpha = 0.16f),
+                ),
+            ) {
+                append(text.substring(matchIndex, matchIndex + trimmed.length))
+            }
+            cursor = matchIndex + trimmed.length
         }
     }
 }
