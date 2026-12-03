@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.RankingEntry
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.StatsDefaultPeriod
 import com.github.adriianh.core.domain.model.StatsPeriod
@@ -53,7 +53,6 @@ import com.github.adriianh.melo.resources.a11y_back
 import com.github.adriianh.melo.resources.stats_card_genres
 import com.github.adriianh.melo.resources.stats_card_heatmap
 import com.github.adriianh.melo.resources.stats_card_monthly_time
-import com.github.adriianh.melo.resources.stats_card_top_artists
 import com.github.adriianh.melo.resources.stats_chart_empty
 import com.github.adriianh.melo.resources.stats_favorite_hour
 import com.github.adriianh.melo.resources.stats_genre_other
@@ -70,12 +69,10 @@ import com.github.adriianh.melo.resources.stats_months_initials
 import com.github.adriianh.melo.resources.stats_summary_bar_peak
 import com.github.adriianh.melo.resources.stats_summary_donut_top
 import com.github.adriianh.melo.resources.stats_summary_heatmap_peak
-import com.github.adriianh.melo.resources.stats_summary_top_artist
 import com.github.adriianh.melo.resources.stats_title
 import com.github.adriianh.melo.resources.stats_unit_days
 import com.github.adriianh.melo.resources.stats_unit_hours
 import com.github.adriianh.melo.resources.stats_unit_minutes
-import com.github.adriianh.melo.resources.stats_view_all
 import com.github.adriianh.melo.resources.stats_weekdays_short
 import com.github.adriianh.melo.ui.stats.charts.BarChart
 import com.github.adriianh.melo.ui.stats.charts.BarDatum
@@ -83,12 +80,9 @@ import com.github.adriianh.melo.ui.stats.charts.DonutChart
 import com.github.adriianh.melo.ui.stats.charts.DonutSlice
 import com.github.adriianh.melo.ui.stats.charts.HeatmapDatum
 import com.github.adriianh.melo.ui.stats.charts.HeatmapGrid
-import com.github.adriianh.melo.ui.stats.charts.HorizontalBarDatum
-import com.github.adriianh.melo.ui.stats.charts.HorizontalBars
 import com.github.adriianh.melo.ui.stats.charts.buildBarChartSummary
 import com.github.adriianh.melo.ui.stats.charts.buildDonutChartSummary
 import com.github.adriianh.melo.ui.stats.charts.buildHeatmapSummary
-import com.github.adriianh.melo.ui.stats.charts.buildHorizontalBarsSummary
 import com.github.adriianh.melo.ui.stats.charts.statsChartPalette
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -104,6 +98,14 @@ fun StatisticsScreen(
     onBack: () -> Unit,
     onOpenWrapped: (Int) -> Unit,
     onOpenRankings: (RankingTab, StatsPeriod) -> Unit = { _, _ -> },
+    onOpenDetail: (
+        tab: RankingTab,
+        entityId: String,
+        title: String,
+        subtitle: String,
+        artworkUrl: String?,
+        period: StatsPeriod,
+    ) -> Unit = { _, _, _, _, _, _ -> },
     defaultPeriod: StatsDefaultPeriod = StatsDefaultPeriod.CURRENT_YEAR,
     showBackButton: Boolean = true,
     reduceMotion: Boolean = false,
@@ -178,12 +180,14 @@ fun StatisticsScreen(
                 else -> {
                     StatisticsDashboardContent(
                         snapshot = state.snapshot!!,
+                        topPlaylists = state.topPlaylists,
                         isDesktop = isDesktop,
                         reduceMotion = reduceMotion,
                         timeUnit = state.selectedTimeUnit,
                         onSelectTimeUnit = viewModel::selectTimeUnit,
                         artistAvatars = state.artistAvatars,
                         onOpenRankings = onOpenRankings,
+                        onOpenDetail = onOpenDetail,
                     )
                 }
             }
@@ -243,12 +247,21 @@ internal fun StatisticsHeader(
 @Composable
 internal fun StatisticsDashboardContent(
     snapshot: StatsSnapshot,
+    topPlaylists: List<RankingEntry> = emptyList(),
     isDesktop: Boolean,
     reduceMotion: Boolean,
     timeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
     onSelectTimeUnit: (StatsTimeUnit) -> Unit = {},
     artistAvatars: Map<String, String> = emptyMap(),
     onOpenRankings: (RankingTab, StatsPeriod) -> Unit = { _, _ -> },
+    onOpenDetail: (
+        tab: RankingTab,
+        entityId: String,
+        title: String,
+        subtitle: String,
+        artworkUrl: String?,
+        period: StatsPeriod,
+    ) -> Unit = { _, _, _, _, _, _ -> },
 ) {
     KpiTilesSection(
         snapshot = snapshot,
@@ -257,31 +270,24 @@ internal fun StatisticsDashboardContent(
         timeUnit = timeUnit,
     )
 
+    MostListenedSection(
+        snapshot = snapshot,
+        topPlaylists = topPlaylists,
+        artistAvatars = artistAvatars,
+        timeUnit = timeUnit,
+        isDesktop = isDesktop,
+        onOpenRankings = onOpenRankings,
+        onOpenDetail = onOpenDetail,
+    )
+
     if (isDesktop) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            MonthlyBarsCard(
-                snapshot = snapshot,
-                timeUnit = timeUnit,
-                onSelectTimeUnit = onSelectTimeUnit,
-                showValueLabels = true,
-                fillAvailableHeight = true,
-                reduceMotion = reduceMotion,
-                modifier = Modifier.weight(1.25f).fillMaxHeight(),
-            )
-            TopArtistsCard(
-                snapshot = snapshot,
-                timeUnit = timeUnit,
-                onSelectTimeUnit = onSelectTimeUnit,
-                artistAvatars = artistAvatars,
-                showRank = true,
-                reduceMotion = reduceMotion,
-                onViewAll = { onOpenRankings(RankingTab.ARTISTS, snapshot.period) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
-        }
+        MonthlyBarsCard(
+            snapshot = snapshot,
+            timeUnit = timeUnit,
+            onSelectTimeUnit = onSelectTimeUnit,
+            showValueLabels = true,
+            reduceMotion = reduceMotion,
+        )
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -308,15 +314,6 @@ internal fun StatisticsDashboardContent(
             onSelectTimeUnit = onSelectTimeUnit,
             showValueLabels = false,
             reduceMotion = reduceMotion,
-        )
-        TopArtistsCard(
-            snapshot = snapshot,
-            timeUnit = timeUnit,
-            onSelectTimeUnit = onSelectTimeUnit,
-            artistAvatars = artistAvatars,
-            showRank = false,
-            reduceMotion = reduceMotion,
-            onViewAll = { onOpenRankings(RankingTab.ARTISTS, snapshot.period) },
         )
         HeatmapCard(
             snapshot = snapshot,
@@ -417,29 +414,29 @@ private fun KpiTilesSection(
 
     if (isDesktop) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            tile1(Modifier.weight(1f))
-            tile2(Modifier.weight(1f))
-            tile3(Modifier.weight(1f))
-            tile4(Modifier.weight(1f))
+            tile1(Modifier.weight(1f).fillMaxHeight())
+            tile2(Modifier.weight(1f).fillMaxHeight())
+            tile3(Modifier.weight(1f).fillMaxHeight())
+            tile4(Modifier.weight(1f).fillMaxHeight())
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                tile1(Modifier.weight(1f))
-                tile2(Modifier.weight(1f))
+                tile1(Modifier.weight(1f).fillMaxHeight())
+                tile2(Modifier.weight(1f).fillMaxHeight())
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                tile3(Modifier.weight(1f))
-                tile4(Modifier.weight(1f))
+                tile3(Modifier.weight(1f).fillMaxHeight())
+                tile4(Modifier.weight(1f).fillMaxHeight())
             }
         }
     }
@@ -531,85 +528,6 @@ private fun MonthlyBarsCard(
             modifier = if (fillAvailableHeight) Modifier.weight(1f) else Modifier,
             fillAvailableHeight = fillAvailableHeight,
             showValueLabels = showValueLabels,
-            reduceMotion = reduceMotion,
-            showDataTableFallback = showTable,
-        )
-    }
-}
-
-@Composable
-private fun TopArtistsCard(
-    snapshot: StatsSnapshot,
-    timeUnit: StatsTimeUnit,
-    onSelectTimeUnit: (StatsTimeUnit) -> Unit,
-    artistAvatars: Map<String, String>,
-    showRank: Boolean,
-    reduceMotion: Boolean,
-    onViewAll: () -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    var showTable by remember { mutableStateOf(false) }
-    val accent = MaterialTheme.colorScheme.primary
-    val palette = remember(accent) { statsChartPalette(accent) }
-    val emptyText = stringResource(Res.string.stats_chart_empty)
-    val topTemplate = stringResource(Res.string.stats_summary_top_artist, "__T__", "__V__", 0)
-
-    val items =
-        remember(snapshot.topArtistsByMinutes, palette, timeUnit, artistAvatars) {
-            val maxMs = snapshot.topArtistsByMinutes.maxOfOrNull { it.totalMs }?.coerceAtLeast(1L) ?: 1L
-            snapshot.topArtistsByMinutes.take(5).mapIndexed { index, artist ->
-                HorizontalBarDatum(
-                    rank = index + 1,
-                    title = artist.artist,
-                    valueLabel = formatDurationForUnit(artist.totalMs, timeUnit),
-                    fraction = artist.totalMs.toFloat() / maxMs.toFloat(),
-                    artworkUrl = artistAvatars[artist.artist] ?: artist.artworkUrl,
-                    fallbackColor = palette[index % palette.size],
-                )
-            }
-        }
-    val summary =
-        remember(items, emptyText, topTemplate) {
-            buildHorizontalBarsSummary(items, emptyText) { t, v, c ->
-                topTemplate.replace("__T__", t).replace("__V__", v).replace("0", c.toString())
-            }
-        }
-
-    StatsChartCard(
-        title = stringResource(Res.string.stats_card_top_artists),
-        headerAction = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                TextButton(
-                    onClick = onViewAll,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.stats_view_all),
-                        style = MeloType.labelMedium,
-                        color = accent,
-                    )
-                }
-                TimeUnitSelectorDropdown(
-                    selected = timeUnit,
-                    onSelect = onSelectTimeUnit,
-                )
-            }
-        },
-        showDataTable = showTable,
-        onToggleDataTable = { showTable = !showTable },
-        modifier = modifier,
-    ) {
-        HorizontalBars(
-            items = items,
-            barTrackColor = MeloColors.surface2,
-            barFillColor = accent,
-            titleColor = MeloColors.textPrimary,
-            valueColor = MeloColors.textSecondary,
-            summaryDescription = summary,
-            showRank = showRank,
             reduceMotion = reduceMotion,
             showDataTableFallback = showTable,
         )

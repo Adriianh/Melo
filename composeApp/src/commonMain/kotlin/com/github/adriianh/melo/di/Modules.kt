@@ -318,6 +318,7 @@ val viewModelModule =
             StatisticsViewModel(
                 getStatsSnapshotUseCase = get(),
                 getWrappedSummaryUseCase = get(),
+                getRankingUseCase = get(),
                 dateProvider = { currentStatsDate(get()) },
             )
         }

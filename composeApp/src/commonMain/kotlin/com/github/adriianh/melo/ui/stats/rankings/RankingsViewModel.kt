@@ -101,9 +101,17 @@ class RankingsViewModel(
         searchQuery: String = "",
         selectedEntityId: String? = null,
     ) {
-        if (initialized) return
-        initialized = true
         val targetPeriod = period ?: defaultPeriod
+        val current = _uiState.value
+        val sameFilters =
+            current.selectedTab == tab &&
+                current.selectedPeriod == targetPeriod &&
+                current.selectedSort == sort
+        val sameContext =
+            current.searchQuery == searchQuery &&
+                current.selectedEntityId == selectedEntityId
+        if (initialized && sameFilters && sameContext) return
+        initialized = true
         _uiState.update {
             it.copy(
                 selectedTab = tab,

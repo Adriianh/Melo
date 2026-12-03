@@ -1428,4 +1428,17 @@
     <string name="settings_rankings_open_detail_title">Abrir panel de vista previa en rankings</string>
     <string name="settings_rankings_open_detail_desc">En pantallas anchas, abre automáticamente el panel de resumen al entrar en rankings.</string>
     <string name="settings_kw_rankings_open_detail">ranking panel vista previa detalle escritorio abrir automático</string>
+    <string name="stats_most_listened_title">Tus más escuchados</string>
+    <string name="stats_most_listened_subtitle">Toca una tarjeta para ver el ranking completo</string>
+    <string name="stats_top_songs_title">Top canciones</string>
+    <string name="stats_top_artists_title">Top artistas</string>
+    <string name="stats_top_albums_title">Top álbumes</string>
+    <string name="stats_top_playlists_title">Top playlists</string>
+    <string name="stats_top_card_empty">Sin datos en este periodo</string>
+    <string name="stats_strip_plays_and_time">%1$s reproducciones · %2$s</string>
+    <string name="stats_strip_time_listened">%1$s escuchados</string>
+    <string name="stats_strip_rank_artists">N.º %1$d en tus artistas</string>
+    <string name="stats_strip_rank_albums">N.º %1$d en tus álbumes</string>
+    <string name="stats_strip_rank_playlists">N.º %1$d en playlists</string>
+    <string name="stats_detail_action_view_in_ranking">Ver en el ranking</string>
 </resources>

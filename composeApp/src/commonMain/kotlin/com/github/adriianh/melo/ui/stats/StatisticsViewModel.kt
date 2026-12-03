@@ -3,6 +3,9 @@ package com.github.adriianh.melo.ui.stats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.RankingEntry
+import com.github.adriianh.core.domain.model.RankingSort
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.StatsDateRange
 import com.github.adriianh.core.domain.model.StatsDefaultPeriod
 import com.github.adriianh.core.domain.model.StatsPeriod
@@ -12,6 +15,7 @@ import com.github.adriianh.core.domain.model.canShiftForward
 import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.core.domain.model.resolveDisplayRange
 import com.github.adriianh.core.domain.model.shiftBy
+import com.github.adriianh.core.domain.usecase.stats.GetRankingUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetStatsSnapshotUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetWrappedSummaryUseCase
 import kotlinx.coroutines.async
@@ -39,6 +43,7 @@ data class StatisticsUiState(
     val canStepForward: Boolean = false,
     val selectedTimeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
     val snapshot: StatsSnapshot? = null,
+    val topPlaylists: List<RankingEntry> = emptyList(),
     val artistAvatars: Map<String, String> = emptyMap(),
     val isLoading: Boolean = true,
     val isLowData: Boolean = false,
@@ -51,6 +56,7 @@ data class StatisticsUiState(
 class StatisticsViewModel(
     private val getStatsSnapshotUseCase: GetStatsSnapshotUseCase,
     private val getWrappedSummaryUseCase: GetWrappedSummaryUseCase,
+    private val getRankingUseCase: GetRankingUseCase? = null,
     dateProvider: () -> CurrentStatsDate = { currentStatsDate() },
 ) : ViewModel() {
     private val currentDate = dateProvider()
@@ -148,13 +154,30 @@ class StatisticsViewModel(
             )
         }
         viewModelScope.launch {
-            val snapshot = runCatching { getStatsSnapshotUseCase(period, topLimit = TOP_LIMIT) }.getOrNull()
+            val snapshotDeferred =
+                async { runCatching { getStatsSnapshotUseCase(period, topLimit = TOP_LIMIT) }.getOrNull() }
+            val playlistsDeferred =
+                async {
+                    runCatching {
+                        getRankingUseCase
+                            ?.invoke(
+                                tab = RankingTab.PLAYLISTS,
+                                period = period,
+                                sort = RankingSort.MINUTES,
+                            )?.entries
+                            ?.take(TOP_PREVIEW_LIMIT)
+                            .orEmpty()
+                    }.getOrDefault(emptyList())
+                }
+            val snapshot = snapshotDeferred.await()
+            val topPlaylists = playlistsDeferred.await()
             val playCount = snapshot?.playCount ?: 0
             val isExplicitHistoricalOrCustom =
                 period is StatsPeriod.Custom || (period is StatsPeriod.Year && period.year < currentYear)
             _uiState.update { state ->
                 state.copy(
                     snapshot = snapshot,
+                    topPlaylists = topPlaylists,
                     isLoading = false,
                     isEmptyPeriod = isExplicitHistoricalOrCustom && playCount == 0,
                     isLowData = !isExplicitHistoricalOrCustom && playCount < MIN_STATS_PLAYS,
@@ -207,5 +230,6 @@ class StatisticsViewModel(
     companion object {
         const val MIN_STATS_PLAYS: Int = 20
         private const val TOP_LIMIT = 5
+        private const val TOP_PREVIEW_LIMIT = 3
     }
 }
