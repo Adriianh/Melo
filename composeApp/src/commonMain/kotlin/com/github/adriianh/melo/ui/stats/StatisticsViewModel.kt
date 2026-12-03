@@ -14,9 +14,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class StatsTimeUnit {
+    AUTO,
+    MINUTES,
+    HOURS,
+    DAYS,
+}
+
 data class StatisticsUiState(
     val selectedPeriod: StatsPeriod,
     val availablePeriods: List<StatsPeriod>,
+    val selectedTimeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
     val snapshot: StatsSnapshot? = null,
     val isLoading: Boolean = true,
     val isLowData: Boolean = false,
@@ -53,6 +61,11 @@ class StatisticsViewModel(
     fun selectPeriod(period: StatsPeriod) {
         if (_uiState.value.selectedPeriod == period && _uiState.value.snapshot != null) return
         loadPeriod(period)
+    }
+
+    fun selectTimeUnit(unit: StatsTimeUnit) {
+        if (_uiState.value.selectedTimeUnit == unit) return
+        _uiState.update { it.copy(selectedTimeUnit = unit) }
     }
 
     fun refresh() {
