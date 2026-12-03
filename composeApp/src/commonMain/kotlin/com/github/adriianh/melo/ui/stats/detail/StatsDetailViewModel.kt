@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.github.adriianh.core.domain.model.AlbumStatsDetail
 import com.github.adriianh.core.domain.model.ArtistStatsDetail
 import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.Playlist
 import com.github.adriianh.core.domain.model.PlaylistStatsDetail
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.SongStatsDetail
@@ -47,6 +48,7 @@ sealed interface StatsDetailContent {
 
     data class Playlist(
         val detail: PlaylistStatsDetail,
+        val localPlaylist: com.github.adriianh.core.domain.model.Playlist? = null,
     ) : StatsDetailContent
 }
 
@@ -222,20 +224,22 @@ class StatsDetailViewModel(
         period: StatsPeriod,
     ): StatsDetailContent.Playlist? {
         val localId = playlistId.removePrefix("local:").toLongOrNull()
+        val matchedLocal: Playlist?
         val localTracks: List<Track>?
         val isLocalEditable: Boolean
         if (localId != null && playlistRepository != null) {
             val allLocal = playlistRepository.getPlaylists().firstOrNull().orEmpty()
-            val exists = allLocal.any { it.id == localId }
+            matchedLocal = allLocal.firstOrNull { it.id == localId }
             localTracks =
-                if (exists) {
+                if (matchedLocal != null) {
                     playlistRepository.getPlaylistTracks(localId).firstOrNull().orEmpty()
                 } else {
                     null
                 }
-            isLocalEditable = exists
+            isLocalEditable = matchedLocal != null
         } else {
-            localTracks = null
+            matchedLocal = null
+            localTracks = emptyList()
             isLocalEditable = false
         }
         return getPlaylistStatsDetailUseCase(
@@ -243,7 +247,7 @@ class StatsDetailViewModel(
             period = period,
             currentPlaylistTracks = localTracks,
             isLocalEditable = isLocalEditable,
-        )?.let { StatsDetailContent.Playlist(it) }
+        )?.let { StatsDetailContent.Playlist(detail = it, localPlaylist = matchedLocal) }
     }
 
     private fun resolveArtworkTint(url: String?) {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,16 +40,18 @@ import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.resources.rankings_deleted_playlist
 import com.github.adriianh.melo.resources.stats_detail_artist_albums_count
 import com.github.adriianh.melo.resources.stats_detail_artist_discovered_in
 import com.github.adriianh.melo.resources.stats_detail_artist_songs_count
 import com.github.adriianh.melo.resources.stats_detail_no_data
-import com.github.adriianh.melo.resources.stats_detail_placeholder_body
+import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
 import com.github.adriianh.melo.ui.stats.DateRangeStepper
 import com.github.adriianh.melo.ui.stats.PeriodSelectorBar
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -68,6 +71,10 @@ fun StatsDetailScreen(
     onOpenTrackStats: ((Track, StatsPeriod) -> Unit)? = null,
     onOpenAlbumStats: ((ArtistAlbumStat, String, StatsPeriod) -> Unit)? = null,
     onOpenAlbum: ((title: String, artist: String, artworkUrl: String?) -> Unit)? = null,
+    onOpenPlaylist: ((playlistId: String, title: String, artworkUrl: String?) -> Unit)? = null,
+    onReviewNeverListened: (
+        (playlistId: String, title: String, artworkUrl: String?, trackIds: Set<String>) -> Unit
+    )? = null,
     reduceMotion: Boolean = false,
     paddingValues: PaddingValues = PaddingValues(),
     viewModel: StatsDetailViewModel = koinViewModel(),
@@ -89,7 +96,12 @@ fun StatsDetailScreen(
     val deletedFallback = stringResource(Res.string.rankings_deleted_playlist)
     val artistSubtitle =
         (state.content as? StatsDetailContent.Artist)?.detail?.let { formatArtistSubtitle(it) }
-    val (resolvedTitle, resolvedSubtitle) = resolveDetailHeaderMeta(state, deletedFallback, artistSubtitle)
+    val playlistSubtitle =
+        (state.content as? StatsDetailContent.Playlist)?.detail?.takeIf { it.totalPlaylistTracks > 0 }?.let {
+            pluralStringResource(Res.plurals.playlist_track_count, it.totalPlaylistTracks, it.totalPlaylistTracks)
+        }
+    val (resolvedTitle, resolvedSubtitle) =
+        resolveDetailHeaderMeta(state, deletedFallback, artistSubtitle, playlistSubtitle)
 
     BoxWithConstraints(
         modifier =
@@ -121,6 +133,7 @@ fun StatsDetailScreen(
                         .padding(horizontal = horizontalPad, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                val localPlaylist = (state.content as? StatsDetailContent.Playlist)?.localPlaylist
                 StatsDetailHeader(
                     type = state.type,
                     title = resolvedTitle,
@@ -141,6 +154,22 @@ fun StatsDetailScreen(
                             onResetPeriod = viewModel::resetPeriod,
                         )
                     },
+                    customArtwork =
+                        localPlaylist?.let { local ->
+                            { artModifier ->
+                                PlaylistIdentityCover(
+                                    title = resolvedTitle,
+                                    artworks = local.artworks,
+                                    coverMode = local.coverMode,
+                                    coverUri = local.coverUri,
+                                    accent = local.accent,
+                                    icon = local.icon,
+                                    shape = RoundedCornerShape(16.dp),
+                                    glyphSize = if (isDesktop) 42.dp else 32.dp,
+                                    modifier = artModifier,
+                                )
+                            }
+                        },
                 )
 
                 val currentArtistName =
@@ -159,6 +188,8 @@ fun StatsDetailScreen(
                             { album -> handler(album, currentArtistName, state.selectedPeriod) }
                         },
                     onOpenAlbum = onOpenAlbum,
+                    onOpenPlaylist = onOpenPlaylist,
+                    onReviewNeverListened = onReviewNeverListened,
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -222,6 +253,7 @@ private fun resolveDetailHeaderMeta(
     state: StatsDetailUiState,
     deletedFallback: String,
     artistSubtitle: String?,
+    playlistSubtitle: String?,
 ): Pair<String, String> =
     when (val content = state.content) {
         is StatsDetailContent.Song -> {
@@ -244,7 +276,7 @@ private fun resolveDetailHeaderMeta(
                 content.detail.playlistName?.takeIf { it.isNotBlank() }
                     ?: state.fallbackTitle.takeIf { it.isNotBlank() }
                     ?: deletedFallback
-            title to ""
+            title to playlistSubtitle.orEmpty()
         }
 
         null -> state.fallbackTitle.ifBlank { deletedFallback } to state.fallbackSubtitle
@@ -261,6 +293,10 @@ internal fun StatsDetailBody(
     onOpenTrackStats: ((Track) -> Unit)? = null,
     onOpenAlbumStats: ((ArtistAlbumStat) -> Unit)? = null,
     onOpenAlbum: ((title: String, artist: String, artworkUrl: String?) -> Unit)? = null,
+    onOpenPlaylist: ((playlistId: String, title: String, artworkUrl: String?) -> Unit)? = null,
+    onReviewNeverListened: (
+        (playlistId: String, title: String, artworkUrl: String?, trackIds: Set<String>) -> Unit
+    )? = null,
 ) {
     val content = state.content
     when {
@@ -318,15 +354,15 @@ internal fun StatsDetailBody(
             )
 
         content is StatsDetailContent.Playlist ->
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(Res.string.stats_detail_placeholder_body),
-                    style = MeloType.body,
-                    color = MeloColors.textSecondary,
-                )
-            }
+            PlaylistStatsDetailContent(
+                detail = content.detail,
+                isDesktop = isDesktop,
+                reduceMotion = reduceMotion,
+                accent = accent,
+                onPlayTrack = onPlayTrack,
+                onOpenTrackStats = onOpenTrackStats,
+                onOpenPlaylist = onOpenPlaylist,
+                onReviewNeverListened = onReviewNeverListened,
+            )
     }
 }

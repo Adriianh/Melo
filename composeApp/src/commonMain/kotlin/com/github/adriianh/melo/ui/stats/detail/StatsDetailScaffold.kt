@@ -143,6 +143,7 @@ internal fun StatsDetailHeader(
     showBackButton: Boolean,
     onBack: () -> Unit,
     topBarTrailing: (@Composable () -> Unit)? = null,
+    customArtwork: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val colors =
         resolveDetailHeaderColors(
@@ -182,31 +183,35 @@ internal fun StatsDetailHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(artSize)
-                        .clip(artShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(tintColor, tintColor.copy(alpha = 0.55f)),
+            if (customArtwork != null) {
+                customArtwork(Modifier.size(artSize))
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(artSize)
+                            .clip(artShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(tintColor, tintColor.copy(alpha = 0.55f)),
+                                ),
                             ),
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (!artworkUrl.isNullOrBlank()) {
-                    MeloAsyncImage(
-                        url = artworkUrl,
-                        contentDescription = title,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Text(
-                        text = title.take(1).uppercase(),
-                        style = MeloType.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!artworkUrl.isNullOrBlank()) {
+                        MeloAsyncImage(
+                            url = artworkUrl,
+                            contentDescription = title,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text(
+                            text = title.take(1).uppercase(),
+                            style = MeloType.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                    }
                 }
             }
             Column(
