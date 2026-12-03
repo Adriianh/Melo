@@ -64,6 +64,7 @@ data class PlayEvent(
     val albumTitle: String,
     val genre: String?,
     val counted: Boolean = PlayCountPolicy.countsAsPlay(msPlayed, trackDurationMs),
+    val playlistName: String? = null,
 )
 
 data class OpenPlayEvent(
@@ -85,4 +86,5 @@ data class OpenPlayEvent(
     val albumTitle: String,
     val genre: String?,
     val lastFlushedUtc: Long,
+    val playlistName: String? = null,
 )
