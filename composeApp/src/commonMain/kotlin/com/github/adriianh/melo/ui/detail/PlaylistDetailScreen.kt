@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.MergeSourcePlaylist
+import com.github.adriianh.core.domain.model.PlaySource
 import com.github.adriianh.core.domain.model.PlaylistAccent
 import com.github.adriianh.core.domain.model.PlaylistCoverMode
 import com.github.adriianh.core.domain.model.PlaylistIdentity
@@ -240,10 +241,15 @@ fun PlaylistDetailScreen(
         }
     }
 
+    val canonicalPlaylistId =
+        remember(isCustomPlaylist, localIdLong, playlistId) {
+            if (isCustomPlaylist && localIdLong != null) "local:$localIdLong" else playlistId
+        }
+
     val openMergeReview = {
         val initialSource =
             MergeSourcePlaylist(
-                id = if (isCustomPlaylist && localIdLong != null) "local:$localIdLong" else playlistId,
+                id = canonicalPlaylistId,
                 name = effectiveTitle,
                 isLocal = isCustomPlaylist,
                 localPlaylistId = localIdLong,
@@ -620,12 +626,23 @@ fun PlaylistDetailScreen(
                                     isDownloading = uiState.isDownloading,
                                     onPlayClick = {
                                         if (playableTracks.isNotEmpty()) {
-                                            queueViewModel.playTracks(playableTracks, 0)
+                                            queueViewModel.playTracks(
+                                                tracks = playableTracks,
+                                                startIndex = 0,
+                                                source = PlaySource.PLAYLIST,
+                                                sourceId = canonicalPlaylistId,
+                                                sourceName = effectiveTitle,
+                                            )
                                         }
                                     },
                                     onShuffleClick = {
                                         if (playableTracks.isNotEmpty()) {
-                                            queueViewModel.playShuffled(playableTracks)
+                                            queueViewModel.playShuffled(
+                                                tracks = playableTracks,
+                                                source = PlaySource.PLAYLIST,
+                                                sourceId = canonicalPlaylistId,
+                                                sourceName = effectiveTitle,
+                                            )
                                         }
                                     },
                                     onAddToQueue = {
@@ -698,7 +715,15 @@ fun PlaylistDetailScreen(
                                             onLongPress = {
                                                 if (!isSelectionMode) selectedTrackIds = setOf(song.id)
                                             },
-                                            onPlay = { queueViewModel.playTracks(songs, index) },
+                                            onPlay = {
+                                                queueViewModel.playTracks(
+                                                    tracks = songs,
+                                                    startIndex = index,
+                                                    source = PlaySource.PLAYLIST,
+                                                    sourceId = canonicalPlaylistId,
+                                                    sourceName = effectiveTitle,
+                                                )
+                                            },
                                             onMoreClick =
                                                 if (isSelectionMode) {
                                                     null
@@ -764,7 +789,13 @@ fun PlaylistDetailScreen(
                                         onTrackClick = { _, song ->
                                             val trackIndex = playableTracks.indexOfFirst { it.id == song.id }
                                             if (trackIndex != -1) {
-                                                queueViewModel.playTracks(playableTracks, trackIndex)
+                                                queueViewModel.playTracks(
+                                                    tracks = playableTracks,
+                                                    startIndex = trackIndex,
+                                                    source = PlaySource.PLAYLIST,
+                                                    sourceId = canonicalPlaylistId,
+                                                    sourceName = effectiveTitle,
+                                                )
                                             }
                                         },
                                         onMoreClick = { interaction.openContextMenu(it) },

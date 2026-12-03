@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.PlaySource
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
@@ -370,12 +371,21 @@ fun AlbumDetailScreen(
                                 },
                             onPlayClick = {
                                 if (playableTracks.isNotEmpty()) {
-                                    queueViewModel.playTracks(playableTracks, 0)
+                                    queueViewModel.playTracks(
+                                        tracks = playableTracks,
+                                        startIndex = 0,
+                                        source = PlaySource.ALBUM,
+                                        sourceId = albumId,
+                                    )
                                 }
                             },
                             onShuffleClick = {
                                 if (playableTracks.isNotEmpty()) {
-                                    queueViewModel.playShuffled(playableTracks)
+                                    queueViewModel.playShuffled(
+                                        tracks = playableTracks,
+                                        source = PlaySource.ALBUM,
+                                        sourceId = albumId,
+                                    )
                                 }
                             },
                             onToggleSave = viewModel::toggleSave,
@@ -435,7 +445,12 @@ fun AlbumDetailScreen(
                             onTrackClick = { _, song ->
                                 val trackIndex = playableTracks.indexOfFirst { it.id == song.id }
                                 if (trackIndex != -1) {
-                                    queueViewModel.playTracks(playableTracks, trackIndex)
+                                    queueViewModel.playTracks(
+                                        tracks = playableTracks,
+                                        startIndex = trackIndex,
+                                        source = PlaySource.ALBUM,
+                                        sourceId = albumId,
+                                    )
                                 }
                             },
                             onMoreClick = { interaction.openContextMenu(it) },

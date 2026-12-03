@@ -2,6 +2,7 @@ package com.github.adriianh.melo.ui.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.adriianh.core.domain.model.PlaySource
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.player.PlaybackManager
@@ -161,25 +162,44 @@ class QueueViewModel(
         reloadSuggestions(track)
     }
 
-    fun playTrack(track: Track) = manager.playTrack(track)
+    fun playTrack(
+        track: Track,
+        source: PlaySource = PlaySource.OTHER,
+        sourceId: String? = null,
+        sourceName: String? = null,
+    ) {
+        manager.setPlaybackSource(source, sourceId, sourceName)
+        manager.playTrack(track)
+    }
 
     fun playTracks(
         tracks: List<Track>,
         startIndex: Int = 0,
+        source: PlaySource = PlaySource.OTHER,
+        sourceId: String? = null,
+        sourceName: String? = null,
     ) {
         if (tracks.isEmpty()) return
         val validIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        manager.setPlaybackSource(source, sourceId, sourceName)
         manager.setQueue(tracks, validIndex)
     }
 
-    fun playShuffled(tracks: List<Track>) {
+    fun playShuffled(
+        tracks: List<Track>,
+        source: PlaySource = PlaySource.OTHER,
+        sourceId: String? = null,
+        sourceName: String? = null,
+    ) {
         if (tracks.isEmpty()) return
         val shuffled = tracks.shuffled()
+        manager.setPlaybackSource(source, sourceId, sourceName)
         manager.setQueue(shuffled, 0)
     }
 
     fun startRadio(track: Track) {
         viewModelScope.launch {
+            manager.setPlaybackSource(PlaySource.RADIO, track.id)
             manager.playTrack(track)
             if (isEffectivelyOffline()) {
                 val offlineTracks =
@@ -231,6 +251,7 @@ class QueueViewModel(
                 }
             val queue = radioTracks.ifEmpty { fallbackTracks }
             if (queue.isNotEmpty()) {
+                manager.setPlaybackSource(PlaySource.RADIO, artistId)
                 manager.setQueue(queue, 0)
             }
         }
@@ -251,7 +272,10 @@ class QueueViewModel(
         _suggestions.update { current -> current.filter { it.id != track.id } }
     }
 
-    fun playTrackInQueue(track: Track) = manager.playTrackInQueue(track)
+    fun playTrackInQueue(track: Track) {
+        manager.setPlaybackSource(PlaySource.QUEUE)
+        manager.playTrackInQueue(track)
+    }
 
     fun insertTrackAt(
         track: Track,

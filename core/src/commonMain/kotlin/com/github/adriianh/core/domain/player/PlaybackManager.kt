@@ -71,6 +71,7 @@ interface PlaybackManager {
     fun setPlaybackSource(
         source: PlaySource,
         sourceId: String? = null,
+        sourceName: String? = null,
     ) = Unit
 
     fun flushActivePlayEvent() = Unit
