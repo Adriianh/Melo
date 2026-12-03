@@ -2,8 +2,15 @@ package com.github.adriianh.melo.ui.stats
 
 import androidx.compose.ui.graphics.Color
 import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.StatsDateRange
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.TimeBucketStat
+import com.github.adriianh.core.domain.model.buildCalendarMonthGrid
+import com.github.adriianh.core.domain.model.canShiftBackward
+import com.github.adriianh.core.domain.model.canShiftForward
+import com.github.adriianh.core.domain.model.resolveDisplayRange
+import com.github.adriianh.core.domain.model.shiftBy
+import com.github.adriianh.core.domain.model.shiftYearMonth
 import com.github.adriianh.melo.ui.stats.charts.BarDatum
 import com.github.adriianh.melo.ui.stats.charts.DonutSlice
 import com.github.adriianh.melo.ui.stats.charts.HeatmapDatum
@@ -149,5 +156,58 @@ class ChartSemanticsTest {
         assertEquals(6, sixMonthBars.size)
         assertEquals("2026-07", sixMonthBars.first().bucketKey)
         assertEquals("2026-12", sixMonthBars.last().bucketKey)
+    }
+
+    @Test
+    fun formatDateRangeLabelFormatsSameYearCrossYearAndSingleDay() {
+        val monthsEs = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+        assertEquals(
+            "1 ene – 2 dic 2026",
+            formatDateRangeLabel(StatsDateRange("2026-01-01", "2026-12-02"), monthsEs),
+        )
+        assertEquals(
+            "15 nov 2025 – 2 dic 2026",
+            formatDateRangeLabel(StatsDateRange("2025-11-15", "2026-12-02"), monthsEs),
+        )
+        assertEquals(
+            "2 dic 2026",
+            formatDateRangeLabel(StatsDateRange("2026-12-02", "2026-12-02"), monthsEs),
+        )
+    }
+
+    @Test
+    fun statsPeriodDateRangeResolutionSteppingAndUtcRoundTrip() {
+        val today = CurrentStatsDate(year = 2026, monthNumber = 12, dayOfMonth = 2)
+
+        assertEquals(
+            StatsDateRange("2026-01-01", "2026-12-02"),
+            StatsPeriod.Year(2026).resolveDisplayRange(today),
+        )
+        assertEquals(StatsPeriod.Year(2025), StatsPeriod.Year(2026).shiftBy(-1, today))
+        assertEquals(null, StatsPeriod.Year(2026).shiftBy(1, today))
+        assertTrue(!StatsPeriod.Year(2026).canShiftForward(today))
+        assertTrue(StatsPeriod.Year(2025).canShiftForward(today))
+        assertTrue(!StatsPeriod.AllTime.canShiftBackward(today))
+        assertTrue(!StatsPeriod.Year(2021).canShiftBackward(today))
+        assertEquals(null, StatsPeriod.Year(2021).shiftBy(-1, today))
+
+        val prev4w = StatsPeriod.Last4Weeks.shiftBy(-1, today)
+        assertEquals(StatsPeriod.Custom("2026-10-08", "2026-11-04"), prev4w)
+        assertEquals(StatsPeriod.Last4Weeks, prev4w?.shiftBy(1, today))
+    }
+
+    @Test
+    fun calendarMonthGridAndDraftSelectionBehavePredictably() {
+        // Dec 1, 2026 is a Tuesday -> leadingEmptyDays = 1 (Mon empty), 31 days
+        val dec2026 = buildCalendarMonthGrid(2026, 12)
+        assertEquals(1, dec2026.leadingEmptyDays)
+        assertEquals(31, dec2026.daysInMonth)
+        assertEquals(2027 to 1, shiftYearMonth(2026, 12, 1))
+        assertEquals(2025 to 12, shiftYearMonth(2026, 1, -1))
+
+        assertEquals("2026-12-10" to null, nextDraftSelection(null, null, "2026-12-10"))
+        assertEquals("2026-12-05" to "2026-12-10", nextDraftSelection("2026-12-10", null, "2026-12-05"))
+        assertEquals("2026-12-10" to "2026-12-18", nextDraftSelection("2026-12-10", null, "2026-12-18"))
+        assertEquals("2026-12-02" to null, nextDraftSelection("2026-12-10", "2026-12-18", "2026-12-02"))
     }
 }

@@ -217,4 +217,81 @@ class StatisticsViewModelTest {
 
             assertEquals("https://cdn.example/tyler-pfp.jpg", vm.uiState.value.artistAvatars["Tyler, The Creator"])
         }
+
+    @Test
+    fun stepsPeriodBackwardForwardAndSelectsNormalizedCustomRange() =
+        runTest {
+            val repo = mockk<StatsRepository>()
+            every { repo.observePlayEventsVersion() } returns emptyFlow()
+            coEvery { repo.getWrappedSummary(any()) } returns null
+            coEvery { repo.getStatsSnapshot(any(), any()) } answers {
+                emptySnapshot(firstArg(), playCount = 30)
+            }
+
+            val vm =
+                StatisticsViewModel(
+                    getStatsSnapshotUseCase = GetStatsSnapshotUseCase(repo),
+                    getWrappedSummaryUseCase = GetWrappedSummaryUseCase(repo),
+                    dateProvider = { CurrentStatsDate(year = 2026, monthNumber = 12, dayOfMonth = 2) },
+                )
+            advanceUntilIdle()
+            assertEquals(StatsPeriod.Year(2026), vm.uiState.value.selectedPeriod)
+            assertFalse(vm.uiState.value.canStepForward)
+            val initialRange = vm.uiState.value.displayedDateRange
+            assertEquals("2026-01-01", initialRange?.startDateIso)
+            assertEquals("2026-12-02", initialRange?.endDateIso)
+
+            vm.stepPeriod(-1)
+            advanceUntilIdle()
+            assertEquals(StatsPeriod.Year(2025), vm.uiState.value.selectedPeriod)
+            assertTrue(vm.uiState.value.canStepForward)
+            val prevRange = vm.uiState.value.displayedDateRange
+            assertEquals("2025-12-31", prevRange?.endDateIso)
+
+            vm.selectCustomDateRange("2026-03-15", "2026-03-01")
+            advanceUntilIdle()
+            assertEquals(
+                StatsPeriod.Custom("2026-03-01", "2026-03-15"),
+                vm.uiState.value.selectedPeriod,
+            )
+            assertTrue(vm.uiState.value.canStepForward)
+
+            vm.resetPeriod()
+            advanceUntilIdle()
+            assertEquals(StatsPeriod.Year(2026), vm.uiState.value.selectedPeriod)
+        }
+
+    @Test
+    fun customRangeWithZeroPlaysMarksEmptyPeriodAndPartialDataShowsDashboard() =
+        runTest {
+            val emptyCustom = StatsPeriod.Custom("2025-01-01", "2025-01-10")
+            val partialCustom = StatsPeriod.Custom("2026-06-01", "2026-06-03")
+            val repo = mockk<StatsRepository>()
+            every { repo.observePlayEventsVersion() } returns emptyFlow()
+            coEvery { repo.getWrappedSummary(any()) } returns null
+            coEvery { repo.getStatsSnapshot(StatsPeriod.Year(2026), any()) } returns
+                emptySnapshot(StatsPeriod.Year(2026), playCount = 30)
+            coEvery { repo.getStatsSnapshot(emptyCustom, any()) } returns
+                emptySnapshot(emptyCustom, playCount = 0)
+            coEvery { repo.getStatsSnapshot(partialCustom, any()) } returns
+                emptySnapshot(partialCustom, playCount = 5)
+
+            val vm =
+                StatisticsViewModel(
+                    getStatsSnapshotUseCase = GetStatsSnapshotUseCase(repo),
+                    getWrappedSummaryUseCase = GetWrappedSummaryUseCase(repo),
+                    dateProvider = { CurrentStatsDate(year = 2026, monthNumber = 12, dayOfMonth = 2) },
+                )
+            advanceUntilIdle()
+
+            vm.selectCustomDateRange("2025-01-01", "2025-01-10")
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.isEmptyPeriod)
+            assertFalse(vm.uiState.value.isLowData)
+
+            vm.selectCustomDateRange("2026-06-01", "2026-06-03")
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.isEmptyPeriod)
+            assertFalse(vm.uiState.value.isLowData)
+        }
 }
