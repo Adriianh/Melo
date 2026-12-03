@@ -11,9 +11,12 @@ import com.github.adriianh.core.domain.usecase.stats.GetStatsSnapshotUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetWrappedSummaryUseCase
 import com.github.adriianh.melo.ui.stats.StatisticsViewModel
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -74,6 +77,7 @@ class StatisticsViewModelTest {
     fun emitsLowDataStateWhenPlayCountUnder20() =
         runTest {
             val repo = mockk<StatsRepository>()
+            every { repo.observePlayEventsVersion() } returns emptyFlow()
             coEvery { repo.getStatsSnapshot(any(), any()) } returns emptySnapshot(StatsPeriod.Year(2026), playCount = 12)
             coEvery { repo.getWrappedSummary(any()) } returns null
 
@@ -94,6 +98,7 @@ class StatisticsViewModelTest {
     fun switchesPeriodAndReloadsSnapshot() =
         runTest {
             val repo = mockk<StatsRepository>()
+            every { repo.observePlayEventsVersion() } returns emptyFlow()
             coEvery { repo.getStatsSnapshot(StatsPeriod.Year(2026), any()) } returns
                 emptySnapshot(StatsPeriod.Year(2026), playCount = 50)
             coEvery { repo.getStatsSnapshot(StatsPeriod.Last4Weeks, any()) } returns
@@ -122,6 +127,7 @@ class StatisticsViewModelTest {
     fun wrappedBannerIsProminentOnlyInDecember() =
         runTest {
             val repo = mockk<StatsRepository>()
+            every { repo.observePlayEventsVersion() } returns emptyFlow()
             val summary = mockk<WrappedSummary>(relaxed = true)
             coEvery { repo.getStatsSnapshot(any(), any()) } returns emptySnapshot(StatsPeriod.Year(2026), playCount = 40)
             coEvery { repo.getWrappedSummary(2026) } returns summary
@@ -135,5 +141,48 @@ class StatisticsViewModelTest {
             advanceUntilIdle()
             assertTrue(decVm.uiState.value.isWrappedProminent)
             assertTrue(decVm.uiState.value.isWrappedAvailable)
+        }
+
+    @Test
+    fun reactivelyAdvancesLowDataProgressAndUnlocksDashboardAt20Plays() =
+        runTest {
+            val versionFlow = MutableStateFlow(18L)
+            var currentPlays = 18
+            val summary = mockk<WrappedSummary>(relaxed = true)
+            val repo = mockk<StatsRepository>()
+            every { repo.observePlayEventsVersion() } returns versionFlow
+            coEvery { repo.getStatsSnapshot(any(), any()) } answers {
+                emptySnapshot(StatsPeriod.Year(2026), playCount = currentPlays)
+            }
+            coEvery { repo.getWrappedSummary(2026) } answers {
+                if (currentPlays >= 20) summary else null
+            }
+
+            val vm =
+                StatisticsViewModel(
+                    getStatsSnapshotUseCase = GetStatsSnapshotUseCase(repo),
+                    getWrappedSummaryUseCase = GetWrappedSummaryUseCase(repo),
+                    dateProvider = { CurrentStatsDate(year = 2026, monthNumber = 10) },
+                )
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.isLowData)
+            val snap18 = vm.uiState.value.snapshot
+            assertEquals(18, snap18?.playCount)
+            assertFalse(vm.uiState.value.isWrappedAvailable)
+
+            currentPlays = 19
+            versionFlow.value = 19L
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.isLowData)
+            val snap19 = vm.uiState.value.snapshot
+            assertEquals(19, snap19?.playCount)
+
+            currentPlays = 20
+            versionFlow.value = 20L
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.isLowData)
+            val snap20 = vm.uiState.value.snapshot
+            assertEquals(20, snap20?.playCount)
+            assertTrue(vm.uiState.value.isWrappedAvailable)
         }
 }

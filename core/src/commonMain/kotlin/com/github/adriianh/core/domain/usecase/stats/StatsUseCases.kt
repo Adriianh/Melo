@@ -8,6 +8,7 @@ import com.github.adriianh.core.domain.model.TrackStat
 import com.github.adriianh.core.domain.model.WrappedSummary
 import com.github.adriianh.core.domain.repository.PlayEventRepository
 import com.github.adriianh.core.domain.repository.StatsRepository
+import kotlinx.coroutines.flow.Flow
 
 class GetTopTracksUseCase(
     private val repository: StatsRepository,
@@ -40,6 +41,8 @@ class GetStatsSnapshotUseCase(
         period: StatsPeriod,
         topLimit: Int = 10,
     ): StatsSnapshot = repository.getStatsSnapshot(period, topLimit)
+
+    fun observeUpdates(): Flow<Long> = repository.observePlayEventsVersion()
 }
 
 class GetWrappedSummaryUseCase(

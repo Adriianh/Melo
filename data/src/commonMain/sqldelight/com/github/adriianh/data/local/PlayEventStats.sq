@@ -246,3 +246,6 @@ WHERE counted = 1
   AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
 GROUP BY source
 ORDER BY total_ms DESC;
+
+selectPlayEventCount:
+SELECT COUNT(*) FROM play_event;
