@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
@@ -45,6 +46,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.PlaySource
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
@@ -61,6 +64,7 @@ import com.github.adriianh.melo.resources.detail_offline_empty_title
 import com.github.adriianh.melo.resources.detail_other_versions
 import com.github.adriianh.melo.resources.detail_type_album
 import com.github.adriianh.melo.resources.selection_count
+import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
@@ -79,6 +83,7 @@ import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.formatCollectionDuration
@@ -95,6 +100,7 @@ fun AlbumDetailScreen(
     onBack: () -> Unit,
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
+    onViewStats: ((albumId: String, title: String, artist: String, artwork: String?) -> Unit)? = null,
     initialTitle: String = "",
     initialArtwork: String? = null,
     initialAuthor: String = "",
@@ -250,6 +256,26 @@ fun AlbumDetailScreen(
                                     }
                                 },
                             )
+                            if (onViewStats != null) {
+                                MeloContextMenuItem(
+                                    text = stringResource(Res.string.stats_action_view_stats),
+                                    icon = Icons.Default.BarChart,
+                                    onClick = {
+                                        showTopMenu = false
+                                        val effectiveArtist =
+                                            album?.author?.takeIf { it.isNotBlank() }
+                                                ?: initialAuthor.takeIf { it.isNotBlank() }
+                                                ?: songs.firstOrNull()?.artist.orEmpty()
+                                        val statsKey =
+                                            "${effectiveArtist.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
+                                        val effectiveArt =
+                                            album?.artworkUrl?.takeIf { it.isNotBlank() }
+                                                ?: initialArtwork
+                                                ?: songs.firstOrNull()?.artworkUrl
+                                        onViewStats(statsKey, effectiveTitle, effectiveArtist, effectiveArt)
+                                    },
+                                )
+                            }
                         }
                     }
                 },
@@ -370,12 +396,21 @@ fun AlbumDetailScreen(
                                 },
                             onPlayClick = {
                                 if (playableTracks.isNotEmpty()) {
-                                    queueViewModel.playTracks(playableTracks, 0)
+                                    queueViewModel.playTracks(
+                                        tracks = playableTracks,
+                                        startIndex = 0,
+                                        source = PlaySource.ALBUM,
+                                        sourceId = albumId,
+                                    )
                                 }
                             },
                             onShuffleClick = {
                                 if (playableTracks.isNotEmpty()) {
-                                    queueViewModel.playShuffled(playableTracks)
+                                    queueViewModel.playShuffled(
+                                        tracks = playableTracks,
+                                        source = PlaySource.ALBUM,
+                                        sourceId = albumId,
+                                    )
                                 }
                             },
                             onToggleSave = viewModel::toggleSave,
@@ -387,6 +422,30 @@ fun AlbumDetailScreen(
                             accentColor = accentColor,
                             hasTracks = playableTracks.isNotEmpty(),
                         )
+                    }
+
+                    if (onViewStats != null && effectiveTitle.isNotBlank()) {
+                        val effectiveArtistForStats =
+                            album?.author?.takeIf { it.isNotBlank() }
+                                ?: initialAuthor.takeIf { it.isNotBlank() }
+                                ?: songs.firstOrNull()?.artist.orEmpty()
+                        val albumStatsKey =
+                            "${effectiveArtistForStats.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
+                        item(key = "album_stats_strip") {
+                            EntityStatsStrip(
+                                tab = RankingTab.ALBUMS,
+                                entityId = albumStatsKey,
+                                accentColor = accentColor,
+                                onClick = {
+                                    onViewStats(
+                                        albumStatsKey,
+                                        effectiveTitle,
+                                        effectiveArtistForStats,
+                                        effectiveArtwork,
+                                    )
+                                },
+                            )
+                        }
                     }
 
                     val description = album?.description
@@ -435,7 +494,12 @@ fun AlbumDetailScreen(
                             onTrackClick = { _, song ->
                                 val trackIndex = playableTracks.indexOfFirst { it.id == song.id }
                                 if (trackIndex != -1) {
-                                    queueViewModel.playTracks(playableTracks, trackIndex)
+                                    queueViewModel.playTracks(
+                                        tracks = playableTracks,
+                                        startIndex = trackIndex,
+                                        source = PlaySource.ALBUM,
+                                        sourceId = albumId,
+                                    )
                                 }
                             },
                             onMoreClick = { interaction.openContextMenu(it) },

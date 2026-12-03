@@ -38,6 +38,7 @@ class PlayEventRepositoryImpl(
                 album_title = event.albumTitle,
                 genre = event.genre,
                 last_flushed_utc = event.lastFlushedUtc,
+                playlist_name = event.playlistName,
             )
         }
     }
@@ -64,6 +65,7 @@ class PlayEventRepositoryImpl(
                     albumTitle = row.album_title,
                     genre = row.genre,
                     lastFlushedUtc = row.last_flushed_utc,
+                    playlistName = row.playlist_name,
                 )
             }
         }
@@ -98,6 +100,7 @@ class PlayEventRepositoryImpl(
                     album_title = event.albumTitle,
                     genre = event.genre,
                     counted = if (event.counted) 1L else 0L,
+                    playlist_name = event.playlistName,
                 )
                 queries.deleteOpenPlayEvent()
                 if (event.counted) {

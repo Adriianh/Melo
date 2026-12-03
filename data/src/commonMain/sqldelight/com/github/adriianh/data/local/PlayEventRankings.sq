@@ -1,0 +1,515 @@
+selectSongRankingByMinutes:
+SELECT
+    track_id AS entity_id,
+    MAX(track_title) AS title,
+    MAX(artist_name) AS subtitle,
+    MAX(artwork_url) AS artwork_url,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY track_id
+ORDER BY total_ms DESC, play_count DESC, LOWER(MAX(track_title)) ASC;
+
+selectSongRankingByPlays:
+SELECT
+    track_id AS entity_id,
+    MAX(track_title) AS title,
+    MAX(artist_name) AS subtitle,
+    MAX(artwork_url) AS artwork_url,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY track_id
+ORDER BY play_count DESC, total_ms DESC, LOWER(MAX(track_title)) ASC;
+
+selectAlbumRankingByMinutes:
+SELECT
+    album_id AS entity_id,
+    MAX(album_title) AS title,
+    MAX(artist_name) AS subtitle,
+    MAX(artwork_url) AS artwork_url,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND album_title != ''
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY album_id
+ORDER BY total_ms DESC, play_count DESC, LOWER(MAX(album_title)) ASC;
+
+selectAlbumRankingByPlays:
+SELECT
+    album_id AS entity_id,
+    MAX(album_title) AS title,
+    MAX(artist_name) AS subtitle,
+    MAX(artwork_url) AS artwork_url,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND album_title != ''
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY album_id
+ORDER BY play_count DESC, total_ms DESC, LOWER(MAX(album_title)) ASC;
+
+selectArtistRankingByMinutes:
+SELECT
+    artist_id AS entity_id,
+    MAX(artist_name) AS title,
+    COUNT(DISTINCT track_id) AS distinct_tracks,
+    MAX(artwork_url) AS artwork_url,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY artist_id
+ORDER BY total_ms DESC, play_count DESC, LOWER(MAX(artist_name)) ASC;
+
+selectArtistRankingByPlays:
+SELECT
+    artist_id AS entity_id,
+    MAX(artist_name) AS title,
+    COUNT(DISTINCT track_id) AS distinct_tracks,
+    MAX(artwork_url) AS artwork_url,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY artist_id
+ORDER BY play_count DESC, total_ms DESC, LOWER(MAX(artist_name)) ASC;
+
+selectPlaylistRankingByMinutes:
+SELECT
+    play_event.source_id AS entity_id,
+    MAX(p.name) AS live_local_name,
+    MAX(play_event.playlist_name) AS stored_name,
+    MAX(play_event.artwork_url) AS artwork_url,
+    COUNT(DISTINCT play_event.track_id) AS distinct_tracks,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(play_event.ms_played), 0) AS total_ms
+FROM play_event
+LEFT JOIN playlists p ON CAST(p.id AS TEXT) = REPLACE(play_event.source_id, 'local:', '')
+WHERE play_event.counted = 1
+  AND play_event.source = 'PLAYLIST'
+  AND play_event.source_id IS NOT NULL
+  AND play_event.source_id != ''
+  AND play_event.started_at_utc >= :startUtcMs
+  AND play_event.started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (play_event.started_at_utc + play_event.tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY play_event.source_id
+ORDER BY
+    total_ms DESC,
+    play_count DESC,
+    LOWER(COALESCE(MAX(p.name), MAX(play_event.playlist_name), '')) ASC;
+
+selectPlaylistRankingByPlays:
+SELECT
+    play_event.source_id AS entity_id,
+    MAX(p.name) AS live_local_name,
+    MAX(play_event.playlist_name) AS stored_name,
+    MAX(play_event.artwork_url) AS artwork_url,
+    COUNT(DISTINCT play_event.track_id) AS distinct_tracks,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(play_event.ms_played), 0) AS total_ms
+FROM play_event
+LEFT JOIN playlists p ON CAST(p.id AS TEXT) = REPLACE(play_event.source_id, 'local:', '')
+WHERE play_event.counted = 1
+  AND play_event.source = 'PLAYLIST'
+  AND play_event.source_id IS NOT NULL
+  AND play_event.source_id != ''
+  AND play_event.started_at_utc >= :startUtcMs
+  AND play_event.started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (play_event.started_at_utc + play_event.tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY play_event.source_id
+ORDER BY
+    play_count DESC,
+    total_ms DESC,
+    LOWER(COALESCE(MAX(p.name), MAX(play_event.playlist_name), '')) ASC;
+
+-- ── Song detail queries ─────────────────────────────────────────────────────
+
+selectSongSummary:
+SELECT
+    MAX(track_title) AS track_title,
+    MAX(artist_id) AS artist_id,
+    MAX(artist_name) AS artist_name,
+    MAX(album_id) AS album_id,
+    MAX(album_title) AS album_title,
+    MAX(artwork_url) AS artwork_url,
+    MAX(track_duration_ms) AS track_duration_ms,
+    COALESCE(SUM(CASE WHEN counted = 1 THEN ms_played ELSE 0 END), 0) AS total_ms,
+    COALESCE(SUM(CASE WHEN counted = 1 THEN 1 ELSE 0 END), 0) AS play_count,
+    COUNT(*) AS total_attempts,
+    COALESCE(SUM(CASE WHEN completed = 1 OR counted = 1 THEN 1 ELSE 0 END), 0) AS completed_or_counted,
+    MIN(CASE WHEN counted = 1 THEN started_at_utc END) AS first_played_utc,
+    MAX(CASE WHEN counted = 1 THEN started_at_utc END) AS last_played_utc
+FROM play_event
+WHERE track_id = :trackId
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear);
+
+selectSongRecordDay:
+SELECT
+    strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS local_day,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE track_id = :trackId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY local_day
+ORDER BY play_count DESC, total_ms DESC, local_day DESC
+LIMIT 1;
+
+selectSongByMonth:
+SELECT
+    strftime('%Y-%m', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS bucket,
+    COALESCE(SUM(ms_played), 0) AS total_ms,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE track_id = :trackId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY bucket
+ORDER BY bucket ASC;
+
+selectSongByHour:
+SELECT
+    CAST(strftime('%H', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) AS hour_of_day,
+    COALESCE(SUM(ms_played), 0) AS total_ms,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE track_id = :trackId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY hour_of_day
+ORDER BY hour_of_day ASC;
+
+selectSongSourceSplit:
+SELECT
+    source,
+    COALESCE(SUM(ms_played), 0) AS total_ms,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE track_id = :trackId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY source
+ORDER BY total_ms DESC;
+
+-- ── Album detail queries ────────────────────────────────────────────────────
+
+selectAlbumSummary:
+SELECT
+    MAX(album_title) AS album_title,
+    MAX(artist_name) AS artist_name,
+    MAX(artwork_url) AS artwork_url,
+    COALESCE(SUM(CASE WHEN counted = 1 THEN ms_played ELSE 0 END), 0) AS total_ms,
+    COALESCE(SUM(CASE WHEN counted = 1 THEN 1 ELSE 0 END), 0) AS play_count,
+    COUNT(*) AS total_attempts,
+    COALESCE(SUM(CASE WHEN completed = 1 OR counted = 1 THEN 1 ELSE 0 END), 0) AS completed_or_counted,
+    COUNT(DISTINCT CASE WHEN counted = 1 THEN track_id END) AS distinct_tracks_played,
+    MIN(CASE WHEN counted = 1 THEN started_at_utc END) AS first_played_utc,
+    MAX(CASE WHEN counted = 1 THEN started_at_utc END) AS last_played_utc
+FROM play_event
+WHERE album_id = :albumId
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear);
+
+selectAlbumRecordDay:
+SELECT
+    strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS local_day,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE album_id = :albumId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY local_day
+ORDER BY play_count DESC, total_ms DESC, local_day DESC
+LIMIT 1;
+
+selectAlbumByMonth:
+SELECT
+    strftime('%Y-%m', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS bucket,
+    COALESCE(SUM(ms_played), 0) AS total_ms,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE album_id = :albumId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY bucket
+ORDER BY bucket ASC;
+
+selectAlbumByHour:
+SELECT
+    CAST(strftime('%H', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) AS hour_of_day,
+    COALESCE(SUM(ms_played), 0) AS total_ms,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE album_id = :albumId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY hour_of_day
+ORDER BY hour_of_day ASC;
+
+selectAlbumSourceSplit:
+SELECT
+    source,
+    COALESCE(SUM(ms_played), 0) AS total_ms,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE album_id = :albumId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY source
+ORDER BY total_ms DESC;
+
+selectAlbumTopTracks:
+SELECT
+    track_id,
+    MAX(track_title) AS track_title,
+    MAX(artist_name) AS artist_name,
+    MAX(album_title) AS album_title,
+    MAX(artwork_url) AS artwork_url,
+    MAX(track_duration_ms) AS track_duration_ms,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE album_id = :albumId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY track_id
+ORDER BY total_ms DESC, play_count DESC;
+
+-- ── Artist detail queries ───────────────────────────────────────────────────
+
+selectArtistSummary:
+SELECT
+    MAX(artist_name) AS artist_name,
+    MAX(artwork_url) AS artwork_url,
+    COALESCE(SUM(CASE WHEN counted = 1 THEN ms_played ELSE 0 END), 0) AS total_ms,
+    COALESCE(SUM(CASE WHEN counted = 1 THEN 1 ELSE 0 END), 0) AS play_count,
+    COUNT(DISTINCT CASE WHEN counted = 1 THEN track_id END) AS distinct_tracks_played
+FROM play_event
+WHERE artist_id = :artistId
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear);
+
+selectArtistDiscovery:
+SELECT
+    track_id,
+    track_title,
+    started_at_utc,
+    tz_offset_minutes
+FROM play_event
+WHERE artist_id = :artistId
+  AND counted = 1
+ORDER BY started_at_utc ASC
+LIMIT 1;
+
+selectArtistDistinctLocalDays:
+SELECT DISTINCT strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS local_day
+FROM play_event
+WHERE artist_id = :artistId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+ORDER BY local_day ASC;
+
+selectArtistRecordDay:
+SELECT
+    strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS local_day,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE artist_id = :artistId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY local_day
+ORDER BY total_ms DESC, play_count DESC, local_day DESC
+LIMIT 1;
+
+selectArtistByMonth:
+SELECT
+    strftime('%Y-%m', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS bucket,
+    COALESCE(SUM(ms_played), 0) AS total_ms,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE artist_id = :artistId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY bucket
+ORDER BY bucket ASC;
+
+selectArtistByHour:
+SELECT
+    CAST(strftime('%H', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) AS hour_of_day,
+    COALESCE(SUM(ms_played), 0) AS total_ms,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE artist_id = :artistId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY hour_of_day
+ORDER BY hour_of_day ASC;
+
+selectArtistTopTracks:
+SELECT
+    track_id,
+    MAX(track_title) AS track_title,
+    MAX(artist_name) AS artist_name,
+    MAX(album_title) AS album_title,
+    MAX(artwork_url) AS artwork_url,
+    MAX(track_duration_ms) AS track_duration_ms,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE artist_id = :artistId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY track_id
+ORDER BY total_ms DESC, play_count DESC
+LIMIT :limit;
+
+selectArtistTopAlbums:
+SELECT
+    album_id,
+    MAX(album_title) AS album_title,
+    MAX(artist_name) AS artist_name,
+    MAX(artwork_url) AS artwork_url,
+    COUNT(DISTINCT track_id) AS distinct_tracks_played,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE artist_id = :artistId
+  AND album_title != ''
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY album_id
+ORDER BY total_ms DESC, play_count DESC
+LIMIT :limit;
+
+-- ── Playlist detail queries ─────────────────────────────────────────────────
+
+selectPlaylistSummary:
+SELECT
+    MAX(p.name) AS live_local_name,
+    MAX(play_event.playlist_name) AS stored_name,
+    MAX(play_event.artwork_url) AS artwork_url,
+    COALESCE(SUM(CASE WHEN play_event.counted = 1 THEN play_event.ms_played ELSE 0 END), 0) AS total_ms,
+    COALESCE(SUM(CASE WHEN play_event.counted = 1 THEN 1 ELSE 0 END), 0) AS play_count,
+    COUNT(DISTINCT CASE WHEN play_event.counted = 1 THEN play_event.track_id END) AS distinct_tracks_played,
+    MAX(CASE WHEN play_event.counted = 1 THEN play_event.started_at_utc END) AS last_played_utc
+FROM play_event
+LEFT JOIN playlists p ON CAST(p.id AS TEXT) = REPLACE(:playlistId, 'local:', '')
+WHERE play_event.source = 'PLAYLIST'
+  AND play_event.source_id = :playlistId
+  AND play_event.started_at_utc >= :startUtcMs
+  AND play_event.started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (play_event.started_at_utc + play_event.tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear);
+
+selectPlaylistTopTracks:
+SELECT
+    track_id,
+    MAX(track_title) AS track_title,
+    MAX(artist_name) AS artist_name,
+    MAX(album_title) AS album_title,
+    MAX(artwork_url) AS artwork_url,
+    MAX(track_duration_ms) AS track_duration_ms,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE source = 'PLAYLIST'
+  AND source_id = :playlistId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY track_id
+ORDER BY play_count DESC, total_ms DESC;
+
+selectPlaylistByWeekday:
+SELECT
+    CAST(strftime('%w', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) AS weekday,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE source = 'PLAYLIST'
+  AND source_id = :playlistId
+  AND counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY weekday
+ORDER BY play_count DESC, total_ms DESC;
+
+selectAllTimePlayedTrackIds:
+SELECT DISTINCT track_id
+FROM play_event
+WHERE counted = 1;
+
+selectAllTimeTrackSkipCounts:
+SELECT
+    track_id,
+    COUNT(*) AS total_attempts,
+    COALESCE(SUM(CASE WHEN skipped_at_ms IS NOT NULL THEN 1 ELSE 0 END), 0) AS skip_count
+FROM play_event
+GROUP BY track_id;
+
+selectLocalPlaylistTrackAddedAt:
+SELECT
+    track_id,
+    added_at
+FROM playlist_tracks
+WHERE playlist_id = :localPlaylistId;

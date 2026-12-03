@@ -4,6 +4,7 @@ package com.github.adriianh.melo.ui.components.track
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -19,6 +20,8 @@ import com.github.adriianh.melo.util.buildTrackShareUrl
 import com.github.adriianh.melo.util.rememberPlatformShareHandler
 import kotlinx.coroutines.flow.flowOf
 
+val LocalOnOpenTrackStats = compositionLocalOf<((Track) -> Unit)?> { null }
+
 @Composable
 fun TrackContextMenu(
     track: Track,
@@ -32,6 +35,7 @@ fun TrackContextMenu(
     onAddToPlaylist: () -> Unit,
     onGoToArtist: () -> Unit,
     onGoToAlbum: () -> Unit,
+    onViewStats: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
     onDeleteDownload: (() -> Unit)? = null,
@@ -61,6 +65,7 @@ fun TrackContextMenu(
             isOnAlbumScreen,
             playlists,
             containingPlaylistIds,
+            onViewStats,
             onShare,
             onRemoveFromPlaylist,
             onRemoveFromLibrary,
@@ -89,6 +94,7 @@ fun TrackContextMenu(
                         onDeleteDownload = onDeleteDownload,
                         onGoToArtist = onGoToArtist,
                         onGoToAlbum = onGoToAlbum,
+                        onViewStats = onViewStats,
                         onShare = onShare,
                         onRemoveFromPlaylist = onRemoveFromPlaylist,
                         onRemoveFromLibrary = onRemoveFromLibrary,
@@ -130,8 +136,10 @@ fun TrackInteractionContextMenu(
     onRemoveFromLibrary: ((Track) -> Unit)? = null,
     isOnArtistScreen: Boolean = false,
     isOnAlbumScreen: Boolean = false,
+    onViewStats: ((Track) -> Unit)? = null,
 ) {
     val track = interaction.contextMenuTrack
+    val effectiveOnViewStats = onViewStats ?: LocalOnOpenTrackStats.current
     val shareHandler =
         rememberPlatformShareHandler {
             interaction.snackbar.show(
@@ -187,6 +195,13 @@ fun TrackInteractionContextMenu(
                     onAlbumWithArtistClick?.invoke(track.album, track.artist) ?: onAlbumClick(track.album)
                 }
             },
+            onViewStats =
+                effectiveOnViewStats?.let { handler ->
+                    {
+                        interaction.dismissContextMenu()
+                        handler(track)
+                    }
+                },
             onShare =
                 shareUrl?.let { url ->
                     {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,10 +86,16 @@ import com.github.adriianh.melo.resources.stats_low_data_progress
 import com.github.adriianh.melo.resources.stats_low_data_title
 import com.github.adriianh.melo.resources.stats_months_short
 import com.github.adriianh.melo.resources.stats_period_4w
+import com.github.adriianh.melo.resources.stats_period_4w_long
 import com.github.adriianh.melo.resources.stats_period_4w_short
 import com.github.adriianh.melo.resources.stats_period_6m
+import com.github.adriianh.melo.resources.stats_period_6m_long
 import com.github.adriianh.melo.resources.stats_period_all
+import com.github.adriianh.melo.resources.stats_period_all_long
+import com.github.adriianh.melo.resources.stats_period_menu_section_period
+import com.github.adriianh.melo.resources.stats_period_menu_section_range
 import com.github.adriianh.melo.resources.stats_period_year
+import com.github.adriianh.melo.resources.stats_period_year_long
 import com.github.adriianh.melo.resources.stats_unit_auto
 import com.github.adriianh.melo.resources.stats_unit_days_short
 import com.github.adriianh.melo.resources.stats_unit_hours_short
@@ -110,9 +119,9 @@ internal fun PeriodSelectorBar(
     compact: Boolean,
     onSelect: (StatsPeriod) -> Unit,
     modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val backgroundColor = accent.copy(alpha = 0.2f)
+    val backgroundColor = accentColor.copy(alpha = 0.2f)
 
     Surface(
         modifier = modifier,
@@ -143,7 +152,7 @@ internal fun PeriodSelectorBar(
                         text = label,
                         style = MeloType.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) accent else MeloColors.textSecondary,
+                        color = if (isSelected) accentColor else MeloColors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -166,6 +175,160 @@ private fun periodLabel(
         is StatsPeriod.Custom -> period.labelShort
         StatsPeriod.AllTime -> stringResource(Res.string.stats_period_all)
     }
+
+@Composable
+private fun periodLongLabel(period: StatsPeriod): String =
+    when (period) {
+        StatsPeriod.Last4Weeks -> stringResource(Res.string.stats_period_4w_long)
+        StatsPeriod.Last6Months -> stringResource(Res.string.stats_period_6m_long)
+        is StatsPeriod.Year -> stringResource(Res.string.stats_period_year_long)
+        is StatsPeriod.Custom -> period.labelShort
+        StatsPeriod.AllTime -> stringResource(Res.string.stats_period_all_long)
+    }
+
+@Composable
+internal fun CompactPeriodMenuChip(
+    periods: List<StatsPeriod>,
+    selected: StatsPeriod,
+    displayedRange: StatsDateRange?,
+    todayIso: String,
+    canStepBackward: Boolean,
+    canStepForward: Boolean,
+    onSelectPeriod: (StatsPeriod) -> Unit,
+    onStepPeriod: (Int) -> Unit,
+    onSelectCustomRange: (String, String) -> Unit,
+    onResetPeriod: () -> Unit,
+    modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val chipLabel = periodLabel(selected, compact = true)
+    val isCustom = selected is StatsPeriod.Custom
+
+    Box(modifier = modifier) {
+        Surface(
+            shape = CircleShape,
+            color = accentColor.copy(alpha = 0.16f),
+            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f)),
+            modifier =
+                Modifier
+                    .defaultMinSize(minHeight = 44.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button) { expanded = true },
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = chipLabel,
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentColor,
+                    maxLines = 1,
+                )
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(18.dp),
+            containerColor = MeloColors.surface1,
+            border = BorderStroke(1.dp, MeloColors.glassBorder),
+            modifier = Modifier.width(264.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.stats_period_menu_section_period),
+                    style = MeloType.labelSmall,
+                    color = MeloColors.textMuted,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+                periods.forEach { period ->
+                    val isSelected =
+                        (period is StatsPeriod.Year && selected is StatsPeriod.Year) || period == selected
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSelected) accentColor.copy(alpha = 0.16f) else Color.Transparent)
+                                .semantics { this.selected = isSelected }
+                                .clickable {
+                                    onSelectPeriod(period)
+                                    expanded = false
+                                }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.width(16.dp))
+                        }
+                        Text(
+                            text = periodLongLabel(period),
+                            style = MeloType.body,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) accentColor else MeloColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                HorizontalDivider(
+                    color = MeloColors.surface2,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.stats_period_menu_section_range),
+                    style = MeloType.labelSmall,
+                    color = MeloColors.textMuted,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+                DateRangeStepper(
+                    range = displayedRange,
+                    todayIso = todayIso,
+                    isCustom = isCustom,
+                    canStepBackward = canStepBackward,
+                    canStepForward = canStepForward,
+                    onStepBackward = { onStepPeriod(-1) },
+                    onStepForward = { onStepPeriod(1) },
+                    onSelectCustomRange = { start, end ->
+                        onSelectCustomRange(start, end)
+                        expanded = false
+                    },
+                    onResetPeriod = {
+                        onResetPeriod()
+                        expanded = false
+                    },
+                    accentColor = accentColor,
+                    spreadFullWidth = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                )
+            }
+        }
+    }
+}
 
 @Composable
 internal fun TimeUnitSelectorDropdown(
@@ -279,6 +442,8 @@ internal fun DateRangeStepper(
     onSelectCustomRange: (startDateIso: String, endDateIso: String) -> Unit,
     onResetPeriod: () -> Unit,
     modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    spreadFullWidth: Boolean = false,
 ) {
     var pickerExpanded by remember { mutableStateOf(false) }
     val shortMonths = stringResource(Res.string.stats_months_short).split(",")
@@ -288,15 +453,15 @@ internal fun DateRangeStepper(
         } else {
             stringResource(Res.string.stats_date_all_time)
         }
-    val accent = MaterialTheme.colorScheme.primary
-    val textColor = if (isCustom) accent else MeloColors.textSecondary
+    val textColor = if (isCustom) accentColor else MeloColors.textSecondary
     val disabledTint = MeloColors.textMuted.copy(alpha = 0.35f)
     val pickerA11y = stringResource(Res.string.stats_a11y_select_date_range)
 
     Box(modifier = modifier) {
         Row(
+            modifier = if (spreadFullWidth) Modifier.fillMaxWidth() else Modifier,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = if (spreadFullWidth) Arrangement.SpaceBetween else Arrangement.spacedBy(2.dp),
         ) {
             IconButton(
                 onClick = onStepBackward,
@@ -323,7 +488,7 @@ internal fun DateRangeStepper(
                 Icon(
                     imageVector = Icons.Default.CalendarToday,
                     contentDescription = null,
-                    tint = if (isCustom) accent else MeloColors.textMuted,
+                    tint = if (isCustom) accentColor else MeloColors.textMuted,
                     modifier = Modifier.size(13.dp),
                 )
                 Text(
@@ -473,7 +638,7 @@ internal fun WrappedEntryBanner(
         Surface(
             modifier = modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            color = MeloColors.surface1,
+            color = statsCardContainerColor(),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
             onClick = onOpenWrapped,
         ) {
@@ -506,6 +671,12 @@ internal fun WrappedEntryBanner(
         }
     }
 }
+
+private const val STATS_CARD_ALPHA = 0.52f
+
+@Composable
+internal fun statsCardContainerColor(alpha: Float = STATS_CARD_ALPHA): Color =
+    if (MeloColors.reduceTransparency) MeloColors.surface1 else MeloColors.surface1.copy(alpha = alpha)
 
 @Composable
 internal fun StatsKpiTile(
@@ -541,8 +712,8 @@ internal fun StatsKpiTile(
                 contentDescription = "$label: ${valueFormatter(targetValue)}${subtitle?.let { ", $it" }.orEmpty()}"
             },
         shape = RoundedCornerShape(18.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = statsCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
@@ -589,8 +760,8 @@ internal fun StatsChartCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = statsCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -660,8 +831,8 @@ internal fun StatsLowDataCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = statsCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(28.dp),
@@ -718,8 +889,8 @@ internal fun StatsEmptyPeriodCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = statsCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 32.dp),

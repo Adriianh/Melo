@@ -264,8 +264,9 @@ class PlaybackManagerImpl(
     override fun setPlaybackSource(
         source: PlaySource,
         sourceId: String?,
+        sourceName: String?,
     ) {
-        playEventRecorder?.setPlaybackSource(source, sourceId)
+        playEventRecorder?.setPlaybackSource(source, sourceId, sourceName)
     }
 
     override fun flushActivePlayEvent() {

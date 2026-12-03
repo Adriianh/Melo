@@ -2,9 +2,11 @@ package com.github.adriianh.core.domain.model
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 data class CurrentStatsDate(
     val year: Int,
@@ -29,6 +31,29 @@ fun currentStatsDate(clock: Clock = Clock.System): CurrentStatsDate {
         year = localDate.year,
         monthNumber = localDate.month.number,
         dayOfMonth = localDate.day,
+    )
+}
+
+/** Local civil date, relative day delta from today, and wall-clock time for a UTC epoch timestamp. */
+data class LocalDateTimeParts(
+    val isoDate: String,
+    val daysAgo: Int,
+    val hour: Int,
+    val minute: Int,
+)
+
+fun epochMsToLocalDateTimeParts(
+    epochMs: Long,
+    clock: Clock = Clock.System,
+): LocalDateTimeParts {
+    val tz = TimeZone.currentSystemDefault()
+    val today = clock.now().toLocalDateTime(tz).date
+    val local = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(tz)
+    return LocalDateTimeParts(
+        isoDate = local.date.toString(),
+        daysAgo = local.date.daysUntil(today),
+        hour = local.hour,
+        minute = local.minute,
     )
 }
 

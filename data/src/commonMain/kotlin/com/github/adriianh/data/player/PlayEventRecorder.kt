@@ -45,14 +45,17 @@ class PlayEventRecorder(
     private var genreEnrichmentJob: Job? = null
     private var currentSource: PlaySource = PlaySource.OTHER
     private var currentSourceId: String? = null
+    private var currentSourceName: String? = null
     private var cachedDeviceId: String? = null
 
     fun setPlaybackSource(
         source: PlaySource,
         sourceId: String? = null,
+        sourceName: String? = null,
     ) {
         currentSource = source
         currentSourceId = sourceId
+        currentSourceName = sourceName?.takeIf { it.isNotBlank() }
     }
 
     suspend fun recoverOpenEvent() {
@@ -91,6 +94,7 @@ class PlayEventRecorder(
                     trackDurationMs = track.durationMs.coerceAtLeast(0L),
                     source = currentSource,
                     sourceId = currentSourceId,
+                    playlistName = if (currentSource == PlaySource.PLAYLIST) currentSourceName else null,
                     offline = offline,
                     deviceId = deviceId,
                     trackTitle = track.title,
@@ -247,6 +251,7 @@ class PlayEventRecorder(
         var trackDurationMs: Long,
         val source: PlaySource,
         val sourceId: String?,
+        val playlistName: String?,
         val offline: Boolean,
         val deviceId: String,
         val trackTitle: String,
@@ -280,6 +285,7 @@ class PlayEventRecorder(
                 albumTitle = albumTitle,
                 genre = genre,
                 lastFlushedUtc = flushedUtc,
+                playlistName = playlistName,
             )
 
         fun toFinalizedEvent(
@@ -307,6 +313,7 @@ class PlayEventRecorder(
                 albumTitle = albumTitle,
                 genre = genre,
                 counted = PlayCountPolicy.countsAsPlay(msPlayed, trackDurationMs),
+                playlistName = playlistName,
             )
     }
 
@@ -355,4 +362,5 @@ private fun OpenPlayEvent.toFinalizedEvent(
         albumTitle = albumTitle,
         genre = genre,
         counted = PlayCountPolicy.countsAsPlay(msPlayed, trackDurationMs),
+        playlistName = playlistName,
     )

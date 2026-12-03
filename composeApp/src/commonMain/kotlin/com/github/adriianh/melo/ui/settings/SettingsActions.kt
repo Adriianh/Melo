@@ -20,7 +20,9 @@ import com.github.adriianh.core.domain.model.LyricsLineSpacing
 import com.github.adriianh.core.domain.model.NowPlayingBackdropScrim
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.NowPlayingInitialPanel
+import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.SidebarStartupBehavior
+import com.github.adriianh.core.domain.model.StatsDefaultPeriod
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.model.ThemePreset
 import com.github.adriianh.core.domain.model.update.UpdateChannel
@@ -30,6 +32,11 @@ data class SettingsActions(
     val onThemeModeSelected: (ThemeMode) -> Unit,
     val onThemePresetSelected: (ThemePreset) -> Unit,
     val onDynamicColorToggle: (Boolean) -> Unit,
+    val onStatsDetailDynamicColorToggle: (Boolean) -> Unit = {},
+    val onRankingsPaneDynamicColorToggle: (Boolean) -> Unit = {},
+    val onStatsDefaultPeriodSelected: (StatsDefaultPeriod) -> Unit = {},
+    val onRankingsDefaultSortSelected: (RankingSort) -> Unit = {},
+    val onRankingsOpenDetailByDefaultToggle: (Boolean) -> Unit = {},
     val onAmbientMotionToggle: (Boolean) -> Unit = {},
     val onNowPlayingBlurToggle: (Boolean) -> Unit = {},
     val onNowPlayingBlurIntensitySelected: (NowPlayingBlurIntensity) -> Unit = {},

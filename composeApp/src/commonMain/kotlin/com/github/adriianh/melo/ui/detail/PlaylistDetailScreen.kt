@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HeartBroken
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -55,15 +57,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.MergeSourcePlaylist
+import com.github.adriianh.core.domain.model.PlaySource
 import com.github.adriianh.core.domain.model.PlaylistAccent
 import com.github.adriianh.core.domain.model.PlaylistCoverMode
 import com.github.adriianh.core.domain.model.PlaylistIdentity
 import com.github.adriianh.core.domain.model.PlaylistTrackEntry
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
 import com.github.adriianh.melo.resources.a11y_clear_selection
+import com.github.adriianh.melo.resources.common_action_cancel
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.common_action_you
 import com.github.adriianh.melo.resources.detail_my_playlist
@@ -74,6 +79,9 @@ import com.github.adriianh.melo.resources.detail_type_playlist
 import com.github.adriianh.melo.resources.merge_review_appended_snackbar
 import com.github.adriianh.melo.resources.merge_review_created_snackbar
 import com.github.adriianh.melo.resources.merge_review_skipped_local_suffix
+import com.github.adriianh.melo.resources.playlist_remove_selected_confirm
+import com.github.adriianh.melo.resources.playlist_remove_selected_message
+import com.github.adriianh.melo.resources.playlist_remove_selected_title
 import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.resources.selection_count
 import com.github.adriianh.melo.ui.LocalSelectionMode
@@ -101,6 +109,7 @@ import com.github.adriianh.melo.ui.playlist.suggestions.EmptyPlaylistSuggestions
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsCollapsibleSection
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsSidePanel
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewModel
+import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.MeloType
@@ -121,9 +130,11 @@ fun PlaylistDetailScreen(
     onAlbumClick: (String) -> Unit = {},
     onAlbumWithArtistClick: (album: String, artist: String) -> Unit = { album, _ -> onAlbumClick(album) },
     onEditPlaylist: ((PlaylistEditorTarget) -> Unit)? = null,
+    onViewStats: ((playlistId: String, title: String, artwork: String?) -> Unit)? = null,
     initialTitle: String = "",
     initialArtwork: String? = null,
     initialAuthor: String = "",
+    initialSelectedTrackIds: Set<String> = emptySet(),
     bottomPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: EntityDetailViewModel = koinViewModel(),
     queueViewModel: QueueViewModel = koinViewModel(),
@@ -170,7 +181,9 @@ fun PlaylistDetailScreen(
 
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showRemoveSelectedDialog by remember { mutableStateOf(false) }
     var selectedTrackIds by remember { mutableStateOf(setOf<String>()) }
+    var appliedInitialSelection by remember(playlistId, initialSelectedTrackIds) { mutableStateOf(false) }
     val isSelectionMode = selectedTrackIds.isNotEmpty()
 
     val selectionModeState = LocalSelectionMode.current
@@ -194,6 +207,15 @@ fun PlaylistDetailScreen(
                 it.id.removePrefix("local:") == playlistId.removePrefix("local:")
         }
     val songs = remember(playlist) { playlist?.songs.orEmpty() }
+    LaunchedEffect(songs, initialSelectedTrackIds, appliedInitialSelection) {
+        if (!appliedInitialSelection && initialSelectedTrackIds.isNotEmpty() && songs.isNotEmpty()) {
+            val matchingIds = songs.map { it.id }.toSet().intersect(initialSelectedTrackIds)
+            if (matchingIds.isNotEmpty()) {
+                selectedTrackIds = matchingIds
+            }
+            appliedInitialSelection = true
+        }
+    }
     val selectedTracks =
         remember(songs, selectedTrackIds) {
             if (selectedTrackIds.isEmpty()) emptyList() else songs.filter { it.id in selectedTrackIds }
@@ -240,10 +262,15 @@ fun PlaylistDetailScreen(
         }
     }
 
+    val canonicalPlaylistId =
+        remember(isCustomPlaylist, localIdLong, playlistId) {
+            if (isCustomPlaylist && localIdLong != null) "local:$localIdLong" else playlistId
+        }
+
     val openMergeReview = {
         val initialSource =
             MergeSourcePlaylist(
-                id = if (isCustomPlaylist && localIdLong != null) "local:$localIdLong" else playlistId,
+                id = canonicalPlaylistId,
                 name = effectiveTitle,
                 isLocal = isCustomPlaylist,
                 localPlaylistId = localIdLong,
@@ -445,6 +472,16 @@ fun PlaylistDetailScreen(
                         showSuggestionsToggle = canEditPlaylist && isExpandedLayout && songs.isNotEmpty(),
                         isSuggestionsOpen = suggestionsState.isSidePanelOpen,
                         onToggleSuggestions = suggestionsViewModel::toggleSidePanel,
+                        onViewStats =
+                            onViewStats?.let { handler ->
+                                {
+                                    val art =
+                                        playlist?.artworkUrl?.takeIf { it.isNotBlank() }
+                                            ?: initialArtwork?.takeIf { it.isNotBlank() }
+                                            ?: songs.firstOrNull()?.artworkUrl
+                                    handler(canonicalPlaylistId, effectiveTitle, art)
+                                }
+                            },
                         onStartSelection = {
                             if (songs.isNotEmpty()) selectedTrackIds = setOf(songs.first().id)
                         },
@@ -620,12 +657,23 @@ fun PlaylistDetailScreen(
                                     isDownloading = uiState.isDownloading,
                                     onPlayClick = {
                                         if (playableTracks.isNotEmpty()) {
-                                            queueViewModel.playTracks(playableTracks, 0)
+                                            queueViewModel.playTracks(
+                                                tracks = playableTracks,
+                                                startIndex = 0,
+                                                source = PlaySource.PLAYLIST,
+                                                sourceId = canonicalPlaylistId,
+                                                sourceName = effectiveTitle,
+                                            )
                                         }
                                     },
                                     onShuffleClick = {
                                         if (playableTracks.isNotEmpty()) {
-                                            queueViewModel.playShuffled(playableTracks)
+                                            queueViewModel.playShuffled(
+                                                tracks = playableTracks,
+                                                source = PlaySource.PLAYLIST,
+                                                sourceId = canonicalPlaylistId,
+                                                sourceName = effectiveTitle,
+                                            )
                                         }
                                     },
                                     onAddToQueue = {
@@ -659,6 +707,19 @@ fun PlaylistDetailScreen(
                                             null
                                         },
                                 )
+                            }
+
+                            if (onViewStats != null && canonicalPlaylistId.isNotBlank()) {
+                                item(key = "playlist_stats_strip") {
+                                    EntityStatsStrip(
+                                        tab = RankingTab.PLAYLISTS,
+                                        entityId = canonicalPlaylistId,
+                                        accentColor = accentColor,
+                                        onClick = {
+                                            onViewStats(canonicalPlaylistId, effectiveTitle, effectiveArtwork)
+                                        },
+                                    )
+                                }
                             }
 
                             if (songs.isNotEmpty()) {
@@ -698,7 +759,15 @@ fun PlaylistDetailScreen(
                                             onLongPress = {
                                                 if (!isSelectionMode) selectedTrackIds = setOf(song.id)
                                             },
-                                            onPlay = { queueViewModel.playTracks(songs, index) },
+                                            onPlay = {
+                                                queueViewModel.playTracks(
+                                                    tracks = songs,
+                                                    startIndex = index,
+                                                    source = PlaySource.PLAYLIST,
+                                                    sourceId = canonicalPlaylistId,
+                                                    sourceName = effectiveTitle,
+                                                )
+                                            },
                                             onMoreClick =
                                                 if (isSelectionMode) {
                                                     null
@@ -764,7 +833,13 @@ fun PlaylistDetailScreen(
                                         onTrackClick = { _, song ->
                                             val trackIndex = playableTracks.indexOfFirst { it.id == song.id }
                                             if (trackIndex != -1) {
-                                                queueViewModel.playTracks(playableTracks, trackIndex)
+                                                queueViewModel.playTracks(
+                                                    tracks = playableTracks,
+                                                    startIndex = trackIndex,
+                                                    source = PlaySource.PLAYLIST,
+                                                    sourceId = canonicalPlaylistId,
+                                                    sourceName = effectiveTitle,
+                                                )
                                             }
                                         },
                                         onMoreClick = { interaction.openContextMenu(it) },
@@ -930,28 +1005,61 @@ fun PlaylistDetailScreen(
                     },
                     onDeleteSelected =
                         if (isCustomPlaylist) {
-                            {
-                                val selIds = selectedTrackIds.toList()
-                                selIds.forEach { viewModel.removeTrackFromLocalPlaylist(it) }
-                                selectedTrackIds = emptySet()
-                                interaction.snackbar.show(
-                                    msg =
-                                        if (selIds.size ==
-                                            1
-                                        ) {
-                                            "1 canción eliminada de la playlist"
-                                        } else {
-                                            "${selIds.size} canciones eliminadas de la playlist"
-                                        },
-                                    actionColor = activeAccent,
-                                )
-                            }
+                            { showRemoveSelectedDialog = true }
                         } else {
                             null
                         },
                     accentColor = accentColor,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
+
+                if (showRemoveSelectedDialog && selectedTrackIds.isNotEmpty()) {
+                    val countToRemove = selectedTrackIds.size
+                    AlertDialog(
+                        onDismissRequest = { showRemoveSelectedDialog = false },
+                        title = {
+                            Text(
+                                text = stringResource(Res.string.playlist_remove_selected_title),
+                                style = MeloType.titleMedium,
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = stringResource(Res.string.playlist_remove_selected_message, countToRemove),
+                                style = MeloType.body,
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    val selIds = selectedTrackIds.toList()
+                                    selIds.forEach { viewModel.removeTrackFromLocalPlaylist(it) }
+                                    selectedTrackIds = emptySet()
+                                    showRemoveSelectedDialog = false
+                                    interaction.snackbar.show(
+                                        msg =
+                                            if (selIds.size == 1) {
+                                                "1 canción eliminada de la playlist"
+                                            } else {
+                                                "${selIds.size} canciones eliminadas de la playlist"
+                                            },
+                                        actionColor = activeAccent,
+                                    )
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.playlist_remove_selected_confirm),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showRemoveSelectedDialog = false }) {
+                                Text(text = stringResource(Res.string.common_action_cancel))
+                            }
+                        },
+                    )
+                }
             }
         }
     }

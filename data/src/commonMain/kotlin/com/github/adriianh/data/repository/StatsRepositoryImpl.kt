@@ -2,12 +2,20 @@ package com.github.adriianh.data.repository
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOne
+import com.github.adriianh.core.domain.model.AlbumStatsDetail
 import com.github.adriianh.core.domain.model.ArtistStat
+import com.github.adriianh.core.domain.model.ArtistStatsDetail
 import com.github.adriianh.core.domain.model.ListeningStats
 import com.github.adriianh.core.domain.model.NewVsRepeatArtistsStat
+import com.github.adriianh.core.domain.model.PlaylistStatsDetail
+import com.github.adriianh.core.domain.model.RankingPageData
+import com.github.adriianh.core.domain.model.RankingSort
+import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.SongStatsDetail
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.TimeBucketStat
+import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.TrackStat
 import com.github.adriianh.core.domain.model.WeekdayGenreHighlight
 import com.github.adriianh.core.domain.model.WrappedSummary
@@ -23,6 +31,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 
+@Suppress("TooManyFunctions")
 class StatsRepositoryImpl(
     database: MeloDatabase,
     private val clock: Clock = Clock.System,
@@ -30,6 +39,7 @@ class StatsRepositoryImpl(
     private val artistAvatarResolver: (suspend (String) -> String?)? = null,
 ) : StatsRepository {
     private val queries = database.playEventStatsQueries
+    private val rankingQueries = database.playEventRankingsQueries
     private val wrappedCacheMutex = Mutex()
     private val wrappedCache = mutableMapOf<Int, WrappedSummary?>()
 
@@ -132,6 +142,100 @@ class StatsRepositoryImpl(
                 computed
             }
         }
+
+    override suspend fun getRanking(
+        tab: RankingTab,
+        period: StatsPeriod,
+        sort: RankingSort,
+        clock: Clock?,
+        timeZone: TimeZone?,
+    ): RankingPageData =
+        withContext(MeloDispatchers.IO) {
+            val effectiveClock = clock ?: this@StatsRepositoryImpl.clock
+            val effectiveTz = timeZone ?: timeZoneProvider()
+            val bounds = resolvePeriodBounds(period, effectiveClock, effectiveTz)
+            val prevBounds = resolvePreviousPeriodBounds(period, effectiveClock, effectiveTz)
+            loadRankingPage(
+                rankingQueries = rankingQueries,
+                statsQueries = queries,
+                tab = tab,
+                period = period,
+                sort = sort,
+                bounds = bounds,
+                previousBounds = prevBounds,
+            )
+        }
+
+    override suspend fun getSongStatsDetail(
+        trackId: String,
+        period: StatsPeriod,
+        clock: Clock?,
+        timeZone: TimeZone?,
+    ): SongStatsDetail? =
+        withContext(MeloDispatchers.IO) {
+            loadSongDetail(rankingQueries, trackId, period, effectiveBounds(period, clock, timeZone))
+        }
+
+    override suspend fun getAlbumStatsDetail(
+        albumId: String,
+        period: StatsPeriod,
+        totalAlbumTracks: Int?,
+        clock: Clock?,
+        timeZone: TimeZone?,
+    ): AlbumStatsDetail? =
+        withContext(MeloDispatchers.IO) {
+            loadAlbumDetail(
+                queries = rankingQueries,
+                albumId = albumId,
+                period = period,
+                totalAlbumTracks = totalAlbumTracks,
+                bounds = effectiveBounds(period, clock, timeZone),
+            )
+        }
+
+    override suspend fun getArtistStatsDetail(
+        artistId: String,
+        period: StatsPeriod,
+        libraryTrackCount: Int,
+        clock: Clock?,
+        timeZone: TimeZone?,
+    ): ArtistStatsDetail? =
+        withContext(MeloDispatchers.IO) {
+            loadArtistDetail(
+                queries = rankingQueries,
+                statsQueries = queries,
+                artistId = artistId,
+                period = period,
+                libraryTrackCount = libraryTrackCount,
+                bounds = effectiveBounds(period, clock, timeZone),
+            )
+        }
+
+    override suspend fun getPlaylistStatsDetail(
+        playlistId: String,
+        period: StatsPeriod,
+        currentPlaylistTracks: List<Track>?,
+        isLocalEditable: Boolean,
+        clock: Clock?,
+        timeZone: TimeZone?,
+    ): PlaylistStatsDetail? =
+        withContext(MeloDispatchers.IO) {
+            loadPlaylistDetail(
+                queries = rankingQueries,
+                statsQueries = queries,
+                playlistId = playlistId,
+                period = period,
+                currentPlaylistTracks = currentPlaylistTracks,
+                isLocalEditable = isLocalEditable,
+                bounds = effectiveBounds(period, clock, timeZone),
+            )
+        }
+
+    private fun effectiveBounds(
+        period: StatsPeriod,
+        clock: Clock?,
+        timeZone: TimeZone?,
+    ): PeriodBounds = resolvePeriodBounds(period, clock ?: this.clock, timeZone ?: timeZoneProvider())
 
     override fun observePlayEventsVersion(): Flow<Long> =
         queries

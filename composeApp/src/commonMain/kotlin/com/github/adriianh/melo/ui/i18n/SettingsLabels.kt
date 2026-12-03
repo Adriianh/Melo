@@ -19,9 +19,13 @@ import com.github.adriianh.core.domain.model.LyricsLineSpacing
 import com.github.adriianh.core.domain.model.NowPlayingBackdropScrim
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.NowPlayingInitialPanel
+import com.github.adriianh.core.domain.model.RankingSort
+import com.github.adriianh.core.domain.model.StatsDefaultPeriod
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.model.update.UpdateChannel
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.rankings_sort_minutes
+import com.github.adriianh.melo.resources.rankings_sort_plays
 import com.github.adriianh.melo.resources.settings_artwork_corner_pill
 import com.github.adriianh.melo.resources.settings_artwork_corner_rounded
 import com.github.adriianh.melo.resources.settings_artwork_corner_square
@@ -75,11 +79,15 @@ import com.github.adriianh.melo.resources.settings_quality_medium
 import com.github.adriianh.melo.resources.settings_scrim_dark
 import com.github.adriianh.melo.resources.settings_scrim_light
 import com.github.adriianh.melo.resources.settings_scrim_normal
+import com.github.adriianh.melo.resources.settings_stats_period_current_year
 import com.github.adriianh.melo.resources.settings_theme_dark
 import com.github.adriianh.melo.resources.settings_theme_light
 import com.github.adriianh.melo.resources.settings_theme_system
 import com.github.adriianh.melo.resources.settings_update_channel_nightly
 import com.github.adriianh.melo.resources.settings_update_channel_stable
+import com.github.adriianh.melo.resources.stats_period_4w
+import com.github.adriianh.melo.resources.stats_period_6m
+import com.github.adriianh.melo.resources.stats_period_all_long
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -288,3 +296,23 @@ internal fun LyricsAutoResumeDelay.labelRes(): StringResource =
 
 @Composable
 internal fun LyricsAutoResumeDelay.uiLabel(): String = stringResource(labelRes())
+
+internal fun StatsDefaultPeriod.labelRes(): StringResource =
+    when (this) {
+        StatsDefaultPeriod.LAST_4_WEEKS -> Res.string.stats_period_4w
+        StatsDefaultPeriod.LAST_6_MONTHS -> Res.string.stats_period_6m
+        StatsDefaultPeriod.CURRENT_YEAR -> Res.string.settings_stats_period_current_year
+        StatsDefaultPeriod.ALL_TIME -> Res.string.stats_period_all_long
+    }
+
+@Composable
+internal fun StatsDefaultPeriod.uiLabel(): String = stringResource(labelRes())
+
+internal fun RankingSort.labelRes(): StringResource =
+    when (this) {
+        RankingSort.MINUTES -> Res.string.rankings_sort_minutes
+        RankingSort.PLAYS -> Res.string.rankings_sort_plays
+    }
+
+@Composable
+internal fun RankingSort.uiLabel(): String = stringResource(labelRes())

@@ -1,0 +1,13 @@
+ALTER TABLE play_event ADD COLUMN playlist_name TEXT;
+ALTER TABLE play_event_open ADD COLUMN playlist_name TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_play_event_source_id ON play_event(source, source_id);
+
+UPDATE play_event
+SET playlist_name = (
+    SELECT name FROM playlists
+    WHERE CAST(playlists.id AS TEXT) = REPLACE(play_event.source_id, 'local:', '')
+)
+WHERE source = 'PLAYLIST'
+  AND playlist_name IS NULL
+  AND source_id IS NOT NULL;
