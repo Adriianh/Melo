@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HeartBroken
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -65,6 +67,7 @@ import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
 import com.github.adriianh.melo.resources.a11y_clear_selection
+import com.github.adriianh.melo.resources.common_action_cancel
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.common_action_you
 import com.github.adriianh.melo.resources.detail_my_playlist
@@ -75,6 +78,9 @@ import com.github.adriianh.melo.resources.detail_type_playlist
 import com.github.adriianh.melo.resources.merge_review_appended_snackbar
 import com.github.adriianh.melo.resources.merge_review_created_snackbar
 import com.github.adriianh.melo.resources.merge_review_skipped_local_suffix
+import com.github.adriianh.melo.resources.playlist_remove_selected_confirm
+import com.github.adriianh.melo.resources.playlist_remove_selected_message
+import com.github.adriianh.melo.resources.playlist_remove_selected_title
 import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.resources.selection_count
 import com.github.adriianh.melo.ui.LocalSelectionMode
@@ -126,6 +132,7 @@ fun PlaylistDetailScreen(
     initialTitle: String = "",
     initialArtwork: String? = null,
     initialAuthor: String = "",
+    initialSelectedTrackIds: Set<String> = emptySet(),
     bottomPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: EntityDetailViewModel = koinViewModel(),
     queueViewModel: QueueViewModel = koinViewModel(),
@@ -172,7 +179,9 @@ fun PlaylistDetailScreen(
 
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showRemoveSelectedDialog by remember { mutableStateOf(false) }
     var selectedTrackIds by remember { mutableStateOf(setOf<String>()) }
+    var appliedInitialSelection by remember(playlistId, initialSelectedTrackIds) { mutableStateOf(false) }
     val isSelectionMode = selectedTrackIds.isNotEmpty()
 
     val selectionModeState = LocalSelectionMode.current
@@ -196,6 +205,15 @@ fun PlaylistDetailScreen(
                 it.id.removePrefix("local:") == playlistId.removePrefix("local:")
         }
     val songs = remember(playlist) { playlist?.songs.orEmpty() }
+    LaunchedEffect(songs, initialSelectedTrackIds, appliedInitialSelection) {
+        if (!appliedInitialSelection && initialSelectedTrackIds.isNotEmpty() && songs.isNotEmpty()) {
+            val matchingIds = songs.map { it.id }.toSet().intersect(initialSelectedTrackIds)
+            if (matchingIds.isNotEmpty()) {
+                selectedTrackIds = matchingIds
+            }
+            appliedInitialSelection = true
+        }
+    }
     val selectedTracks =
         remember(songs, selectedTrackIds) {
             if (selectedTrackIds.isEmpty()) emptyList() else songs.filter { it.id in selectedTrackIds }
@@ -972,28 +990,61 @@ fun PlaylistDetailScreen(
                     },
                     onDeleteSelected =
                         if (isCustomPlaylist) {
-                            {
-                                val selIds = selectedTrackIds.toList()
-                                selIds.forEach { viewModel.removeTrackFromLocalPlaylist(it) }
-                                selectedTrackIds = emptySet()
-                                interaction.snackbar.show(
-                                    msg =
-                                        if (selIds.size ==
-                                            1
-                                        ) {
-                                            "1 canción eliminada de la playlist"
-                                        } else {
-                                            "${selIds.size} canciones eliminadas de la playlist"
-                                        },
-                                    actionColor = activeAccent,
-                                )
-                            }
+                            { showRemoveSelectedDialog = true }
                         } else {
                             null
                         },
                     accentColor = accentColor,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
+
+                if (showRemoveSelectedDialog && selectedTrackIds.isNotEmpty()) {
+                    val countToRemove = selectedTrackIds.size
+                    AlertDialog(
+                        onDismissRequest = { showRemoveSelectedDialog = false },
+                        title = {
+                            Text(
+                                text = stringResource(Res.string.playlist_remove_selected_title),
+                                style = MeloType.titleMedium,
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = stringResource(Res.string.playlist_remove_selected_message, countToRemove),
+                                style = MeloType.body,
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    val selIds = selectedTrackIds.toList()
+                                    selIds.forEach { viewModel.removeTrackFromLocalPlaylist(it) }
+                                    selectedTrackIds = emptySet()
+                                    showRemoveSelectedDialog = false
+                                    interaction.snackbar.show(
+                                        msg =
+                                            if (selIds.size == 1) {
+                                                "1 canción eliminada de la playlist"
+                                            } else {
+                                                "${selIds.size} canciones eliminadas de la playlist"
+                                            },
+                                        actionColor = activeAccent,
+                                    )
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.playlist_remove_selected_confirm),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showRemoveSelectedDialog = false }) {
+                                Text(text = stringResource(Res.string.common_action_cancel))
+                            }
+                        },
+                    )
+                }
             }
         }
     }

@@ -136,6 +136,25 @@ internal fun AppNavigationHost(
                             ),
                         )
                     },
+                    onOpenPlaylist = { playlistId, playlistTitle, artwork ->
+                        appState.navigateTo(
+                            ScreenRoute.Playlist(
+                                id = playlistId,
+                                title = playlistTitle,
+                                artwork = artwork,
+                            ),
+                        )
+                    },
+                    onReviewNeverListened = { playlistId, playlistTitle, artwork, trackIds ->
+                        appState.navigateTo(
+                            ScreenRoute.Playlist(
+                                id = playlistId,
+                                title = playlistTitle,
+                                artwork = artwork,
+                                initialSelectedTrackIds = trackIds,
+                            ),
+                        )
+                    },
                     paddingValues = paddingValues,
                 )
             is ScreenRoute.Album ->
@@ -166,6 +185,7 @@ internal fun AppNavigationHost(
                     initialTitle = currentScreen.title,
                     initialArtwork = currentScreen.artwork,
                     initialAuthor = currentScreen.author,
+                    initialSelectedTrackIds = currentScreen.initialSelectedTrackIds,
                     bottomPadding = paddingValues,
                     onBack = appState::navigateBack,
                     onArtistClick = { id -> appState.navigateTo(ScreenRoute.Artist(id)) },

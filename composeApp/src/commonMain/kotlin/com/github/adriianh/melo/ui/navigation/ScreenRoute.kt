@@ -61,6 +61,7 @@ sealed interface ScreenRoute {
         val title: String = "",
         val artwork: String? = null,
         val author: String = "",
+        val initialSelectedTrackIds: Set<String> = emptySet(),
     ) : ScreenRoute
 
     data class Artist(
