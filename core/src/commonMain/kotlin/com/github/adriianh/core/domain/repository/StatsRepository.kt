@@ -32,5 +32,7 @@ interface StatsRepository {
 
     fun observePlayEventsVersion(): Flow<Long> = emptyFlow()
 
+    suspend fun resolveArtistAvatarUrl(artistName: String): String? = null
+
     fun invalidateCache() = Unit
 }

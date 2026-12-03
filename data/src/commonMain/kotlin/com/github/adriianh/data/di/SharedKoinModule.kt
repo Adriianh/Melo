@@ -227,16 +227,22 @@ val sharedModule: Module =
                 updateSettingsUseCase = getOrNull(),
                 clock = get(),
                 genreResolver = { track ->
-                    val primaryArtist = ItunesDiscoveryProvider.extractPrimaryArtist(track.artist)
-                    itunesDiscovery.resolveTrackGenre(track.title, track.artist)
+                    val primaryArtist =
+                        track.artists
+                            .firstOrNull { it.isNotBlank() }
+                            ?.trim()
+                            ?: ItunesDiscoveryProvider.extractPrimaryArtist(track.artist)
+                    itunesDiscovery.resolveTrackGenre(track.title, primaryArtist)
                         ?: discoveryProvider?.getGenres(primaryArtist)?.firstOrNull()
                 },
             )
         }
         single<StatsRepository> {
+            val deezerApiClient = get<DeezerApiClient>()
             StatsRepositoryImpl(
                 database = get(),
                 clock = get(),
+                artistAvatarResolver = { artistName -> deezerApiClient.findArtistAvatarUrl(artistName) },
             )
         }
         single<SuggestionProvider> {

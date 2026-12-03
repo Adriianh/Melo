@@ -6,7 +6,7 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.repository.LibraryUpdateEvent
 import com.github.adriianh.core.domain.repository.RemoteLibraryRepository
-import com.github.adriianh.data.provider.music.innertube.formatArtists
+import com.github.adriianh.data.provider.music.innertube.extractArtistNames
 import com.github.adriianh.innertube.YouTube
 import com.github.adriianh.innertube.models.AlbumItem
 import com.github.adriianh.innertube.models.ArtistItem
@@ -53,15 +53,17 @@ class RemoteLibraryRepositoryImpl : RemoteLibraryRepository {
         runCatching {
             val playlistPage = YouTube.likedSongs().getOrThrow()
             playlistPage.songs.map { item ->
+                val artistNames = extractArtistNames(item.artists)
                 Track(
                     id = "piped:${item.id}",
                     title = item.title,
-                    artist = formatArtists(item.artists),
+                    artist = artistNames.joinToString(", ").ifEmpty { "Unknown" },
                     durationMs = item.duration?.times(1000L) ?: 0L,
                     album = item.album?.name ?: "",
                     genres = emptyList(),
                     artworkUrl = item.thumbnail,
                     sourceId = item.id,
+                    artists = artistNames,
                 )
             }
         }
@@ -97,17 +99,19 @@ class RemoteLibraryRepositoryImpl : RemoteLibraryRepository {
             val historyPage = YouTube.musicHistory().getOrThrow()
             historyPage.sections.orEmpty().flatMap { section ->
                 section.songs.map { item ->
+                    val artistNames = extractArtistNames(item.artists)
                     HistoryEntry(
                         track =
                             Track(
                                 id = "piped:${item.id}",
                                 title = item.title,
-                                artist = formatArtists(item.artists),
+                                artist = artistNames.joinToString(", ").ifEmpty { "Unknown" },
                                 durationMs = item.duration?.times(1000L) ?: 0L,
                                 album = item.album?.name ?: "",
                                 genres = emptyList(),
                                 artworkUrl = item.thumbnail,
                                 sourceId = item.id,
+                                artists = artistNames,
                             ),
                         playedAt =
                             com.github.adriianh.core.platform

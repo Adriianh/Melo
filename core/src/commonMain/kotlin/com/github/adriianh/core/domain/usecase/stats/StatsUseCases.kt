@@ -43,6 +43,8 @@ class GetStatsSnapshotUseCase(
     ): StatsSnapshot = repository.getStatsSnapshot(period, topLimit)
 
     fun observeUpdates(): Flow<Long> = repository.observePlayEventsVersion()
+
+    suspend fun resolveArtistAvatar(artistName: String): String? = repository.resolveArtistAvatarUrl(artistName)
 }
 
 class GetWrappedSummaryUseCase(

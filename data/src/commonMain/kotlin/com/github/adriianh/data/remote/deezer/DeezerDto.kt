@@ -14,6 +14,8 @@ data class DeezerArtistDto(
     val id: Long,
     val name: String,
     val tracklist: String = "",
+    @SerialName("picture_medium") val pictureMedium: String? = null,
+    @SerialName("picture_big") val pictureBig: String? = null,
 )
 
 @Serializable

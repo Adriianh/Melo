@@ -75,7 +75,11 @@ class PlayEventRecorder(
             val nowMs = now.toEpochMilliseconds()
             val tzOffsetMinutes = timeZoneProvider().offsetAt(now).totalSeconds / SECONDS_PER_MINUTE
             val deviceId = resolveDeviceId()
-            val primaryArtist = extractPrimaryArtist(track.artist).ifEmpty { track.artist.trim() }
+            val primaryArtist =
+                track.artists
+                    .firstOrNull { it.isNotBlank() }
+                    ?.trim()
+                    ?: extractPrimaryArtist(track.artist).ifEmpty { track.artist.trim() }
             val normalizedArtist = primaryArtist.lowercase()
             val normalizedAlbum = track.album.trim().lowercase()
             val session =

@@ -1,5 +1,6 @@
 package com.github.adriianh.melo
 
+import com.github.adriianh.core.domain.model.ArtistStat
 import com.github.adriianh.core.domain.model.CurrentStatsDate
 import com.github.adriianh.core.domain.model.NewVsRepeatArtistsStat
 import com.github.adriianh.core.domain.model.StatsPeriod
@@ -184,5 +185,36 @@ class StatisticsViewModelTest {
             val snap20 = vm.uiState.value.snapshot
             assertEquals(20, snap20?.playCount)
             assertTrue(vm.uiState.value.isWrappedAvailable)
+        }
+
+    @Test
+    fun resolvesArtistProfilePhotosAsynchronouslyForTopArtists() =
+        runTest {
+            val repo = mockk<StatsRepository>()
+            every { repo.observePlayEventsVersion() } returns emptyFlow()
+            coEvery { repo.getWrappedSummary(any()) } returns null
+            coEvery { repo.resolveArtistAvatarUrl("Tyler, The Creator") } returns "https://cdn.example/tyler-pfp.jpg"
+            coEvery { repo.getStatsSnapshot(any(), any()) } returns
+                emptySnapshot(StatsPeriod.Year(2026), playCount = 30).copy(
+                    topArtistsByMinutes =
+                        listOf(
+                            ArtistStat(
+                                artist = "Tyler, The Creator",
+                                playCount = 15,
+                                totalMs = 2_700_000L,
+                                artworkUrl = "https://cdn.example/album-cover.jpg",
+                            ),
+                        ),
+                )
+
+            val vm =
+                StatisticsViewModel(
+                    getStatsSnapshotUseCase = GetStatsSnapshotUseCase(repo),
+                    getWrappedSummaryUseCase = GetWrappedSummaryUseCase(repo),
+                    dateProvider = { CurrentStatsDate(year = 2026, monthNumber = 10) },
+                )
+            advanceUntilIdle()
+
+            assertEquals("https://cdn.example/tyler-pfp.jpg", vm.uiState.value.artistAvatars["Tyler, The Creator"])
         }
 }
