@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.melo.resources.Res
@@ -127,7 +128,9 @@ fun StatisticsScreen(
                 showBackButton = showBackButton,
                 onBack = onBack,
                 onSelectPeriod = viewModel::selectPeriod,
-                onSelectTimeUnit = viewModel::selectTimeUnit,
+                onStepPeriod = viewModel::stepPeriod,
+                onSelectCustomRange = viewModel::selectCustomDateRange,
+                onResetPeriod = viewModel::resetPeriod,
             )
 
             if (state.isWrappedAvailable) {
@@ -148,6 +151,13 @@ fun StatisticsScreen(
                     }
                 }
 
+                state.isEmptyPeriod -> {
+                    StatsEmptyPeriodCard(
+                        range = state.displayedDateRange,
+                        onResetPeriod = viewModel::resetPeriod,
+                    )
+                }
+
                 state.isLowData || state.snapshot == null -> {
                     StatsLowDataCard(
                         playCount = state.snapshot?.playCount ?: 0,
@@ -161,6 +171,7 @@ fun StatisticsScreen(
                         isDesktop = isDesktop,
                         reduceMotion = reduceMotion,
                         timeUnit = state.selectedTimeUnit,
+                        onSelectTimeUnit = viewModel::selectTimeUnit,
                         artistAvatars = state.artistAvatars,
                     )
                 }
@@ -176,55 +187,61 @@ internal fun StatisticsHeader(
     state: StatisticsUiState,
     isDesktop: Boolean,
     onBack: () -> Unit,
-    onSelectPeriod: (com.github.adriianh.core.domain.model.StatsPeriod) -> Unit,
-    onSelectTimeUnit: (StatsTimeUnit) -> Unit = {},
+    onSelectPeriod: (StatsPeriod) -> Unit,
+    onStepPeriod: (Int) -> Unit = {},
+    onSelectCustomRange: (startDateIso: String, endDateIso: String) -> Unit = { _, _ -> },
+    onResetPeriod: () -> Unit = {},
     showBackButton: Boolean = true,
 ) {
+    val isCustom = state.selectedPeriod is StatsPeriod.Custom
     if (isDesktop) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (showBackButton) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.a11y_back),
-                            tint = MeloColors.textPrimary,
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showBackButton) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.a11y_back),
+                                tint = MeloColors.textPrimary,
+                            )
+                        }
                     }
+                    Text(
+                        text = stringResource(Res.string.stats_title),
+                        style = MeloType.titleLarge.copy(fontSize = 26.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = MeloColors.textPrimary,
+                    )
                 }
-                Text(
-                    text = stringResource(Res.string.stats_title),
-                    style = MeloType.titleLarge.copy(fontSize = 26.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = MeloColors.textPrimary,
+                DateRangeStepper(
+                    range = state.displayedDateRange,
+                    todayIso = state.currentDateIso,
+                    isCustom = isCustom,
+                    canStepBackward = state.canStepBackward,
+                    canStepForward = state.canStepForward,
+                    onStepBackward = { onStepPeriod(-1) },
+                    onStepForward = { onStepPeriod(1) },
+                    onSelectCustomRange = onSelectCustomRange,
+                    onResetPeriod = onResetPeriod,
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                TimeUnitSelectorBar(
-                    selected = state.selectedTimeUnit,
-                    compact = false,
-                    onSelect = onSelectTimeUnit,
-                )
-                PeriodSelectorBar(
-                    periods = state.availablePeriods,
-                    selected = state.selectedPeriod,
-                    compact = false,
-                    onSelect = onSelectPeriod,
-                )
-            }
+            PeriodSelectorBar(
+                periods = state.availablePeriods,
+                selected = state.selectedPeriod,
+                compact = false,
+                onSelect = onSelectPeriod,
+            )
         }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -245,17 +262,22 @@ internal fun StatisticsHeader(
                     color = MeloColors.textPrimary,
                 )
             }
+            DateRangeStepper(
+                range = state.displayedDateRange,
+                todayIso = state.currentDateIso,
+                isCustom = isCustom,
+                canStepBackward = state.canStepBackward,
+                canStepForward = state.canStepForward,
+                onStepBackward = { onStepPeriod(-1) },
+                onStepForward = { onStepPeriod(1) },
+                onSelectCustomRange = onSelectCustomRange,
+                onResetPeriod = onResetPeriod,
+            )
             PeriodSelectorBar(
                 periods = state.availablePeriods,
                 selected = state.selectedPeriod,
                 compact = true,
                 onSelect = onSelectPeriod,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TimeUnitSelectorBar(
-                selected = state.selectedTimeUnit,
-                compact = true,
-                onSelect = onSelectTimeUnit,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -268,6 +290,7 @@ internal fun StatisticsDashboardContent(
     isDesktop: Boolean,
     reduceMotion: Boolean,
     timeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
+    onSelectTimeUnit: (StatsTimeUnit) -> Unit = {},
     artistAvatars: Map<String, String> = emptyMap(),
 ) {
     KpiTilesSection(
@@ -285,6 +308,7 @@ internal fun StatisticsDashboardContent(
             MonthlyBarsCard(
                 snapshot = snapshot,
                 timeUnit = timeUnit,
+                onSelectTimeUnit = onSelectTimeUnit,
                 showValueLabels = true,
                 fillAvailableHeight = true,
                 reduceMotion = reduceMotion,
@@ -293,6 +317,7 @@ internal fun StatisticsDashboardContent(
             TopArtistsCard(
                 snapshot = snapshot,
                 timeUnit = timeUnit,
+                onSelectTimeUnit = onSelectTimeUnit,
                 artistAvatars = artistAvatars,
                 showRank = true,
                 reduceMotion = reduceMotion,
@@ -306,6 +331,7 @@ internal fun StatisticsDashboardContent(
             HeatmapCard(
                 snapshot = snapshot,
                 timeUnit = timeUnit,
+                onSelectTimeUnit = onSelectTimeUnit,
                 compact = false,
                 reduceMotion = reduceMotion,
                 modifier = Modifier.weight(1.25f).fillMaxHeight(),
@@ -321,12 +347,14 @@ internal fun StatisticsDashboardContent(
         MonthlyBarsCard(
             snapshot = snapshot,
             timeUnit = timeUnit,
+            onSelectTimeUnit = onSelectTimeUnit,
             showValueLabels = false,
             reduceMotion = reduceMotion,
         )
         TopArtistsCard(
             snapshot = snapshot,
             timeUnit = timeUnit,
+            onSelectTimeUnit = onSelectTimeUnit,
             artistAvatars = artistAvatars,
             showRank = false,
             reduceMotion = reduceMotion,
@@ -334,6 +362,7 @@ internal fun StatisticsDashboardContent(
         HeatmapCard(
             snapshot = snapshot,
             timeUnit = timeUnit,
+            onSelectTimeUnit = onSelectTimeUnit,
             compact = true,
             reduceMotion = reduceMotion,
         )
@@ -461,6 +490,7 @@ private fun KpiTilesSection(
 private fun MonthlyBarsCard(
     snapshot: StatsSnapshot,
     timeUnit: StatsTimeUnit,
+    onSelectTimeUnit: (StatsTimeUnit) -> Unit,
     showValueLabels: Boolean,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
@@ -523,6 +553,12 @@ private fun MonthlyBarsCard(
     StatsChartCard(
         title = stringResource(Res.string.stats_card_monthly_time),
         trailingText = unitSubtitle,
+        headerAction = {
+            TimeUnitSelectorDropdown(
+                selected = timeUnit,
+                onSelect = onSelectTimeUnit,
+            )
+        },
         showDataTable = showTable,
         onToggleDataTable = { showTable = !showTable },
         modifier = modifier,
@@ -546,6 +582,7 @@ private fun MonthlyBarsCard(
 private fun TopArtistsCard(
     snapshot: StatsSnapshot,
     timeUnit: StatsTimeUnit,
+    onSelectTimeUnit: (StatsTimeUnit) -> Unit,
     artistAvatars: Map<String, String>,
     showRank: Boolean,
     reduceMotion: Boolean,
@@ -580,6 +617,12 @@ private fun TopArtistsCard(
 
     StatsChartCard(
         title = stringResource(Res.string.stats_card_top_artists),
+        headerAction = {
+            TimeUnitSelectorDropdown(
+                selected = timeUnit,
+                onSelect = onSelectTimeUnit,
+            )
+        },
         showDataTable = showTable,
         onToggleDataTable = { showTable = !showTable },
         modifier = modifier,
@@ -602,6 +645,7 @@ private fun TopArtistsCard(
 private fun HeatmapCard(
     snapshot: StatsSnapshot,
     timeUnit: StatsTimeUnit,
+    onSelectTimeUnit: (StatsTimeUnit) -> Unit,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
@@ -639,6 +683,12 @@ private fun HeatmapCard(
         title = stringResource(Res.string.stats_card_heatmap),
         trailingText = favoriteHourText,
         trailingHighlight = true,
+        headerAction = {
+            TimeUnitSelectorDropdown(
+                selected = timeUnit,
+                onSelect = onSelectTimeUnit,
+            )
+        },
         showDataTable = showTable,
         onToggleDataTable = { showTable = !showTable },
         modifier = modifier,
