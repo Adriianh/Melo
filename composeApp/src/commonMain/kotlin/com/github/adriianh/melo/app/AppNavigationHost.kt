@@ -9,6 +9,7 @@ package com.github.adriianh.melo.app
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.melo.ui.components.track.LocalOnOpenTrackStats
 import com.github.adriianh.melo.ui.detail.AlbumDetailScreen
@@ -71,23 +72,10 @@ internal fun AppNavigationHost(
                     paddingValues = paddingValues,
                 )
             is ScreenRoute.Rankings ->
-                RankingsScreen(
-                    initialTab = currentScreen.initialTab,
-                    initialPeriod = currentScreen.initialPeriod,
-                    onBack = appState::navigateBack,
-                    onOpenDetail = { tab, entry, period ->
-                        appState.navigateTo(
-                            ScreenRoute.StatsDetail(
-                                type = tab,
-                                entityId = entry.entityId,
-                                title = entry.title,
-                                subtitle = entry.subtitle,
-                                artworkUrl = entry.artworkUrl,
-                                period = period,
-                            ),
-                        )
-                    },
+                AppRankingsRoute(
+                    route = currentScreen,
                     paddingValues = paddingValues,
+                    appState = appState,
                 )
             is ScreenRoute.StatsDetail ->
                 StatsDetailScreen(
@@ -293,6 +281,53 @@ private fun AppLibraryRoute(
         },
         onOpenCreatePlaylist = { appState.openCreatePlaylistDialog() },
         onOpenEditPlaylist = appState::openEditPlaylistDialog,
+        paddingValues = paddingValues,
+    )
+}
+
+@Composable
+private fun AppRankingsRoute(
+    route: ScreenRoute.Rankings,
+    paddingValues: PaddingValues,
+    appState: AppState,
+) {
+    val snapshot = appState.rankingsNavSnapshot
+    RankingsScreen(
+        initialTab = snapshot?.tab ?: route.initialTab,
+        initialPeriod = snapshot?.period ?: route.initialPeriod,
+        initialSort = snapshot?.sort ?: RankingSort.MINUTES,
+        initialSearchQuery = snapshot?.searchQuery.orEmpty(),
+        initialSelectedEntityId = snapshot?.selectedEntityId,
+        initialFirstVisibleIndex = snapshot?.firstVisibleItemIndex ?: 0,
+        initialFirstVisibleOffset = snapshot?.firstVisibleItemScrollOffset ?: 0,
+        onSaveSnapshot = { tab, period, sort, query, index, offset, selectedId ->
+            appState.rankingsNavSnapshot =
+                RankingsNavSnapshot(
+                    tab = tab,
+                    period = period,
+                    sort = sort,
+                    searchQuery = query,
+                    firstVisibleItemIndex = index,
+                    firstVisibleItemScrollOffset = offset,
+                    selectedEntityId = selectedId,
+                )
+        },
+        onBack = {
+            appState.rankingsNavSnapshot = null
+            appState.navigateBack()
+        },
+        onOpenDetail = { tab, entry, period ->
+            appState.navigateTo(
+                ScreenRoute.StatsDetail(
+                    type = tab,
+                    entityId = entry.entityId,
+                    title = entry.title,
+                    subtitle = entry.subtitle,
+                    artworkUrl = entry.artworkUrl,
+                    period = period,
+                ),
+            )
+        },
         paddingValues = paddingValues,
     )
 }

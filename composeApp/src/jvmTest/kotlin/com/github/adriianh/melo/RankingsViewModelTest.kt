@@ -171,4 +171,43 @@ class RankingsViewModelTest {
             advanceUntilIdle()
             assertTrue(vm.uiState.value.isLowData)
         }
+
+    @Test
+    fun restoresStateFromNavigationSnapshot() =
+        runTest {
+            val useCase = mockk<GetRankingUseCase>(relaxed = true)
+            every { useCase.observeUpdates() } returns emptyFlow()
+            coEvery { useCase.invoke(RankingTab.ALBUMS, StatsPeriod.AllTime, RankingSort.PLAYS) } returns
+                RankingPageData(
+                    tab = RankingTab.ALBUMS,
+                    period = StatsPeriod.AllTime,
+                    sort = RankingSort.PLAYS,
+                    periodTotalMs = 5_000_000L,
+                    periodTotalPlays = 42,
+                    entries =
+                        listOf(
+                            sampleEntry(1, "alb-1", "Humo azul"),
+                            sampleEntry(2, "alb-2", "Dos veranos"),
+                        ),
+                )
+
+            val vm = createViewModel(useCase)
+            vm.initialize(
+                tab = RankingTab.ALBUMS,
+                period = StatsPeriod.AllTime,
+                sort = RankingSort.PLAYS,
+                searchQuery = "veranos",
+                selectedEntityId = "alb-2",
+            )
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(RankingTab.ALBUMS, state.selectedTab)
+            assertEquals(StatsPeriod.AllTime, state.selectedPeriod)
+            assertEquals(RankingSort.PLAYS, state.selectedSort)
+            assertEquals("veranos", state.searchQuery)
+            assertEquals("alb-2", state.selectedEntityId)
+            assertEquals(1, state.filteredEntries.size)
+            assertEquals("alb-2", state.filteredEntries.first().entityId)
+        }
 }
