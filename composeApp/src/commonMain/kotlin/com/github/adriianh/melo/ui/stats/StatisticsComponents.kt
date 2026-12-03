@@ -52,7 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.CurrentStatsDate
 import com.github.adriianh.core.domain.model.StatsPeriod
+import com.github.adriianh.core.domain.model.TimeBucketStat
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.stats_a11y_show_chart
 import com.github.adriianh.melo.resources.stats_a11y_show_table
@@ -64,6 +66,10 @@ import com.github.adriianh.melo.resources.stats_period_4w_short
 import com.github.adriianh.melo.resources.stats_period_6m
 import com.github.adriianh.melo.resources.stats_period_all
 import com.github.adriianh.melo.resources.stats_period_year
+import com.github.adriianh.melo.resources.stats_unit_auto
+import com.github.adriianh.melo.resources.stats_unit_days_short
+import com.github.adriianh.melo.resources.stats_unit_hours_short
+import com.github.adriianh.melo.resources.stats_unit_minutes_short
 import com.github.adriianh.melo.resources.stats_wrapped_badge
 import com.github.adriianh.melo.resources.stats_wrapped_compact_action
 import com.github.adriianh.melo.resources.stats_wrapped_title
@@ -139,6 +145,60 @@ private fun periodLabel(
         is StatsPeriod.Custom -> period.labelShort
         StatsPeriod.AllTime -> stringResource(Res.string.stats_period_all)
     }
+
+@Composable
+internal fun TimeUnitSelectorBar(
+    selected: StatsTimeUnit,
+    compact: Boolean,
+    onSelect: (StatsTimeUnit) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = MeloColors.surface1,
+        border = BorderStroke(1.dp, MeloColors.border),
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatsTimeUnit.entries.forEach { unit ->
+                val isSelected = unit == selected
+                val label =
+                    when (unit) {
+                        StatsTimeUnit.AUTO -> stringResource(Res.string.stats_unit_auto)
+                        StatsTimeUnit.MINUTES -> stringResource(Res.string.stats_unit_minutes_short)
+                        StatsTimeUnit.HOURS -> stringResource(Res.string.stats_unit_hours_short)
+                        StatsTimeUnit.DAYS -> stringResource(Res.string.stats_unit_days_short)
+                    }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .then(if (compact) Modifier.weight(1f) else Modifier)
+                            .heightIn(min = 34.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (isSelected) accent.copy(alpha = 0.20f) else Color.Transparent)
+                            .clickable(role = Role.Tab) { onSelect(unit) }
+                            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = MeloType.labelSmall,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) accent else MeloColors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun WrappedEntryBanner(
@@ -327,29 +387,33 @@ internal fun StatsChartCard(
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = title,
-                    style = MeloType.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MeloColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!trailingText.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = trailingText,
-                        style = MeloType.labelMedium,
-                        color = if (trailingHighlight) MaterialTheme.colorScheme.primary else MeloColors.textMuted,
+                        text = title,
+                        style = MeloType.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MeloColors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    if (!trailingText.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = trailingText,
+                            style = MeloType.labelMedium,
+                            color = if (trailingHighlight) MaterialTheme.colorScheme.primary else MeloColors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.width(4.dp))
                 IconButton(
                     onClick = onToggleDataTable,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(44.dp),
                 ) {
                     Icon(
                         imageVector = if (showDataTable) Icons.Default.BarChart else Icons.Default.TableRows,
@@ -443,3 +507,148 @@ internal fun formatHour12(hour: Int): String {
         else -> "${normalized - 12} pm"
     }
 }
+
+private const val FORMAT_MS_PER_MINUTE = 60_000L
+private const val FORMAT_MS_PER_HOUR = 3_600_000L
+private const val FORMAT_MS_PER_DAY = 86_400_000L
+private const val AUTO_DAYS_THRESHOLD_MS = 48L * FORMAT_MS_PER_HOUR
+
+internal fun formatDurationForUnit(
+    totalMs: Long,
+    unit: StatsTimeUnit,
+): String {
+    val safeMs = totalMs.coerceAtLeast(0L)
+    val effectiveUnit =
+        if (unit == StatsTimeUnit.AUTO) {
+            when {
+                safeMs < FORMAT_MS_PER_HOUR -> StatsTimeUnit.MINUTES
+                safeMs < AUTO_DAYS_THRESHOLD_MS -> StatsTimeUnit.HOURS
+                else -> StatsTimeUnit.DAYS
+            }
+        } else {
+            unit
+        }
+    return when (effectiveUnit) {
+        StatsTimeUnit.MINUTES -> {
+            val mins =
+                if (safeMs == 0L) {
+                    0
+                } else {
+                    (safeMs / FORMAT_MS_PER_MINUTE).toInt().coerceAtLeast(1)
+                }
+            "${formatGroupedInt(mins)} min"
+        }
+
+        StatsTimeUnit.HOURS, StatsTimeUnit.AUTO -> {
+            if (safeMs == 0L) {
+                "0 h"
+            } else {
+                val hours = safeMs.toDouble() / FORMAT_MS_PER_HOUR.toDouble()
+                if (hours < 10.0) {
+                    "${formatOneDecimal(hours)} h"
+                } else {
+                    "${formatGroupedInt(hours.roundToInt())} h"
+                }
+            }
+        }
+
+        StatsTimeUnit.DAYS -> {
+            if (safeMs == 0L) {
+                "0 d"
+            } else {
+                val days = safeMs.toDouble() / FORMAT_MS_PER_DAY.toDouble()
+                if (days < 10.0) {
+                    "${formatOneDecimal(days)} d"
+                } else {
+                    "${formatGroupedInt(days.roundToInt())} d"
+                }
+            }
+        }
+    }
+}
+
+internal fun formatCompactBarValue(
+    totalMs: Long,
+    unit: StatsTimeUnit,
+): String {
+    val safeMs = totalMs.coerceAtLeast(0L)
+    if (safeMs == 0L) return "0"
+    val effectiveUnit =
+        if (unit == StatsTimeUnit.AUTO) {
+            when {
+                safeMs < FORMAT_MS_PER_HOUR -> StatsTimeUnit.MINUTES
+                safeMs < AUTO_DAYS_THRESHOLD_MS -> StatsTimeUnit.HOURS
+                else -> StatsTimeUnit.DAYS
+            }
+        } else {
+            unit
+        }
+    return when (effectiveUnit) {
+        StatsTimeUnit.MINUTES -> (safeMs / FORMAT_MS_PER_MINUTE).toInt().coerceAtLeast(1).toString()
+        StatsTimeUnit.HOURS, StatsTimeUnit.AUTO -> {
+            val hours = safeMs.toDouble() / FORMAT_MS_PER_HOUR.toDouble()
+            if (hours < 10.0) formatOneDecimal(hours) else hours.roundToInt().toString()
+        }
+        StatsTimeUnit.DAYS -> {
+            val days = safeMs.toDouble() / FORMAT_MS_PER_DAY.toDouble()
+            if (days < 10.0) formatOneDecimal(days) else days.roundToInt().toString()
+        }
+    }
+}
+
+private fun formatOneDecimal(value: Double): String {
+    val tenths = (value * 10.0).roundToInt().coerceAtLeast(1)
+    val whole = tenths / 10
+    val frac = tenths % 10
+    return if (frac == 0) whole.toString() else "$whole.$frac"
+}
+
+/**
+ * Ensures the monthly bar chart always renders a complete calendar timeline for the active
+ * period (e.g. 12 months for Year / AllTime, 6 months for Last6Months / Last4Weeks), filling
+ * months without recorded plays as 0 ms so a single active month never stretches across the card.
+ */
+internal fun buildMonthlyTimeline(
+    period: StatsPeriod,
+    timeByMonth: List<TimeBucketStat>,
+    currentDate: CurrentStatsDate,
+): List<TimeBucketStat> {
+    val byKey = timeByMonth.associateBy { it.bucketKey }
+    val expectedKeys =
+        when (period) {
+            is StatsPeriod.Year ->
+                (1..12).map { month -> formatYearMonthKey(period.year, month) }
+
+            StatsPeriod.Last6Months, StatsPeriod.Last4Weeks ->
+                trailingMonthKeys(currentDate.year, currentDate.monthNumber, count = 6)
+
+            StatsPeriod.AllTime, is StatsPeriod.Custom ->
+                if (timeByMonth.size >= 6) {
+                    timeByMonth.takeLast(12).map { it.bucketKey }
+                } else {
+                    (1..12).map { month -> formatYearMonthKey(currentDate.year, month) }
+                }
+        }
+    return expectedKeys.map { key ->
+        byKey[key] ?: TimeBucketStat(bucketKey = key, totalMs = 0L, playCount = 0)
+    }
+}
+
+private fun trailingMonthKeys(
+    endYear: Int,
+    endMonth: Int,
+    count: Int,
+): List<String> {
+    val totalMonths = endYear * 12 + (endMonth - 1)
+    return (count - 1 downTo 0).map { offset ->
+        val idx = totalMonths - offset
+        val year = idx / 12
+        val month = (idx % 12) + 1
+        formatYearMonthKey(year, month)
+    }
+}
+
+private fun formatYearMonthKey(
+    year: Int,
+    month: Int,
+): String = "$year-${month.toString().padStart(2, '0')}"

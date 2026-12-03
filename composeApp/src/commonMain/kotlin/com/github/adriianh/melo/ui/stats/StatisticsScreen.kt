@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.StatsSnapshot
+import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
 import com.github.adriianh.melo.resources.stats_card_genres
@@ -54,7 +55,6 @@ import com.github.adriianh.melo.resources.stats_genre_other
 import com.github.adriianh.melo.resources.stats_kpi_artists
 import com.github.adriianh.melo.resources.stats_kpi_artists_new
 import com.github.adriianh.melo.resources.stats_kpi_distinct_songs
-import com.github.adriianh.melo.resources.stats_kpi_hours_value
 import com.github.adriianh.melo.resources.stats_kpi_minutes_subtitle
 import com.github.adriianh.melo.resources.stats_kpi_plays_subtitle
 import com.github.adriianh.melo.resources.stats_kpi_streak
@@ -67,7 +67,9 @@ import com.github.adriianh.melo.resources.stats_summary_donut_top
 import com.github.adriianh.melo.resources.stats_summary_heatmap_peak
 import com.github.adriianh.melo.resources.stats_summary_top_artist
 import com.github.adriianh.melo.resources.stats_title
+import com.github.adriianh.melo.resources.stats_unit_days
 import com.github.adriianh.melo.resources.stats_unit_hours
+import com.github.adriianh.melo.resources.stats_unit_minutes
 import com.github.adriianh.melo.resources.stats_weekdays_short
 import com.github.adriianh.melo.ui.stats.charts.BarChart
 import com.github.adriianh.melo.ui.stats.charts.BarDatum
@@ -90,12 +92,12 @@ import kotlin.math.roundToInt
 
 private val DesktopBreakpoint = 840.dp
 private const val MS_PER_MINUTE = 60_000L
-private const val MS_PER_HOUR = 3_600_000L
 
 @Composable
 fun StatisticsScreen(
     onBack: () -> Unit,
     onOpenWrapped: (Int) -> Unit,
+    showBackButton: Boolean = true,
     reduceMotion: Boolean = false,
     paddingValues: PaddingValues = PaddingValues(),
     viewModel: StatisticsViewModel = koinViewModel(),
@@ -122,8 +124,10 @@ fun StatisticsScreen(
             StatisticsHeader(
                 state = state,
                 isDesktop = isDesktop,
+                showBackButton = showBackButton,
                 onBack = onBack,
                 onSelectPeriod = viewModel::selectPeriod,
+                onSelectTimeUnit = viewModel::selectTimeUnit,
             )
 
             if (state.isWrappedAvailable) {
@@ -156,6 +160,7 @@ fun StatisticsScreen(
                         snapshot = state.snapshot!!,
                         isDesktop = isDesktop,
                         reduceMotion = reduceMotion,
+                        timeUnit = state.selectedTimeUnit,
                     )
                 }
             }
@@ -171,6 +176,8 @@ internal fun StatisticsHeader(
     isDesktop: Boolean,
     onBack: () -> Unit,
     onSelectPeriod: (com.github.adriianh.core.domain.model.StatsPeriod) -> Unit,
+    onSelectTimeUnit: (StatsTimeUnit) -> Unit = {},
+    showBackButton: Boolean = true,
 ) {
     if (isDesktop) {
         Row(
@@ -182,12 +189,14 @@ internal fun StatisticsHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(Res.string.a11y_back),
-                        tint = MeloColors.textPrimary,
-                    )
+                if (showBackButton) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.a11y_back),
+                            tint = MeloColors.textPrimary,
+                        )
+                    }
                 }
                 Text(
                     text = stringResource(Res.string.stats_title),
@@ -196,25 +205,37 @@ internal fun StatisticsHeader(
                     color = MeloColors.textPrimary,
                 )
             }
-            PeriodSelectorBar(
-                periods = state.availablePeriods,
-                selected = state.selectedPeriod,
-                compact = false,
-                onSelect = onSelectPeriod,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TimeUnitSelectorBar(
+                    selected = state.selectedTimeUnit,
+                    compact = false,
+                    onSelect = onSelectTimeUnit,
+                )
+                PeriodSelectorBar(
+                    periods = state.availablePeriods,
+                    selected = state.selectedPeriod,
+                    compact = false,
+                    onSelect = onSelectPeriod,
+                )
+            }
         }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(Res.string.a11y_back),
-                        tint = MeloColors.textPrimary,
-                    )
+                if (showBackButton) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.a11y_back),
+                            tint = MeloColors.textPrimary,
+                        )
+                    }
                 }
                 Text(
                     text = stringResource(Res.string.stats_title),
@@ -230,6 +251,12 @@ internal fun StatisticsHeader(
                 onSelect = onSelectPeriod,
                 modifier = Modifier.fillMaxWidth(),
             )
+            TimeUnitSelectorBar(
+                selected = state.selectedTimeUnit,
+                compact = true,
+                onSelect = onSelectTimeUnit,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -239,8 +266,14 @@ internal fun StatisticsDashboardContent(
     snapshot: StatsSnapshot,
     isDesktop: Boolean,
     reduceMotion: Boolean,
+    timeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
 ) {
-    KpiTilesSection(snapshot = snapshot, isDesktop = isDesktop, reduceMotion = reduceMotion)
+    KpiTilesSection(
+        snapshot = snapshot,
+        isDesktop = isDesktop,
+        reduceMotion = reduceMotion,
+        timeUnit = timeUnit,
+    )
 
     if (isDesktop) {
         Row(
@@ -249,6 +282,7 @@ internal fun StatisticsDashboardContent(
         ) {
             MonthlyBarsCard(
                 snapshot = snapshot,
+                timeUnit = timeUnit,
                 showValueLabels = true,
                 fillAvailableHeight = true,
                 reduceMotion = reduceMotion,
@@ -256,6 +290,7 @@ internal fun StatisticsDashboardContent(
             )
             TopArtistsCard(
                 snapshot = snapshot,
+                timeUnit = timeUnit,
                 showRank = true,
                 reduceMotion = reduceMotion,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -267,6 +302,7 @@ internal fun StatisticsDashboardContent(
         ) {
             HeatmapCard(
                 snapshot = snapshot,
+                timeUnit = timeUnit,
                 compact = false,
                 reduceMotion = reduceMotion,
                 modifier = Modifier.weight(1.25f).fillMaxHeight(),
@@ -279,9 +315,24 @@ internal fun StatisticsDashboardContent(
             )
         }
     } else {
-        MonthlyBarsCard(snapshot = snapshot, showValueLabels = false, reduceMotion = reduceMotion)
-        TopArtistsCard(snapshot = snapshot, showRank = false, reduceMotion = reduceMotion)
-        HeatmapCard(snapshot = snapshot, compact = true, reduceMotion = reduceMotion)
+        MonthlyBarsCard(
+            snapshot = snapshot,
+            timeUnit = timeUnit,
+            showValueLabels = false,
+            reduceMotion = reduceMotion,
+        )
+        TopArtistsCard(
+            snapshot = snapshot,
+            timeUnit = timeUnit,
+            showRank = false,
+            reduceMotion = reduceMotion,
+        )
+        HeatmapCard(
+            snapshot = snapshot,
+            timeUnit = timeUnit,
+            compact = true,
+            reduceMotion = reduceMotion,
+        )
         GenresCard(snapshot = snapshot, horizontalLayout = false, reduceMotion = reduceMotion)
     }
 }
@@ -291,10 +342,9 @@ private fun KpiTilesSection(
     snapshot: StatsSnapshot,
     isDesktop: Boolean,
     reduceMotion: Boolean,
+    timeUnit: StatsTimeUnit,
 ) {
-    val totalHours = (snapshot.totalMs / MS_PER_HOUR).toInt()
     val totalMinutes = (snapshot.totalMs / MS_PER_MINUTE).toInt()
-    val hoursTemplate = stringResource(Res.string.stats_kpi_hours_value, 0)
     val streakDaysTemplate = stringResource(Res.string.stats_kpi_streak_days, 0)
     val streakRange =
         if (snapshot.longestStreak.startDateIso != null && snapshot.longestStreak.endDateIso != null) {
@@ -305,15 +355,23 @@ private fun KpiTilesSection(
 
     val tile1: @Composable (Modifier) -> Unit = { mod ->
         val minSub =
-            if (isDesktop) {
+            if (isDesktop && timeUnit != StatsTimeUnit.MINUTES) {
                 stringResource(Res.string.stats_kpi_minutes_subtitle, formatGroupedInt(totalMinutes))
             } else {
                 null
             }
         StatsKpiTile(
             label = stringResource(Res.string.stats_kpi_time),
-            targetValue = totalHours,
-            valueFormatter = { v -> hoursTemplate.replace("0", formatGroupedInt(v)) },
+            targetValue = totalMinutes,
+            valueFormatter = { animatedMinutes ->
+                val animatedMs =
+                    if (totalMinutes > 0) {
+                        (snapshot.totalMs.toDouble() * (animatedMinutes.toDouble() / totalMinutes)).toLong()
+                    } else {
+                        0L
+                    }
+                formatDurationForUnit(animatedMs, timeUnit)
+            },
             subtitle = minSub,
             highlightValue = true,
             reduceMotion = reduceMotion,
@@ -398,6 +456,7 @@ private fun KpiTilesSection(
 @Composable
 private fun MonthlyBarsCard(
     snapshot: StatsSnapshot,
+    timeUnit: StatsTimeUnit,
     showValueLabels: Boolean,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
@@ -408,11 +467,33 @@ private fun MonthlyBarsCard(
     val monthInitials = stringResource(Res.string.stats_months_initials).split(",")
     val emptyText = stringResource(Res.string.stats_chart_empty)
     val peakTemplate = stringResource(Res.string.stats_summary_bar_peak, "__L__", "__V__")
+    val currentDate = remember { currentStatsDate() }
+
+    val timeline =
+        remember(snapshot.period, snapshot.timeByMonth, currentDate) {
+            buildMonthlyTimeline(snapshot.period, snapshot.timeByMonth, currentDate)
+        }
+    val maxMs = remember(timeline) { timeline.maxOfOrNull { it.totalMs } ?: 0L }
+    val resolvedBarUnit =
+        if (timeUnit == StatsTimeUnit.AUTO) {
+            when {
+                maxMs < 3_600_000L -> StatsTimeUnit.MINUTES
+                maxMs < 48L * 3_600_000L -> StatsTimeUnit.HOURS
+                else -> StatsTimeUnit.DAYS
+            }
+        } else {
+            timeUnit
+        }
+    val unitSubtitle =
+        when (resolvedBarUnit) {
+            StatsTimeUnit.MINUTES -> stringResource(Res.string.stats_unit_minutes)
+            StatsTimeUnit.DAYS -> stringResource(Res.string.stats_unit_days)
+            StatsTimeUnit.HOURS, StatsTimeUnit.AUTO -> stringResource(Res.string.stats_unit_hours)
+        }
 
     val bars =
-        remember(snapshot.timeByMonth, monthInitials) {
-            val maxMs = snapshot.timeByMonth.maxOfOrNull { it.totalMs } ?: 0L
-            snapshot.timeByMonth.takeLast(12).map { bucket ->
+        remember(timeline, monthInitials, resolvedBarUnit, maxMs) {
+            timeline.map { bucket ->
                 val monthIdx =
                     bucket.bucketKey
                         .substringAfter("-", "")
@@ -420,11 +501,10 @@ private fun MonthlyBarsCard(
                         ?.minus(1)
                         ?.coerceIn(0, monthInitials.lastIndex)
                 val label = monthIdx?.let { monthInitials[it] } ?: bucket.bucketKey.takeLast(2)
-                val hours = (bucket.totalMs / MS_PER_HOUR).toInt()
                 BarDatum(
                     label = label,
                     value = bucket.totalMs.toFloat(),
-                    valueLabel = hours.toString(),
+                    valueLabel = formatCompactBarValue(bucket.totalMs, resolvedBarUnit),
                     isHighlighted = maxMs > 0L && bucket.totalMs == maxMs,
                 )
             }
@@ -438,7 +518,7 @@ private fun MonthlyBarsCard(
 
     StatsChartCard(
         title = stringResource(Res.string.stats_card_monthly_time),
-        trailingText = stringResource(Res.string.stats_unit_hours),
+        trailingText = unitSubtitle,
         showDataTable = showTable,
         onToggleDataTable = { showTable = !showTable },
         modifier = modifier,
@@ -461,6 +541,7 @@ private fun MonthlyBarsCard(
 @Composable
 private fun TopArtistsCard(
     snapshot: StatsSnapshot,
+    timeUnit: StatsTimeUnit,
     showRank: Boolean,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
@@ -468,19 +549,17 @@ private fun TopArtistsCard(
     var showTable by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
     val palette = remember(accent) { statsChartPalette(accent) }
-    val hoursTemplate = stringResource(Res.string.stats_kpi_hours_value, 0)
     val emptyText = stringResource(Res.string.stats_chart_empty)
     val topTemplate = stringResource(Res.string.stats_summary_top_artist, "__T__", "__V__", 0)
 
     val items =
-        remember(snapshot.topArtistsByMinutes, palette, hoursTemplate) {
+        remember(snapshot.topArtistsByMinutes, palette, timeUnit) {
             val maxMs = snapshot.topArtistsByMinutes.maxOfOrNull { it.totalMs }?.coerceAtLeast(1L) ?: 1L
             snapshot.topArtistsByMinutes.take(5).mapIndexed { index, artist ->
-                val hours = (artist.totalMs / MS_PER_HOUR).toInt()
                 HorizontalBarDatum(
                     rank = index + 1,
                     title = artist.artist,
-                    valueLabel = hoursTemplate.replace("0", hours.toString()),
+                    valueLabel = formatDurationForUnit(artist.totalMs, timeUnit),
                     fraction = artist.totalMs.toFloat() / maxMs.toFloat(),
                     artworkUrl = artist.artworkUrl,
                     fallbackColor = palette[index % palette.size],
@@ -517,6 +596,7 @@ private fun TopArtistsCard(
 @Composable
 private fun HeatmapCard(
     snapshot: StatsSnapshot,
+    timeUnit: StatsTimeUnit,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
@@ -532,15 +612,14 @@ private fun HeatmapCard(
         }
 
     val cells =
-        remember(snapshot.heatmap) {
+        remember(snapshot.heatmap, timeUnit) {
             val maxMs = snapshot.heatmap.maxOfOrNull { it.totalMs }?.coerceAtLeast(1L) ?: 1L
             snapshot.heatmap.map { cell ->
-                val mins = (cell.totalMs / MS_PER_MINUTE).toInt()
                 HeatmapDatum(
                     weekday = cell.weekday,
                     twoHourBucket = cell.twoHourBucket,
                     intensity = if (cell.totalMs > 0L) cell.totalMs.toFloat() / maxMs.toFloat() else 0f,
-                    valueLabel = "$mins min",
+                    valueLabel = formatDurationForUnit(cell.totalMs, timeUnit),
                 )
             }
         }

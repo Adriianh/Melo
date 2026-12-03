@@ -1174,6 +1174,12 @@
     <string name="stats_card_heatmap">When you listen</string>
     <string name="stats_card_genres">Genres</string>
     <string name="stats_unit_hours">hours</string>
+    <string name="stats_unit_minutes">minutes</string>
+    <string name="stats_unit_days">days</string>
+    <string name="stats_unit_auto">Auto</string>
+    <string name="stats_unit_minutes_short">Min</string>
+    <string name="stats_unit_hours_short">Hours</string>
+    <string name="stats_unit_days_short">Days</string>
     <string name="stats_favorite_hour">Your favorite hour: %1$s</string>
     <string name="stats_genre_other">Other</string>
     <string name="stats_months_initials">J,F,M,A,M,J,J,A,S,O,N,D</string>

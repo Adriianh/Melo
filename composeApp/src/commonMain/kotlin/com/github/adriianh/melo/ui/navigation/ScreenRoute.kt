@@ -1,6 +1,7 @@
 package com.github.adriianh.melo.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -9,6 +10,7 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.nav_explore
 import com.github.adriianh.melo.resources.nav_home
 import com.github.adriianh.melo.resources.nav_library
+import com.github.adriianh.melo.resources.stats_title
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -22,12 +24,14 @@ enum class MainTab(
     HOME("Home", Res.string.nav_home, Icons.Default.Home),
     SEARCH("Search", Res.string.nav_explore, Icons.Default.Explore),
     LIBRARY("Library", Res.string.nav_library, Icons.Default.LibraryMusic),
+    STATISTICS("Statistics", Res.string.stats_title, Icons.Default.BarChart),
     ;
 
     companion object {
-        fun fromRouteName(name: String): MainTab {
-            return entries.firstOrNull { it.routeName.equals(name, ignoreCase = true) } ?: HOME
-        }
+        fun fromRouteName(name: String): MainTab =
+            entries.firstOrNull {
+                it.routeName.equals(name, ignoreCase = true)
+            } ?: HOME
     }
 }
 

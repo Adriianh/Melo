@@ -72,6 +72,7 @@ internal class AppState {
                 MainTab.HOME -> listOf(ScreenRoute.Home)
                 MainTab.SEARCH -> listOf(ScreenRoute.Search)
                 MainTab.LIBRARY -> listOf(ScreenRoute.Library)
+                MainTab.STATISTICS -> listOf(ScreenRoute.Statistics)
             }
     }
 

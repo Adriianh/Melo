@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,7 +40,6 @@ import com.github.adriianh.core.domain.model.SidebarPlaylistSort
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.sidebar_liked_music
 import com.github.adriianh.melo.resources.sidebar_nav_landmark
-import com.github.adriianh.melo.resources.stats_title
 import com.github.adriianh.melo.ui.library.components.PlaylistDeleteDialog
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
@@ -346,16 +343,12 @@ private fun SidebarExpandedContent(
                 SidebarNavItem(
                     label = stringResource(tab.titleRes),
                     icon = tab.icon,
-                    isSelected = !isStatisticsSelected && selectedTab == tab,
+                    isSelected =
+                        (tab == MainTab.STATISTICS && isStatisticsSelected) ||
+                            (!isStatisticsSelected && selectedTab == tab),
                     onClick = { onTabSelected(tab) },
                 )
             }
-            SidebarNavItem(
-                label = stringResource(Res.string.stats_title),
-                icon = Icons.Default.BarChart,
-                isSelected = isStatisticsSelected,
-                onClick = onOpenStatistics,
-            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))

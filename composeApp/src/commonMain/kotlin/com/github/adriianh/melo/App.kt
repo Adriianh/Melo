@@ -353,7 +353,7 @@ fun App(
                                     onOpenAccountSettings = {
                                         appState.openSettings(category = SettingsCategory.ACCOUNT)
                                     },
-                                    onOpenStatistics = { appState.navigateTo(ScreenRoute.Statistics) },
+                                    onOpenStatistics = { appState.selectTab(MainTab.STATISTICS) },
                                     onOpenLogin = { appState.showLoginDialog = true },
                                     onLogout = loginViewModel::logout,
                                     onOpenCommandPalette = { appState.showCommandPalette = true },

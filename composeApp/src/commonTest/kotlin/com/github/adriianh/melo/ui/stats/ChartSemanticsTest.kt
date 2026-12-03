@@ -1,6 +1,9 @@
 package com.github.adriianh.melo.ui.stats
 
 import androidx.compose.ui.graphics.Color
+import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.StatsPeriod
+import com.github.adriianh.core.domain.model.TimeBucketStat
 import com.github.adriianh.melo.ui.stats.charts.BarDatum
 import com.github.adriianh.melo.ui.stats.charts.DonutSlice
 import com.github.adriianh.melo.ui.stats.charts.HeatmapDatum
@@ -119,5 +122,32 @@ class ChartSemanticsTest {
         assertEquals(1, singleOnly.activeSectionCount)
         assertTrue(!singleOnly.canDisable(singleOnly.showTopArtists))
         assertTrue(singleOnly.canDisable(singleOnly.showTopSongs))
+    }
+
+    @Test
+    fun formatDurationForUnitAvoidsZeroHourTruncation() {
+        val fortyFiveMinMs = 45L * 60_000L
+        assertEquals("45 min", formatDurationForUnit(fortyFiveMinMs, StatsTimeUnit.AUTO))
+        assertEquals("45 min", formatDurationForUnit(fortyFiveMinMs, StatsTimeUnit.MINUTES))
+        assertEquals("0.8 h", formatDurationForUnit(fortyFiveMinMs, StatsTimeUnit.HOURS))
+        assertEquals("0.1 d", formatDurationForUnit(fortyFiveMinMs, StatsTimeUnit.DAYS))
+        assertEquals("2.5 d", formatDurationForUnit(60L * 3_600_000L, StatsTimeUnit.AUTO))
+    }
+
+    @Test
+    fun buildMonthlyTimelineFillsAllMonthsForPeriod() {
+        val singleBucket = listOf(TimeBucketStat("2026-12", 3_600_000L, 5))
+        val date = CurrentStatsDate(year = 2026, monthNumber = 12)
+
+        val yearBars = buildMonthlyTimeline(StatsPeriod.Year(2026), singleBucket, date)
+        assertEquals(12, yearBars.size)
+        assertEquals("2026-01", yearBars.first().bucketKey)
+        assertEquals(0L, yearBars.first().totalMs)
+        assertEquals(3_600_000L, yearBars.last().totalMs)
+
+        val sixMonthBars = buildMonthlyTimeline(StatsPeriod.Last6Months, singleBucket, date)
+        assertEquals(6, sixMonthBars.size)
+        assertEquals("2026-07", sixMonthBars.first().bucketKey)
+        assertEquals("2026-12", sixMonthBars.last().bucketKey)
     }
 }
