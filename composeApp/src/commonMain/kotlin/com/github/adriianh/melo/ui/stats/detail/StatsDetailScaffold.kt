@@ -10,6 +10,7 @@
 package com.github.adriianh.melo.ui.stats.detail
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,12 +43,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,9 +72,12 @@ import com.github.adriianh.melo.resources.a11y_back
 import com.github.adriianh.melo.resources.stats_a11y_show_chart
 import com.github.adriianh.melo.resources.stats_a11y_show_table
 import com.github.adriianh.melo.resources.stats_chart_empty
-import com.github.adriianh.melo.resources.stats_detail_completion_rate
+import com.github.adriianh.melo.resources.stats_detail_artist_moments
+import com.github.adriianh.melo.resources.stats_detail_completion_high
+import com.github.adriianh.melo.resources.stats_detail_completion_low
+import com.github.adriianh.melo.resources.stats_detail_completion_mid
+import com.github.adriianh.melo.resources.stats_detail_completion_title
 import com.github.adriianh.melo.resources.stats_detail_date_day_month
-import com.github.adriianh.melo.resources.stats_detail_how_you_listen
 import com.github.adriianh.melo.resources.stats_detail_peak_month
 import com.github.adriianh.melo.resources.stats_detail_source_album
 import com.github.adriianh.melo.resources.stats_detail_source_other
@@ -80,7 +91,6 @@ import com.github.adriianh.melo.resources.stats_detail_time_evening
 import com.github.adriianh.melo.resources.stats_detail_time_morning
 import com.github.adriianh.melo.resources.stats_detail_time_night
 import com.github.adriianh.melo.resources.stats_detail_today
-import com.github.adriianh.melo.resources.stats_detail_typical_hour
 import com.github.adriianh.melo.resources.stats_detail_yesterday
 import com.github.adriianh.melo.resources.stats_months_initials
 import com.github.adriianh.melo.resources.stats_months_short
@@ -91,10 +101,12 @@ import com.github.adriianh.melo.ui.stats.buildMonthlyTimeline
 import com.github.adriianh.melo.ui.stats.charts.BarChart
 import com.github.adriianh.melo.ui.stats.charts.BarDatum
 import com.github.adriianh.melo.ui.stats.charts.buildBarChartSummary
+import com.github.adriianh.melo.ui.stats.charts.statsChartPalette
 import com.github.adriianh.melo.ui.stats.formatCompactBarValue
 import com.github.adriianh.melo.ui.stats.formatDurationForUnit
 import com.github.adriianh.melo.ui.stats.formatHour12
 import com.github.adriianh.melo.ui.stats.parseIsoDateParts
+import com.github.adriianh.melo.ui.stats.statsCardContainerColor
 import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
@@ -103,7 +115,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 private const val MS_PER_DAY = 86_400_000L
-private const val DETAIL_CARD_ALPHA = 0.72f
 
 internal data class DetailHeaderColors(
     val headerTopBg: Color,
@@ -133,7 +144,7 @@ internal fun resolveDetailHeaderColors(
 }
 
 @Composable
-internal fun detailCardContainerColor(): Color = MeloColors.surface1.copy(alpha = DETAIL_CARD_ALPHA)
+internal fun detailCardContainerColor(): Color = statsCardContainerColor()
 
 internal fun detailPrimaryButtonContentColor(accent: Color): Color {
     val isLight = accent.luminance() > 0.45f
@@ -151,8 +162,10 @@ internal fun StatsDetailHeader(
     isDesktop: Boolean,
     showBackButton: Boolean,
     onBack: () -> Unit,
+    eyebrow: String? = null,
     topBarTrailing: (@Composable () -> Unit)? = null,
     customArtwork: (@Composable (Modifier) -> Unit)? = null,
+    headerActions: (@Composable () -> Unit)? = null,
 ) {
     val colors =
         resolveDetailHeaderColors(
@@ -161,72 +174,47 @@ internal fun StatsDetailHeader(
             baseTextPrimary = MeloColors.textPrimary,
             baseTextSecondary = MeloColors.textSecondary,
         )
-    val artShape = if (type == RankingTab.ARTISTS) CircleShape else RoundedCornerShape(16.dp)
-    val artSize = if (isDesktop) 104.dp else 80.dp
+    val artShape = if (type == RankingTab.ARTISTS) CircleShape else RoundedCornerShape(18.dp)
+    val artSize = if (isDesktop) 148.dp else 96.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (showBackButton || topBarTrailing != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                if (showBackButton) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.a11y_back),
-                            tint = colors.titleColor,
-                        )
-                    }
-                } else {
-                    Box(modifier = Modifier.size(1.dp))
-                }
-                topBarTrailing?.invoke()
-            }
+            StatsDetailHeaderTopBar(
+                showBackButton = showBackButton,
+                titleColor = colors.titleColor,
+                onBack = onBack,
+                topBarTrailing = topBarTrailing,
+            )
         }
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = if (isDesktop) Alignment.Bottom else Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 22.dp else 16.dp),
         ) {
-            if (customArtwork != null) {
-                customArtwork(Modifier.size(artSize))
-            } else {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(artSize)
-                            .clip(artShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(tintColor, tintColor.copy(alpha = 0.55f)),
-                                ),
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (!artworkUrl.isNullOrBlank()) {
-                        MeloAsyncImage(
-                            url = artworkUrl,
-                            contentDescription = title,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Text(
-                            text = title.take(1).uppercase(),
-                            style = MeloType.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
-                    }
-                }
-            }
+            StatsDetailHeaderArtwork(
+                title = title,
+                artworkUrl = artworkUrl,
+                tintColor = tintColor,
+                artSize = artSize,
+                artShape = artShape,
+                customArtwork = customArtwork,
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
+                if (!eyebrow.isNullOrBlank()) {
+                    Text(
+                        text = eyebrow,
+                        style = MeloType.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.accentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     text = title,
                     style = MeloType.titleLarge.copy(fontSize = if (isDesktop) 30.sp else 24.sp),
@@ -244,7 +232,83 @@ internal fun StatsDetailHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (isDesktop && headerActions != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    headerActions()
+                }
             }
+        }
+        if (!isDesktop && headerActions != null) {
+            headerActions()
+        }
+    }
+}
+
+@Composable
+private fun StatsDetailHeaderTopBar(
+    showBackButton: Boolean,
+    titleColor: Color,
+    onBack: () -> Unit,
+    topBarTrailing: (@Composable () -> Unit)?,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        if (showBackButton) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(Res.string.a11y_back),
+                    tint = titleColor,
+                )
+            }
+        } else {
+            Box(modifier = Modifier.size(1.dp))
+        }
+        topBarTrailing?.invoke()
+    }
+}
+
+@Composable
+private fun StatsDetailHeaderArtwork(
+    title: String,
+    artworkUrl: String?,
+    tintColor: Color,
+    artSize: Dp,
+    artShape: androidx.compose.ui.graphics.Shape,
+    customArtwork: (@Composable (Modifier) -> Unit)?,
+) {
+    if (customArtwork != null) {
+        customArtwork(Modifier.size(artSize))
+        return
+    }
+    Box(
+        modifier =
+            Modifier
+                .size(artSize)
+                .clip(artShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(tintColor, tintColor.copy(alpha = 0.55f)),
+                    ),
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!artworkUrl.isNullOrBlank()) {
+            MeloAsyncImage(
+                url = artworkUrl,
+                contentDescription = title,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = title.take(1).uppercase(),
+                style = MeloType.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
         }
     }
 }
@@ -338,27 +402,41 @@ internal fun DetailMonthlyBarCard(
     val peakTemplate = stringResource(Res.string.stats_summary_bar_peak, "__L__", "__V__")
     val currentDate = remember { currentStatsDate() }
 
+    var selectedBarIndex by remember(period, timeByMonth) { mutableStateOf<Int?>(null) }
     val timeline =
         remember(period, timeByMonth, currentDate) {
             buildMonthlyTimeline(period, timeByMonth, currentDate)
         }
     val peakBucket = remember(timeline) { timeline.filter { it.totalMs > 0L }.maxByOrNull { it.totalMs } }
     val maxMs = peakBucket?.totalMs ?: 0L
-    val peakInsight =
-        peakBucket?.let { bucket ->
+    val selectedBucket = selectedBarIndex?.let { timeline.getOrNull(it) }
+    val activeInsight =
+        if (selectedBucket != null) {
             val monthIdx =
-                bucket.bucketKey
+                selectedBucket.bucketKey
                     .substringAfter("-", "")
                     .toIntOrNull()
                     ?.minus(1)
                     ?.coerceIn(0, fullMonths.lastIndex)
-            val monthName = monthIdx?.let { fullMonths[it].lowercase() } ?: bucket.bucketKey
-            val durationText = formatDurationForUnit(bucket.totalMs, StatsTimeUnit.AUTO)
-            stringResource(Res.string.stats_detail_peak_month, monthName, durationText)
+            val monthName = monthIdx?.let { fullMonths[it] } ?: selectedBucket.bucketKey
+            val durationText = formatDurationForUnit(selectedBucket.totalMs, StatsTimeUnit.AUTO)
+            "$monthName: $durationText"
+        } else {
+            peakBucket?.let { bucket ->
+                val monthIdx =
+                    bucket.bucketKey
+                        .substringAfter("-", "")
+                        .toIntOrNull()
+                        ?.minus(1)
+                        ?.coerceIn(0, fullMonths.lastIndex)
+                val monthName = monthIdx?.let { fullMonths[it].lowercase() } ?: bucket.bucketKey
+                val durationText = formatDurationForUnit(bucket.totalMs, StatsTimeUnit.AUTO)
+                stringResource(Res.string.stats_detail_peak_month, monthName, durationText)
+            }
         }
     val bars =
-        remember(timeline, monthInitials, maxMs) {
-            timeline.map { bucket ->
+        remember(timeline, monthInitials, maxMs, selectedBarIndex) {
+            timeline.mapIndexed { index, bucket ->
                 val monthIdx =
                     bucket.bucketKey
                         .substringAfter("-", "")
@@ -366,11 +444,17 @@ internal fun DetailMonthlyBarCard(
                         ?.minus(1)
                         ?.coerceIn(0, monthInitials.lastIndex)
                 val label = monthIdx?.let { monthInitials[it] } ?: bucket.bucketKey.takeLast(2)
+                val highlighted =
+                    if (selectedBarIndex != null) {
+                        index == selectedBarIndex
+                    } else {
+                        maxMs > 0L && bucket.totalMs == maxMs
+                    }
                 BarDatum(
                     label = label,
                     value = bucket.totalMs.toFloat(),
                     valueLabel = formatCompactBarValue(bucket.totalMs, StatsTimeUnit.AUTO),
-                    isHighlighted = maxMs > 0L && bucket.totalMs == maxMs,
+                    isHighlighted = highlighted,
                 )
             }
         }
@@ -383,7 +467,7 @@ internal fun DetailMonthlyBarCard(
 
     DetailChartCard(
         title = title,
-        insightText = peakInsight,
+        insightText = activeInsight,
         accent = accent,
         showDataTable = showTable,
         onToggleDataTable = { showTable = !showTable },
@@ -399,6 +483,9 @@ internal fun DetailMonthlyBarCard(
             showValueLabels = false,
             reduceMotion = reduceMotion,
             showDataTableFallback = showTable,
+            onBarClick = { idx ->
+                selectedBarIndex = if (selectedBarIndex == idx) null else idx
+            },
         )
     }
 }
@@ -413,19 +500,40 @@ internal fun DetailHourlyBarCard(
     chartHeight: Dp = 96.dp,
 ) {
     var showTable by remember { mutableStateOf(false) }
+    var selectedBarIndex by remember(hourly) { mutableStateOf<Int?>(null) }
     val emptyText = stringResource(Res.string.stats_chart_empty)
     val peakTemplate = stringResource(Res.string.stats_summary_bar_peak, "__L__", "__V__")
+    val topPeakHours =
+        remember(hourly) {
+            hourly
+                .filter { it.totalMs > 0L }
+                .sortedByDescending { it.totalMs }
+                .take(3)
+                .map { it.hour }
+                .toSet()
+        }
     val peakHourStat = remember(hourly) { hourly.filter { it.totalMs > 0L }.maxByOrNull { it.totalMs } }
-    val maxMs = peakHourStat?.totalMs ?: 0L
-    val timeOfDayLabel = peakHourStat?.hour?.let { timeOfDayPeriodLabel(it) }
+    val selectedStat = selectedBarIndex?.let { hourly.getOrNull(it) }
+    val activeInsight =
+        if (selectedStat != null) {
+            "${formatHour12(selectedStat.hour)}: ${formatDurationForUnit(selectedStat.totalMs, StatsTimeUnit.AUTO)}"
+        } else {
+            peakHourStat?.hour?.let { timeOfDayPeriodLabel(it) }
+        }
     val bars =
-        remember(hourly, maxMs) {
-            hourly.map { stat ->
+        remember(hourly, topPeakHours, selectedBarIndex, showTable) {
+            hourly.mapIndexed { index, stat ->
+                val highlighted =
+                    if (selectedBarIndex != null) {
+                        index == selectedBarIndex
+                    } else {
+                        stat.hour in topPeakHours
+                    }
                 BarDatum(
                     label = if (showTable) "${stat.hour} h" else "",
                     value = stat.totalMs.toFloat(),
                     valueLabel = formatCompactBarValue(stat.totalMs, StatsTimeUnit.AUTO),
-                    isHighlighted = maxMs > 0L && stat.totalMs == maxMs,
+                    isHighlighted = highlighted,
                 )
             }
         }
@@ -438,7 +546,7 @@ internal fun DetailHourlyBarCard(
 
     DetailChartCard(
         title = title,
-        insightText = timeOfDayLabel,
+        insightText = activeInsight,
         accent = accent,
         showDataTable = showTable,
         onToggleDataTable = { showTable = !showTable },
@@ -454,6 +562,9 @@ internal fun DetailHourlyBarCard(
             showValueLabels = false,
             reduceMotion = reduceMotion,
             showDataTableFallback = showTable,
+            onBarClick = { idx ->
+                selectedBarIndex = if (selectedBarIndex == idx) null else idx
+            },
         )
         if (!showTable) {
             Row(
@@ -474,14 +585,19 @@ internal fun DetailHourlyBarCard(
 }
 
 @Composable
-internal fun HowYouListenCard(
-    completionRate: Float,
+internal fun PlaybackSourcesCard(
+    title: String,
     sources: List<SourceStat>,
-    peakHour: Int?,
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
-    val completionPercent = (completionRate * 100f).roundToInt().coerceIn(0, 100)
+    val topSources = remember(sources) { sources.take(4).filter { it.shareFraction > 0f } }
+    if (topSources.isEmpty()) return
+    val palette = remember(accent) { statsChartPalette(accent) }
+    val totalShare = topSources.sumOf { it.shareFraction.toDouble() }.toFloat().coerceAtLeast(0.001f)
+    val topPct = (topSources.first().shareFraction * 100f).roundToInt().coerceIn(0, 100)
+    val emptyRingColor = MeloColors.surface2
+
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = detailCardContainerColor(),
@@ -490,85 +606,210 @@ internal fun HowYouListenCard(
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = stringResource(Res.string.stats_detail_how_you_listen),
-                style = MeloType.titleMedium,
-                fontWeight = FontWeight.Bold,
+                text = title,
+                style = MeloType.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 color = MeloColors.textPrimary,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(104.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
+                    Canvas(modifier = Modifier.size(104.dp)) {
+                        val strokePx = 15.dp.toPx()
+                        val inset = strokePx / 2f
+                        val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                        val topLeft = Offset(inset, inset)
+                        val stroke = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                        drawArc(
+                            color = emptyRingColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = stroke,
+                        )
+                        var startAngle = -90f
+                        topSources.forEachIndexed { index, sourceStat ->
+                            val sweep = (sourceStat.shareFraction / totalShare) * 360f
+                            if (sweep > 0.5f) {
+                                drawArc(
+                                    color = palette[index % palette.size],
+                                    startAngle = startAngle,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = stroke,
+                                )
+                                startAngle += sweep
+                            }
+                        }
+                    }
                     Text(
-                        text = stringResource(Res.string.stats_detail_completion_rate),
-                        style = MeloType.body,
-                        color = MeloColors.textSecondary,
-                    )
-                    Text(
-                        text = "$completionPercent %",
-                        style = MeloType.body,
-                        fontWeight = FontWeight.Bold,
+                        text = "$topPct %",
+                        style = MeloType.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MeloColors.textPrimary,
                     )
                 }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    topSources.forEachIndexed { index, sourceStat ->
+                        val pct = (sourceStat.shareFraction * 100f).roundToInt().coerceIn(0, 100)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(palette[index % palette.size]),
+                                )
+                                Text(
+                                    text = playSourceLabel(sourceStat.source),
+                                    style = MeloType.body,
+                                    color = MeloColors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Text(
+                                text = "$pct %",
+                                style = MeloType.body,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MeloColors.textPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CompletionRateCard(
+    completionRate: Float,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val completionPercent = (completionRate * 100f).roundToInt().coerceIn(0, 100)
+    val caption =
+        when {
+            completionPercent >= 85 -> stringResource(Res.string.stats_detail_completion_high)
+            completionPercent >= 60 -> stringResource(Res.string.stats_detail_completion_mid)
+            else -> stringResource(Res.string.stats_detail_completion_low)
+        }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = detailCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(Res.string.stats_detail_completion_title),
+                    style = MeloType.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MeloColors.textPrimary,
+                )
+                Text(
+                    text = "$completionPercent %",
+                    style = MeloType.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent,
+                )
+            }
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(CircleShape)
+                        .background(MeloColors.surface2),
+            ) {
                 Box(
                     modifier =
                         Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
+                            .fillMaxWidth(completionRate.coerceIn(0f, 1f))
+                            .height(8.dp)
                             .clip(CircleShape)
-                            .background(MeloColors.surface2),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(completionRate.coerceIn(0f, 1f))
-                                .height(6.dp)
-                                .clip(CircleShape)
-                                .background(accent),
-                    )
-                }
+                            .background(accent),
+                )
             }
-            sources.take(4).forEach { sourceStat ->
-                val pct = (sourceStat.shareFraction * 100f).roundToInt().coerceIn(0, 100)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = playSourceLabel(sourceStat.source),
-                        style = MeloType.body,
-                        color = MeloColors.textSecondary,
-                    )
-                    Text(
-                        text = "$pct %",
-                        style = MeloType.body,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MeloColors.textPrimary,
-                    )
-                }
-            }
-            if (peakHour != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.stats_detail_typical_hour),
-                        style = MeloType.body,
-                        color = MeloColors.textSecondary,
-                    )
-                    Text(
-                        text = formatHour12(peakHour),
-                        style = MeloType.body,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MeloColors.textPrimary,
-                    )
-                }
+            Text(
+                text = caption,
+                style = MeloType.labelSmall,
+                color = MeloColors.textMuted,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DetailMomentsCard(
+    moments: List<Pair<String, String>>,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (moments.isEmpty()) return
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = lerp(detailCardContainerColor(), accent, 0.14f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f)),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.stats_detail_artist_moments),
+                style = MeloType.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+            )
+            moments.forEach { (dateLabel, body) ->
+                Text(
+                    text =
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MeloColors.textPrimary)) {
+                                append("$dateLabel: ")
+                            }
+                            withStyle(SpanStyle(color = MeloColors.textSecondary)) {
+                                append(body)
+                            }
+                        },
+                    style = MeloType.body,
+                )
             }
         }
     }

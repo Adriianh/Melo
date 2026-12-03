@@ -638,7 +638,7 @@ internal fun WrappedEntryBanner(
         Surface(
             modifier = modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            color = MeloColors.surface1,
+            color = statsCardContainerColor(),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
             onClick = onOpenWrapped,
         ) {
@@ -671,6 +671,12 @@ internal fun WrappedEntryBanner(
         }
     }
 }
+
+private const val STATS_CARD_ALPHA = 0.52f
+
+@Composable
+internal fun statsCardContainerColor(alpha: Float = STATS_CARD_ALPHA): Color =
+    if (MeloColors.reduceTransparency) MeloColors.surface1 else MeloColors.surface1.copy(alpha = alpha)
 
 @Composable
 internal fun StatsKpiTile(
@@ -706,8 +712,8 @@ internal fun StatsKpiTile(
                 contentDescription = "$label: ${valueFormatter(targetValue)}${subtitle?.let { ", $it" }.orEmpty()}"
             },
         shape = RoundedCornerShape(18.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = statsCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
@@ -754,8 +760,8 @@ internal fun StatsChartCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = statsCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -825,8 +831,8 @@ internal fun StatsLowDataCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = statsCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(28.dp),
@@ -883,8 +889,8 @@ internal fun StatsEmptyPeriodCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = statsCardContainerColor(),
+        border = BorderStroke(1.dp, MeloColors.glassBorder),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 32.dp),

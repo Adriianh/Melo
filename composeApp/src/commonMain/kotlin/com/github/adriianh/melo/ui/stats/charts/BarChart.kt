@@ -11,6 +11,7 @@ package com.github.adriianh.melo.ui.stats.charts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +64,7 @@ fun BarChart(
     showValueLabels: Boolean = true,
     reduceMotion: Boolean = false,
     showDataTableFallback: Boolean = false,
+    onBarClick: ((Int) -> Unit)? = null,
 ) {
     if (showDataTableFallback) {
         BarChartDataTable(
@@ -130,11 +133,25 @@ fun BarChart(
             Spacer(modifier = Modifier.height(6.dp))
         }
 
-        val canvasModifier =
+        val baseCanvasModifier =
             if (fillAvailableHeight) {
                 Modifier.fillMaxWidth().weight(1f).heightIn(min = chartHeight)
             } else {
                 Modifier.fillMaxWidth().height(chartHeight)
+            }
+        val canvasModifier =
+            if (onBarClick != null && bars.isNotEmpty()) {
+                baseCanvasModifier.pointerInput(bars.size, onBarClick) {
+                    detectTapGestures { offset ->
+                        if (size.width > 0) {
+                            val ratio = offset.x / size.width.toFloat()
+                            val idx = (ratio * bars.size).toInt().coerceIn(0, bars.lastIndex)
+                            onBarClick(idx)
+                        }
+                    }
+                }
+            } else {
+                baseCanvasModifier
             }
         Canvas(modifier = canvasModifier) {
             if (bars.isEmpty()) return@Canvas

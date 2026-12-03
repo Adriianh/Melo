@@ -103,6 +103,7 @@ import com.github.adriianh.melo.resources.rankings_tab_songs
 import com.github.adriianh.melo.ui.stats.StatsTimeUnit
 import com.github.adriianh.melo.ui.stats.charts.statsChartPalette
 import com.github.adriianh.melo.ui.stats.formatDurationForUnit
+import com.github.adriianh.melo.ui.stats.statsCardContainerColor
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -197,7 +198,7 @@ internal fun RankingSortToggle(
 
     Surface(
         shape = CircleShape,
-        color = MeloColors.surface1.copy(alpha = 0.85f),
+        color = statsCardContainerColor(),
         border = BorderStroke(1.dp, MeloColors.glassBorder),
         modifier = modifier,
     ) {
@@ -261,7 +262,7 @@ internal fun RankingSearchBar(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MeloColors.surface1.copy(alpha = 0.85f),
+        color = statsCardContainerColor(),
         border = BorderStroke(1.dp, MeloColors.glassBorder),
         modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
     ) {
@@ -441,7 +442,7 @@ private fun rememberPodiumStyle(
             topPad = 14.dp,
             bottomPad = 12.dp,
             rankFontSize = 20.sp,
-            cardBg = MeloColors.surface1,
+            cardBg = statsCardContainerColor(),
             borderWidth = borderWidth,
             borderColor = if (isSelected) accent else MeloColors.glassBorder,
             rankColor = MeloColors.textPrimary,

@@ -10,6 +10,7 @@
 package com.github.adriianh.melo.ui.stats.detail
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,12 +44,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.NeverListenedTrackStat
 import com.github.adriianh.core.domain.model.PlaylistStatsDetail
 import com.github.adriianh.core.domain.model.Track
@@ -73,7 +78,6 @@ import com.github.adriianh.melo.resources.stats_detail_playlist_peak_one_day
 import com.github.adriianh.melo.resources.stats_detail_playlist_peak_two_days
 import com.github.adriianh.melo.resources.stats_detail_playlist_plays_started
 import com.github.adriianh.melo.resources.stats_detail_playlist_review_remove
-import com.github.adriianh.melo.resources.stats_detail_playlist_scope_note
 import com.github.adriianh.melo.resources.stats_detail_playlist_see_all
 import com.github.adriianh.melo.resources.stats_detail_playlist_see_less
 import com.github.adriianh.melo.resources.stats_detail_playlist_skipped_ratio
@@ -147,8 +151,6 @@ internal fun PlaylistStatsDetailContent(
             return
         }
 
-        PlaylistScopeNote()
-
         PlaylistKpiGrid(
             detail = detail,
             isDesktop = isDesktop,
@@ -168,33 +170,6 @@ internal fun PlaylistStatsDetailContent(
             onOpenTrackStats = onOpenTrackStats,
             onReviewNeverListened = onReviewNeverListened,
         )
-
-        if (!detail.isDeleted && onOpenPlaylist != null) {
-            Button(
-                onClick = {
-                    onOpenPlaylist(detail.playlistId, detail.playlistName.orEmpty(), detail.artworkUrl)
-                },
-                shape = CircleShape,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = accent,
-                        contentColor = detailPrimaryButtonContentColor(accent),
-                    ),
-                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(Res.string.stats_detail_action_open_playlist),
-                    style = MeloType.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
     }
 }
 
@@ -373,33 +348,6 @@ private fun PlaylistDeletedBanner() {
             text = stringResource(Res.string.stats_detail_playlist_deleted_banner),
             style = MeloType.labelSmall,
             color = MeloColors.textPrimary,
-        )
-    }
-}
-
-@Composable
-private fun PlaylistScopeNote() {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(MeloColors.surface1.copy(alpha = 0.52f))
-                .border(1.dp, MeloColors.glassBorder.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Default.Info,
-            contentDescription = null,
-            tint = MeloColors.textSecondary,
-            modifier = Modifier.size(15.dp),
-        )
-        Text(
-            text = stringResource(Res.string.stats_detail_playlist_scope_note),
-            style = MeloType.labelSmall,
-            color = MeloColors.textSecondary,
         )
     }
 }
@@ -598,25 +546,91 @@ private fun PlaylistCoverageCard(
         showDataTable = showTable,
         onToggleDataTable = { showTable = !showTable },
     ) {
-        DonutChart(
-            slices = slices,
-            centerTitle = "$coveragePct %",
-            centerSubtitle = "",
-            labelColor = MeloColors.textPrimary,
-            secondaryLabelColor = MeloColors.textSecondary,
-            summaryDescription = summary,
-            ringSize = 116.dp,
-            strokeWidth = 18.dp,
-            horizontalLayout = true,
-            reduceMotion = reduceMotion,
-            showDataTableFallback = showTable,
-        )
-        if (peakWeekdaysText != null) {
-            Text(
-                text = peakWeekdaysText,
-                style = MeloType.labelSmall,
-                color = MeloColors.textSecondary,
+        if (showTable) {
+            DonutChart(
+                slices = slices,
+                centerTitle = "$coveragePct %",
+                centerSubtitle = "",
+                labelColor = MeloColors.textPrimary,
+                secondaryLabelColor = MeloColors.textSecondary,
+                summaryDescription = summary,
+                ringSize = 116.dp,
+                strokeWidth = 18.dp,
+                horizontalLayout = true,
+                reduceMotion = reduceMotion,
+                showDataTableFallback = true,
             )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(116.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.size(116.dp)) {
+                        val strokePx = 18.dp.toPx()
+                        val inset = strokePx / 2f
+                        val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                        val topLeft = Offset(inset, inset)
+                        val stroke = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                        drawArc(
+                            color = trackColor,
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = stroke,
+                        )
+                        if (listenedFraction > 0f) {
+                            drawArc(
+                                color = accent,
+                                startAngle = -90f,
+                                sweepAngle = listenedFraction * 360f,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = stroke,
+                            )
+                        }
+                    }
+                    Text(
+                        text = "$coveragePct %",
+                        style = MeloType.titleMedium.copy(fontSize = 20.sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MeloColors.textPrimary,
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = listenedLabel,
+                        style = MeloType.body,
+                        fontWeight = FontWeight.Bold,
+                        color = MeloColors.textPrimary,
+                    )
+                    if (neverCount > 0) {
+                        Text(
+                            text = neverLabel,
+                            style = MeloType.body,
+                            fontWeight = FontWeight.Medium,
+                            color = NeverListenedCoral,
+                        )
+                    }
+                    if (peakWeekdaysText != null) {
+                        Text(
+                            text = peakWeekdaysText,
+                            style = MeloType.labelSmall,
+                            color = MeloColors.textSecondary,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -642,7 +656,7 @@ private fun PlaylistNeverListenedCard(
         Brush.verticalGradient(
             listOf(
                 NeverListenedCoral.copy(alpha = 0.10f),
-                MeloColors.surface1.copy(alpha = 0.72f),
+                detailCardContainerColor(),
             ),
         )
 

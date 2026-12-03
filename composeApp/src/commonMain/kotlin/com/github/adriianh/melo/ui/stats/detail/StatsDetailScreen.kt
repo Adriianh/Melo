@@ -3,36 +3,58 @@
     "LongMethod",
     "LongParameterList",
     "MagicNumber",
+    "TooManyFunctions",
     "ktlint:standard:function-naming",
 )
 
 package com.github.adriianh.melo.ui.stats.detail
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.ArtistAlbumStat
 import com.github.adriianh.core.domain.model.ArtistStatsDetail
@@ -42,10 +64,21 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.resources.rankings_deleted_playlist
+import com.github.adriianh.melo.resources.stats_detail_action_open_album
+import com.github.adriianh.melo.resources.stats_detail_action_open_playlist
+import com.github.adriianh.melo.resources.stats_detail_action_play
+import com.github.adriianh.melo.resources.stats_detail_action_view_artist
 import com.github.adriianh.melo.resources.stats_detail_artist_albums_count
 import com.github.adriianh.melo.resources.stats_detail_artist_discovered_in
 import com.github.adriianh.melo.resources.stats_detail_artist_songs_count
+import com.github.adriianh.melo.resources.stats_detail_eyebrow_album
+import com.github.adriianh.melo.resources.stats_detail_eyebrow_artist
+import com.github.adriianh.melo.resources.stats_detail_eyebrow_playlist
+import com.github.adriianh.melo.resources.stats_detail_eyebrow_song
 import com.github.adriianh.melo.resources.stats_detail_no_data
+import com.github.adriianh.melo.resources.stats_detail_playlist_created_in
+import com.github.adriianh.melo.resources.stats_detail_playlist_scope_a11y
+import com.github.adriianh.melo.resources.stats_detail_playlist_scope_note
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
 import com.github.adriianh.melo.ui.stats.CompactPeriodMenuChip
 import com.github.adriianh.melo.util.MeloColors
@@ -74,6 +107,7 @@ fun StatsDetailScreen(
     onReviewNeverListened: (
         (playlistId: String, title: String, artworkUrl: String?, trackIds: Set<String>) -> Unit
     )? = null,
+    useDynamicColor: Boolean = true,
     reduceMotion: Boolean = false,
     paddingValues: PaddingValues = PaddingValues(),
     viewModel: StatsDetailViewModel = koinViewModel(),
@@ -91,16 +125,20 @@ fun StatsDetailScreen(
         )
     }
 
-    val accent = state.headerTintColor ?: MaterialTheme.colorScheme.primary
+    val accent =
+        if (useDynamicColor) {
+            state.headerTintColor ?: MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
     val deletedFallback = stringResource(Res.string.rankings_deleted_playlist)
     val artistSubtitle =
         (state.content as? StatsDetailContent.Artist)?.detail?.let { formatArtistSubtitle(it) }
-    val playlistSubtitle =
-        (state.content as? StatsDetailContent.Playlist)?.detail?.takeIf { it.totalPlaylistTracks > 0 }?.let {
-            pluralStringResource(Res.plurals.playlist_track_count, it.totalPlaylistTracks, it.totalPlaylistTracks)
-        }
+    val playlistContent = state.content as? StatsDetailContent.Playlist
+    val playlistSubtitle = playlistContent?.let { formatPlaylistSubtitle(it) }
     val (resolvedTitle, resolvedSubtitle) =
         resolveDetailHeaderMeta(state, deletedFallback, artistSubtitle, playlistSubtitle)
+    val eyebrow = detailEyebrowLabel(state.type)
 
     BoxWithConstraints(
         modifier =
@@ -131,7 +169,7 @@ fun StatsDetailScreen(
                         .padding(horizontal = horizontalPad, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                val localPlaylist = (state.content as? StatsDetailContent.Playlist)?.localPlaylist
+                val localPlaylist = playlistContent?.localPlaylist
                 StatsDetailHeader(
                     type = state.type,
                     title = resolvedTitle,
@@ -141,6 +179,7 @@ fun StatsDetailScreen(
                     isDesktop = isDesktop,
                     showBackButton = true,
                     onBack = onBack,
+                    eyebrow = eyebrow,
                     topBarTrailing = {
                         CompactPeriodMenuChip(
                             periods = state.availablePeriods,
@@ -172,6 +211,16 @@ fun StatsDetailScreen(
                                 )
                             }
                         },
+                    headerActions = {
+                        DetailHeaderActionsRow(
+                            content = state.content,
+                            accent = accent,
+                            onPlayTrack = onPlayTrack,
+                            onOpenArtist = onOpenArtist,
+                            onOpenAlbum = onOpenAlbum,
+                            onOpenPlaylist = onOpenPlaylist,
+                        )
+                    },
                 )
 
                 val currentArtistName =
@@ -182,19 +231,265 @@ fun StatsDetailScreen(
                     reduceMotion = reduceMotion,
                     accent = accent,
                     onPlayTrack = onPlayTrack,
-                    onOpenArtist = onOpenArtist,
                     onOpenTrackStats =
                         onOpenTrackStats?.let { handler -> { track -> handler(track, state.selectedPeriod) } },
                     onOpenAlbumStats =
                         onOpenAlbumStats?.let { handler ->
                             { album -> handler(album, currentArtistName, state.selectedPeriod) }
                         },
-                    onOpenAlbum = onOpenAlbum,
                     onOpenPlaylist = onOpenPlaylist,
                     onReviewNeverListened = onReviewNeverListened,
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun detailEyebrowLabel(type: RankingTab): String =
+    when (type) {
+        RankingTab.SONGS -> stringResource(Res.string.stats_detail_eyebrow_song)
+        RankingTab.ALBUMS -> stringResource(Res.string.stats_detail_eyebrow_album)
+        RankingTab.ARTISTS -> stringResource(Res.string.stats_detail_eyebrow_artist)
+        RankingTab.PLAYLISTS -> stringResource(Res.string.stats_detail_eyebrow_playlist)
+    }
+
+@Composable
+private fun formatPlaylistSubtitle(content: StatsDetailContent.Playlist): String {
+    val parts =
+        buildList {
+            if (content.detail.totalPlaylistTracks > 0) {
+                add(
+                    pluralStringResource(
+                        Res.plurals.playlist_track_count,
+                        content.detail.totalPlaylistTracks,
+                        content.detail.totalPlaylistTracks,
+                    ),
+                )
+            }
+            val createdAt = content.localPlaylist?.createdAt?.takeIf { it > 0L }
+            formatEpochMonthName(createdAt)?.let { month ->
+                add(stringResource(Res.string.stats_detail_playlist_created_in, month))
+            }
+        }
+    return parts.joinToString(" · ")
+}
+
+@Composable
+private fun DetailHeaderActionsRow(
+    content: StatsDetailContent?,
+    accent: Color,
+    onPlayTrack: ((Track) -> Unit)?,
+    onOpenArtist: ((String) -> Unit)?,
+    onOpenAlbum: ((title: String, artist: String, artworkUrl: String?) -> Unit)?,
+    onOpenPlaylist: ((playlistId: String, title: String, artworkUrl: String?) -> Unit)?,
+) {
+    val primaryColors =
+        ButtonDefaults.buttonColors(
+            containerColor = accent,
+            contentColor = detailPrimaryButtonContentColor(accent),
+        )
+    when (content) {
+        is StatsDetailContent.Song ->
+            SongHeaderActions(
+                detail = content.detail,
+                primaryColors = primaryColors,
+                onPlayTrack = onPlayTrack,
+                onOpenArtist = onOpenArtist,
+            )
+
+        is StatsDetailContent.Album ->
+            AlbumHeaderActions(
+                detail = content.detail,
+                primaryColors = primaryColors,
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
+            )
+
+        is StatsDetailContent.Playlist ->
+            PlaylistHeaderActions(
+                detail = content.detail,
+                primaryColors = primaryColors,
+                onOpenPlaylist = onOpenPlaylist,
+            )
+
+        else -> Unit
+    }
+}
+
+@Composable
+private fun SongHeaderActions(
+    detail: com.github.adriianh.core.domain.model.SongStatsDetail,
+    primaryColors: androidx.compose.material3.ButtonColors,
+    onPlayTrack: ((Track) -> Unit)?,
+    onOpenArtist: ((String) -> Unit)?,
+) {
+    if (onPlayTrack == null && (onOpenArtist == null || detail.artistName.isBlank())) return
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onPlayTrack != null) {
+            Button(
+                onClick = {
+                    onPlayTrack(
+                        Track(
+                            id = detail.trackId,
+                            title = detail.title,
+                            artist = detail.artistName,
+                            album = detail.albumTitle,
+                            durationMs = 0L,
+                            genres = emptyList(),
+                            artworkUrl = detail.artworkUrl,
+                            sourceId = detail.trackId,
+                        ),
+                    )
+                },
+                shape = CircleShape,
+                colors = primaryColors,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 38.dp),
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(Res.string.stats_detail_action_play),
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        if (onOpenArtist != null && detail.artistName.isNotBlank()) {
+            OutlinedButton(
+                onClick = { onOpenArtist(detail.artistName) },
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MeloColors.glassBorder),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 38.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.stats_detail_action_view_artist),
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MeloColors.textPrimary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumHeaderActions(
+    detail: com.github.adriianh.core.domain.model.AlbumStatsDetail,
+    primaryColors: androidx.compose.material3.ButtonColors,
+    onOpenAlbum: ((title: String, artist: String, artworkUrl: String?) -> Unit)?,
+    onOpenArtist: ((String) -> Unit)?,
+) {
+    val canOpenAlbum = onOpenAlbum != null && detail.title.isNotBlank()
+    val canOpenArtist = onOpenArtist != null && detail.artistName.isNotBlank()
+    if (!canOpenAlbum && !canOpenArtist) return
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (canOpenAlbum) {
+            Button(
+                onClick = { onOpenAlbum(detail.title, detail.artistName, detail.artworkUrl) },
+                shape = CircleShape,
+                colors = primaryColors,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 38.dp),
+            ) {
+                Icon(Icons.Default.Album, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(Res.string.stats_detail_action_open_album),
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        if (canOpenArtist) {
+            OutlinedButton(
+                onClick = { onOpenArtist(detail.artistName) },
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MeloColors.glassBorder),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 38.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.stats_detail_action_view_artist),
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MeloColors.textPrimary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistHeaderActions(
+    detail: com.github.adriianh.core.domain.model.PlaylistStatsDetail,
+    primaryColors: androidx.compose.material3.ButtonColors,
+    onOpenPlaylist: ((playlistId: String, title: String, artworkUrl: String?) -> Unit)?,
+) {
+    var showScopeInfo by remember { mutableStateOf(false) }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!detail.isDeleted && onOpenPlaylist != null) {
+            Button(
+                onClick = {
+                    onOpenPlaylist(detail.playlistId, detail.playlistName.orEmpty(), detail.artworkUrl)
+                },
+                shape = CircleShape,
+                colors = primaryColors,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 38.dp),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.QueueMusic,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(Res.string.stats_detail_action_open_playlist),
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Box {
+            IconButton(
+                onClick = { showScopeInfo = true },
+                modifier = Modifier.size(38.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = stringResource(Res.string.stats_detail_playlist_scope_a11y),
+                    tint = MeloColors.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            DropdownMenu(
+                expanded = showScopeInfo,
+                onDismissRequest = { showScopeInfo = false },
+                shape = RoundedCornerShape(14.dp),
+                containerColor = MeloColors.surface1,
+                border = BorderStroke(1.dp, MeloColors.glassBorder),
+                modifier = Modifier.width(260.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.stats_detail_playlist_scope_note),
+                    style = MeloType.labelSmall,
+                    color = MeloColors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
             }
         }
     }
@@ -257,10 +552,8 @@ internal fun StatsDetailBody(
     reduceMotion: Boolean,
     accent: Color,
     onPlayTrack: ((Track) -> Unit)? = null,
-    onOpenArtist: ((String) -> Unit)? = null,
     onOpenTrackStats: ((Track) -> Unit)? = null,
     onOpenAlbumStats: ((ArtistAlbumStat) -> Unit)? = null,
-    onOpenAlbum: ((title: String, artist: String, artworkUrl: String?) -> Unit)? = null,
     onOpenPlaylist: ((playlistId: String, title: String, artworkUrl: String?) -> Unit)? = null,
     onReviewNeverListened: (
         (playlistId: String, title: String, artworkUrl: String?, trackIds: Set<String>) -> Unit
@@ -294,8 +587,6 @@ internal fun StatsDetailBody(
                 isDesktop = isDesktop,
                 reduceMotion = reduceMotion,
                 accent = accent,
-                onPlayTrack = onPlayTrack,
-                onOpenArtist = onOpenArtist,
             )
 
         content is StatsDetailContent.Album ->
@@ -306,8 +597,6 @@ internal fun StatsDetailBody(
                 accent = accent,
                 onPlayTrack = onPlayTrack,
                 onOpenTrackStats = onOpenTrackStats,
-                onOpenAlbum = onOpenAlbum,
-                onOpenArtist = onOpenArtist,
             )
 
         content is StatsDetailContent.Artist ->
