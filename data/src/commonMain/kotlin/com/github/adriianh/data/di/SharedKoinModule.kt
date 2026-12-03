@@ -119,7 +119,12 @@ import com.github.adriianh.core.domain.usecase.session.SaveSessionUseCase
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.domain.usecase.stats.ClearListeningHistoryUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetAlbumStatsDetailUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetArtistStatsDetailUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetListeningStatsUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetPlaylistStatsDetailUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetRankingUseCase
+import com.github.adriianh.core.domain.usecase.stats.GetSongStatsDetailUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetStatsSnapshotUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetTopArtistsUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetTopTracksUseCase
@@ -407,6 +412,11 @@ val sharedModule: Module =
         singleOf(::GetStatsSnapshotUseCase)
         singleOf(::GetWrappedSummaryUseCase)
         singleOf(::ClearListeningHistoryUseCase)
+        singleOf(::GetRankingUseCase)
+        singleOf(::GetSongStatsDetailUseCase)
+        singleOf(::GetAlbumStatsDetailUseCase)
+        singleOf(::GetArtistStatsDetailUseCase)
+        singleOf(::GetPlaylistStatsDetailUseCase)
         singleOf(::SaveSessionUseCase)
         singleOf(::RestoreSessionUseCase)
         singleOf(::ClearSessionUseCase)
