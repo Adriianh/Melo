@@ -28,7 +28,10 @@ enum class MainTab(
     ;
 
     companion object {
-        fun fromRouteName(name: String): MainTab = entries.firstOrNull { it.routeName.equals(name, ignoreCase = true) } ?: HOME
+        fun fromRouteName(name: String): MainTab =
+            entries.firstOrNull {
+                it.routeName.equals(name, ignoreCase = true)
+            } ?: HOME
     }
 }
 
