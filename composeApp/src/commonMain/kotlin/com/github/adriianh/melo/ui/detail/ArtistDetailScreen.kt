@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
@@ -71,6 +72,7 @@ import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -287,6 +289,20 @@ fun ArtistDetailScreen(
                             accentColor = accentColor,
                             hasTracks = allPlayableTracks.isNotEmpty(),
                         )
+                    }
+
+                    if (onViewStats != null && effectiveName.isNotBlank()) {
+                        item(key = "artist_stats_strip") {
+                            EntityStatsStrip(
+                                tab = RankingTab.ARTISTS,
+                                entityId = effectiveName.trim().lowercase(),
+                                accentColor = accentColor,
+                                onClick = {
+                                    onViewStats(effectiveName.trim().lowercase(), effectiveName, effectiveArtwork)
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
                     }
 
                     val bio = artist?.description

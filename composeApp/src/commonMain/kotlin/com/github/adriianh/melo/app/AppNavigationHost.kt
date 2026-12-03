@@ -70,6 +70,18 @@ internal fun AppNavigationHost(
                         appState.rankingsNavSnapshot = null
                         appState.navigateTo(ScreenRoute.Rankings(initialTab = tab, initialPeriod = period))
                     },
+                    onOpenDetail = { tab, entityId, title, subtitle, artworkUrl, period ->
+                        appState.navigateTo(
+                            ScreenRoute.StatsDetail(
+                                type = tab,
+                                entityId = entityId,
+                                title = title,
+                                subtitle = subtitle,
+                                artworkUrl = artworkUrl,
+                                period = period,
+                            ),
+                        )
+                    },
                     defaultPeriod = settings.statsDefaultPeriod,
                     showBackButton = appState.navigationStack.size > 1,
                     reduceMotion = settings.reduceMotion,
@@ -149,6 +161,10 @@ internal fun AppNavigationHost(
                                 initialSelectedTrackIds = trackIds,
                             ),
                         )
+                    },
+                    onOpenRanking = { tab, period ->
+                        appState.rankingsNavSnapshot = null
+                        appState.navigateTo(ScreenRoute.Rankings(initialTab = tab, initialPeriod = period))
                     },
                     useDynamicColor = settings.resolvedStatsDetailDynamicColor(),
                     reduceMotion = settings.reduceMotion,

@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.PlaySource
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
@@ -82,6 +83,7 @@ import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.formatCollectionDuration
@@ -420,6 +422,30 @@ fun AlbumDetailScreen(
                             accentColor = accentColor,
                             hasTracks = playableTracks.isNotEmpty(),
                         )
+                    }
+
+                    if (onViewStats != null && effectiveTitle.isNotBlank()) {
+                        val effectiveArtistForStats =
+                            album?.author?.takeIf { it.isNotBlank() }
+                                ?: initialAuthor.takeIf { it.isNotBlank() }
+                                ?: songs.firstOrNull()?.artist.orEmpty()
+                        val albumStatsKey =
+                            "${effectiveArtistForStats.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
+                        item(key = "album_stats_strip") {
+                            EntityStatsStrip(
+                                tab = RankingTab.ALBUMS,
+                                entityId = albumStatsKey,
+                                accentColor = accentColor,
+                                onClick = {
+                                    onViewStats(
+                                        albumStatsKey,
+                                        effectiveTitle,
+                                        effectiveArtistForStats,
+                                        effectiveArtwork,
+                                    )
+                                },
+                            )
+                        }
                     }
 
                     val description = album?.description

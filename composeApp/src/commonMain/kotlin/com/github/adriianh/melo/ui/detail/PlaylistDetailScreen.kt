@@ -62,6 +62,7 @@ import com.github.adriianh.core.domain.model.PlaylistAccent
 import com.github.adriianh.core.domain.model.PlaylistCoverMode
 import com.github.adriianh.core.domain.model.PlaylistIdentity
 import com.github.adriianh.core.domain.model.PlaylistTrackEntry
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
@@ -108,6 +109,7 @@ import com.github.adriianh.melo.ui.playlist.suggestions.EmptyPlaylistSuggestions
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsCollapsibleSection
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsSidePanel
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewModel
+import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.MeloType
@@ -705,6 +707,19 @@ fun PlaylistDetailScreen(
                                             null
                                         },
                                 )
+                            }
+
+                            if (onViewStats != null && canonicalPlaylistId.isNotBlank()) {
+                                item(key = "playlist_stats_strip") {
+                                    EntityStatsStrip(
+                                        tab = RankingTab.PLAYLISTS,
+                                        entityId = canonicalPlaylistId,
+                                        accentColor = accentColor,
+                                        onClick = {
+                                            onViewStats(canonicalPlaylistId, effectiveTitle, effectiveArtwork)
+                                        },
+                                    )
+                                }
                             }
 
                             if (songs.isNotEmpty()) {

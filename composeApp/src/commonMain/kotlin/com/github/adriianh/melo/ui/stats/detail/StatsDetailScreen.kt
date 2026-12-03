@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Info
@@ -68,6 +71,7 @@ import com.github.adriianh.melo.resources.stats_detail_action_open_album
 import com.github.adriianh.melo.resources.stats_detail_action_open_playlist
 import com.github.adriianh.melo.resources.stats_detail_action_play
 import com.github.adriianh.melo.resources.stats_detail_action_view_artist
+import com.github.adriianh.melo.resources.stats_detail_action_view_in_ranking
 import com.github.adriianh.melo.resources.stats_detail_artist_albums_count
 import com.github.adriianh.melo.resources.stats_detail_artist_discovered_in
 import com.github.adriianh.melo.resources.stats_detail_artist_songs_count
@@ -107,6 +111,7 @@ fun StatsDetailScreen(
     onReviewNeverListened: (
         (playlistId: String, title: String, artworkUrl: String?, trackIds: Set<String>) -> Unit
     )? = null,
+    onOpenRanking: ((RankingTab, StatsPeriod) -> Unit)? = null,
     useDynamicColor: Boolean = true,
     reduceMotion: Boolean = false,
     paddingValues: PaddingValues = PaddingValues(),
@@ -219,6 +224,10 @@ fun StatsDetailScreen(
                             onOpenArtist = onOpenArtist,
                             onOpenAlbum = onOpenAlbum,
                             onOpenPlaylist = onOpenPlaylist,
+                            onViewInRanking =
+                                onOpenRanking?.let { handler ->
+                                    { handler(state.type, state.selectedPeriod) }
+                                },
                         )
                     },
                 )
@@ -277,6 +286,7 @@ private fun formatPlaylistSubtitle(content: StatsDetailContent.Playlist): String
     return parts.joinToString(" · ")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailHeaderActionsRow(
     content: StatsDetailContent?,
@@ -285,37 +295,66 @@ private fun DetailHeaderActionsRow(
     onOpenArtist: ((String) -> Unit)?,
     onOpenAlbum: ((title: String, artist: String, artworkUrl: String?) -> Unit)?,
     onOpenPlaylist: ((playlistId: String, title: String, artworkUrl: String?) -> Unit)?,
+    onViewInRanking: (() -> Unit)? = null,
 ) {
     val primaryColors =
         ButtonDefaults.buttonColors(
             containerColor = accent,
             contentColor = detailPrimaryButtonContentColor(accent),
         )
-    when (content) {
-        is StatsDetailContent.Song ->
-            SongHeaderActions(
-                detail = content.detail,
-                primaryColors = primaryColors,
-                onPlayTrack = onPlayTrack,
-                onOpenArtist = onOpenArtist,
-            )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        when (content) {
+            is StatsDetailContent.Song ->
+                SongHeaderActions(
+                    detail = content.detail,
+                    primaryColors = primaryColors,
+                    onPlayTrack = onPlayTrack,
+                    onOpenArtist = onOpenArtist,
+                )
 
-        is StatsDetailContent.Album ->
-            AlbumHeaderActions(
-                detail = content.detail,
-                primaryColors = primaryColors,
-                onOpenAlbum = onOpenAlbum,
-                onOpenArtist = onOpenArtist,
-            )
+            is StatsDetailContent.Album ->
+                AlbumHeaderActions(
+                    detail = content.detail,
+                    primaryColors = primaryColors,
+                    onOpenAlbum = onOpenAlbum,
+                    onOpenArtist = onOpenArtist,
+                )
 
-        is StatsDetailContent.Playlist ->
-            PlaylistHeaderActions(
-                detail = content.detail,
-                primaryColors = primaryColors,
-                onOpenPlaylist = onOpenPlaylist,
-            )
+            is StatsDetailContent.Playlist ->
+                PlaylistHeaderActions(
+                    detail = content.detail,
+                    primaryColors = primaryColors,
+                    onOpenPlaylist = onOpenPlaylist,
+                )
 
-        else -> Unit
+            else -> Unit
+        }
+        if (onViewInRanking != null) {
+            OutlinedButton(
+                onClick = onViewInRanking,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MeloColors.glassBorder),
+                contentPadding = PaddingValues(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 38.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.stats_detail_action_view_in_ranking),
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MeloColors.textPrimary,
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MeloColors.textSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
 }
 
