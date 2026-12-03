@@ -11,5 +11,6 @@ data class Track(
     val durationMs: Long,
     val genres: List<String>,
     val artworkUrl: String?,
-    val sourceId: String?
+    val sourceId: String?,
+    val artists: List<String> = emptyList(),
 )

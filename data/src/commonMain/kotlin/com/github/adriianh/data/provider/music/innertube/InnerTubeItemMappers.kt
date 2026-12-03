@@ -19,29 +19,35 @@ internal fun mapYTItem(item: YTItem): SearchResult? =
         is PlaylistItem -> mapPlaylistItem(item)
     }
 
-internal fun formatArtists(
-    artists: List<Artist>?,
-    fallback: String = "Unknown",
-): String =
+internal fun extractArtistNames(artists: List<Artist>?): List<String> =
     artists
         .orEmpty()
         .map { it.name.trim() }
         .filter { it.isNotEmpty() && !it.isInvalidArtistName() }
         .distinct()
+
+internal fun formatArtists(
+    artists: List<Artist>?,
+    fallback: String = "Unknown",
+): String =
+    extractArtistNames(artists)
         .joinToString(", ")
         .ifEmpty { fallback }
 
-internal fun mapSongItem(item: SongItem): Track =
-    Track(
+internal fun mapSongItem(item: SongItem): Track {
+    val artistNames = extractArtistNames(item.artists)
+    return Track(
         id = "piped:${item.id}",
         title = item.title,
-        artist = formatArtists(item.artists),
+        artist = artistNames.joinToString(", ").ifEmpty { "Unknown" },
         durationMs = item.duration?.times(1000L) ?: 0L,
         album = item.album?.name ?: "",
         genres = emptyList(),
         artworkUrl = item.thumbnail,
         sourceId = item.id,
+        artists = artistNames,
     )
+}
 
 internal fun mapAlbumItem(item: AlbumItem): SearchResult.Album =
     SearchResult.Album(

@@ -360,4 +360,31 @@ class PlayEventRecorderTest {
             assertEquals("kanye west", events[1].artist_id)
             assertEquals("Kanye West", events[1].artist_name)
         }
+
+    @Test
+    fun structuredArtistsPreserveCommaNamesLikeTylerTheCreator() =
+        runTest {
+            val fixture = createFixture()
+            val tylerSolo =
+                sampleTrack(id = "t-tyler-1").copy(
+                    artist = "Tyler, The Creator",
+                    artists = listOf("Tyler, The Creator"),
+                )
+            val tylerCollab =
+                sampleTrack(id = "t-tyler-2").copy(
+                    artist = "Tyler, The Creator, Kali Uchis",
+                    artists = listOf("Tyler, The Creator", "Kali Uchis"),
+                )
+
+            fixture.recorder.onTrackStarted(tylerSolo, offline = false)
+            fixture.recorder.onTrackCompleted()
+            fixture.recorder.onTrackStarted(tylerCollab, offline = false)
+            fixture.recorder.onTrackCompleted()
+
+            val events = fixture.allEvents()
+            assertEquals("tyler, the creator", events[0].artist_id)
+            assertEquals("Tyler, The Creator", events[0].artist_name)
+            assertEquals("tyler, the creator", events[1].artist_id)
+            assertEquals("Tyler, The Creator", events[1].artist_name)
+        }
 }

@@ -12,7 +12,6 @@ import com.github.adriianh.innertube.models.PlaylistItem
 import com.github.adriianh.innertube.models.SongItem
 import com.github.adriianh.innertube.models.WatchEndpoint
 import com.github.adriianh.innertube.models.YouTubeClient
-import com.github.adriianh.innertube.models.isInvalidArtistName
 import kotlin.time.ComparableTimeMark
 import kotlin.time.TimeSource
 
@@ -43,16 +42,8 @@ internal class InnerTubeDetailsDelegate(
             val nextResult = YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()
             val songItem = nextResult?.items?.firstOrNull()
             if (songItem != null) {
-                val validArtists =
-                    songItem.artists
-                        .map { it.name.trim() }
-                        .filter { it.isNotEmpty() && !it.isInvalidArtistName() }
-                val artistName =
-                    if (validArtists.isNotEmpty()) {
-                        validArtists.joinToString(", ")
-                    } else {
-                        "Unknown"
-                    }
+                val validArtists = extractArtistNames(songItem.artists)
+                val artistName = validArtists.joinToString(", ").ifEmpty { "Unknown" }
                 val durationMs = songItem.duration?.times(1000L) ?: 0L
                 val albumName = songItem.album?.name.orEmpty()
                 return Track(
@@ -64,6 +55,7 @@ internal class InnerTubeDetailsDelegate(
                     genres = emptyList(),
                     artworkUrl = songItem.thumbnail,
                     sourceId = videoId,
+                    artists = validArtists,
                 )
             }
         } catch (_: Exception) {
@@ -126,19 +118,17 @@ internal class InnerTubeDetailsDelegate(
         val albumItem = result.album
         val tracks =
             result.songs.map { song ->
+                val artistNames = extractArtistNames(song.artists).ifEmpty { extractArtistNames(albumItem.artists) }
                 Track(
                     id = "piped:${song.id}",
                     title = song.title,
-                    artist =
-                        formatArtists(
-                            song.artists,
-                            fallback = formatArtists(albumItem.artists),
-                        ),
+                    artist = artistNames.joinToString(", ").ifEmpty { "Unknown" },
                     durationMs = song.duration?.times(1000L) ?: 0L,
                     album = albumItem.title.ifBlank { cleanId },
                     genres = emptyList(),
                     artworkUrl = song.thumbnail,
                     sourceId = song.id,
+                    artists = artistNames,
                 )
             }
         val otherVersions = result.otherVersions.map(::mapAlbumItem)
@@ -205,19 +195,22 @@ internal class InnerTubeDetailsDelegate(
                 val mappedItems =
                     section.items.map { item ->
                         when (item) {
-                            is SongItem ->
+                            is SongItem -> {
+                                val artistNames = extractArtistNames(item.artists)
                                 SearchResult.Song(
                                     Track(
                                         id = "piped:${item.id}",
                                         title = item.title,
-                                        artist = formatArtists(item.artists, fallback = result.artist.title),
+                                        artist = artistNames.joinToString(", ").ifEmpty { result.artist.title },
                                         durationMs = item.duration?.times(1000L) ?: 0L,
                                         album = item.album?.name ?: "",
                                         genres = emptyList(),
                                         artworkUrl = item.thumbnail,
                                         sourceId = item.id,
+                                        artists = artistNames.ifEmpty { listOf(result.artist.title) },
                                     ),
                                 )
+                            }
 
                             is AlbumItem ->
                                 SearchResult.Album(
@@ -263,15 +256,17 @@ internal class InnerTubeDetailsDelegate(
 
         val tracks =
             topSongs?.map { song ->
+                val artistNames = extractArtistNames(song.artists)
                 Track(
                     id = "piped:${song.id}",
                     title = song.title,
-                    artist = formatArtists(song.artists, fallback = result.artist.title),
+                    artist = artistNames.joinToString(", ").ifEmpty { result.artist.title },
                     durationMs = song.duration?.times(1000L) ?: 0L,
                     album = song.album?.name ?: "",
                     genres = emptyList(),
                     artworkUrl = song.thumbnail,
                     sourceId = song.id,
+                    artists = artistNames.ifEmpty { listOf(result.artist.title) },
                 )
             }
 
@@ -305,15 +300,17 @@ internal class InnerTubeDetailsDelegate(
 
         val tracks =
             result.songs.map { song ->
+                val artistNames = extractArtistNames(song.artists)
                 Track(
                     id = "piped:${song.id}",
                     title = song.title,
-                    artist = formatArtists(song.artists),
+                    artist = artistNames.joinToString(", ").ifEmpty { "Unknown" },
                     durationMs = song.duration?.times(1000L) ?: 0L,
                     album = song.album?.name ?: "",
                     genres = emptyList(),
                     artworkUrl = song.thumbnail,
                     sourceId = song.id,
+                    artists = artistNames,
                 )
             }
 
