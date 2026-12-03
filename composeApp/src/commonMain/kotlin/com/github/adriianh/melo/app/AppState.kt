@@ -13,7 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.github.adriianh.core.domain.model.RankingSort
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.model.update.UpdateState
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState
@@ -35,6 +38,16 @@ internal data class AppOverlayState(
     val isCompact: Boolean,
 )
 
+internal data class RankingsNavSnapshot(
+    val tab: RankingTab,
+    val period: StatsPeriod,
+    val sort: RankingSort,
+    val searchQuery: String,
+    val firstVisibleItemIndex: Int = 0,
+    val firstVisibleItemScrollOffset: Int = 0,
+    val selectedEntityId: String? = null,
+)
+
 @Stable
 internal class AppState {
     val snackbarState: MeloSnackbarState = MeloSnackbarState()
@@ -52,6 +65,7 @@ internal class AppState {
     var isNowPlayingExpanded by mutableStateOf(false)
     var playlistEditorTarget by mutableStateOf<PlaylistEditorTarget?>(null)
     var activeWrappedYear by mutableStateOf<Int?>(null)
+    var rankingsNavSnapshot by mutableStateOf<RankingsNavSnapshot?>(null)
 
     val currentScreen: ScreenRoute
         get() = navigationStack.lastOrNull() ?: ScreenRoute.Home
@@ -60,7 +74,8 @@ internal class AppState {
         get() =
             currentScreen is ScreenRoute.Album ||
                 currentScreen is ScreenRoute.Playlist ||
-                currentScreen is ScreenRoute.Artist
+                currentScreen is ScreenRoute.Artist ||
+                currentScreen is ScreenRoute.StatsDetail
 
     val isAmbientCanvasEnabled: Boolean
         get() = !isDetailScreen && !isNowPlayingExpanded

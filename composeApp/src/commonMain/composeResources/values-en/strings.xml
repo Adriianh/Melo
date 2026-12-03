@@ -1211,6 +1211,11 @@
     <string name="stats_summary_top_artist">Top artist: %1$s (%2$s), %3$d artists shown</string>
     <string name="stats_summary_heatmap_peak">Most active on %1$s between %2$s (%3$s)</string>
     <string name="stats_summary_donut_top">Top genre: %1$s at %2$s, %3$d genres shown</string>
+    <string name="stats_view_all">View all</string>
+    <string name="stats_action_view_stats">View statistics</string>
+    <string name="rankings_title">Your top listening</string>
+    <string name="rankings_placeholder_body">Loading rankings…</string>
+    <string name="stats_detail_placeholder_body">Loading statistics sheet…</string>
 
     <!-- Melo Wrapped -->
     <string name="wrapped_brand_short">Melo</string>

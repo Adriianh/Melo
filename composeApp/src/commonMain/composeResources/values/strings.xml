@@ -1211,6 +1211,11 @@
     <string name="stats_summary_top_artist">Artista principal: %1$s (%2$s), %3$d artistas mostrados</string>
     <string name="stats_summary_heatmap_peak">Mayor actividad el %1$s entre %2$s (%3$s)</string>
     <string name="stats_summary_donut_top">Género principal: %1$s con %2$s, %3$d géneros mostrados</string>
+    <string name="stats_view_all">Ver todo</string>
+    <string name="stats_action_view_stats">Ver estadísticas</string>
+    <string name="rankings_title">Tus más escuchados</string>
+    <string name="rankings_placeholder_body">Cargando rankings…</string>
+    <string name="stats_detail_placeholder_body">Cargando ficha de estadísticas…</string>
 
     <!-- Melo Wrapped -->
     <string name="wrapped_brand_short">Melo</string>

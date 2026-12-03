@@ -6,6 +6,8 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.nav_explore
 import com.github.adriianh.melo.resources.nav_home
@@ -65,5 +67,19 @@ sealed interface ScreenRoute {
         val id: String,
         val name: String = "",
         val artwork: String? = null,
+    ) : ScreenRoute
+
+    data class Rankings(
+        val initialTab: RankingTab = RankingTab.SONGS,
+        val initialPeriod: StatsPeriod? = null,
+    ) : ScreenRoute
+
+    data class StatsDetail(
+        val type: RankingTab,
+        val entityId: String,
+        val title: String,
+        val subtitle: String = "",
+        val artworkUrl: String? = null,
+        val period: StatsPeriod? = null,
     ) : ScreenRoute
 }
