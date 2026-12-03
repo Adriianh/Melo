@@ -17,8 +17,6 @@ import com.github.adriianh.core.domain.model.WrappedSummary
 import com.github.adriianh.core.domain.repository.PlayEventRepository
 import com.github.adriianh.core.domain.repository.StatsRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.datetime.TimeZone
-import kotlin.time.Clock
 
 class GetTopTracksUseCase(
     private val repository: StatsRepository,
@@ -80,9 +78,7 @@ class GetRankingUseCase(
         tab: RankingTab,
         period: StatsPeriod,
         sort: RankingSort = RankingSort.MINUTES,
-        clock: Clock? = null,
-        timeZone: TimeZone? = null,
-    ): RankingPageData = repository.getRanking(tab, period, sort, clock, timeZone)
+    ): RankingPageData = repository.getRanking(tab, period, sort)
 
     fun observeUpdates(): Flow<Long> = repository.observePlayEventsVersion()
 
@@ -95,9 +91,7 @@ class GetSongStatsDetailUseCase(
     suspend operator fun invoke(
         trackId: String,
         period: StatsPeriod,
-        clock: Clock? = null,
-        timeZone: TimeZone? = null,
-    ): SongStatsDetail? = repository.getSongStatsDetail(trackId, period, clock, timeZone)
+    ): SongStatsDetail? = repository.getSongStatsDetail(trackId, period)
 }
 
 class GetAlbumStatsDetailUseCase(
@@ -107,9 +101,7 @@ class GetAlbumStatsDetailUseCase(
         albumId: String,
         period: StatsPeriod,
         totalAlbumTracks: Int? = null,
-        clock: Clock? = null,
-        timeZone: TimeZone? = null,
-    ): AlbumStatsDetail? = repository.getAlbumStatsDetail(albumId, period, totalAlbumTracks, clock, timeZone)
+    ): AlbumStatsDetail? = repository.getAlbumStatsDetail(albumId, period, totalAlbumTracks)
 }
 
 class GetArtistStatsDetailUseCase(
@@ -119,9 +111,7 @@ class GetArtistStatsDetailUseCase(
         artistId: String,
         period: StatsPeriod,
         libraryTrackCount: Int = 0,
-        clock: Clock? = null,
-        timeZone: TimeZone? = null,
-    ): ArtistStatsDetail? = repository.getArtistStatsDetail(artistId, period, libraryTrackCount, clock, timeZone)
+    ): ArtistStatsDetail? = repository.getArtistStatsDetail(artistId, period, libraryTrackCount)
 }
 
 class GetPlaylistStatsDetailUseCase(
@@ -132,15 +122,11 @@ class GetPlaylistStatsDetailUseCase(
         period: StatsPeriod,
         currentPlaylistTracks: List<Track>? = null,
         isLocalEditable: Boolean = false,
-        clock: Clock? = null,
-        timeZone: TimeZone? = null,
     ): PlaylistStatsDetail? =
         repository.getPlaylistStatsDetail(
             playlistId = playlistId,
             period = period,
             currentPlaylistTracks = currentPlaylistTracks,
             isLocalEditable = isLocalEditable,
-            clock = clock,
-            timeZone = timeZone,
         )
 }
