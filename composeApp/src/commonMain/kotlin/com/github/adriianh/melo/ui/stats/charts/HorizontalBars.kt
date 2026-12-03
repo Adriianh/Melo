@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +65,8 @@ fun HorizontalBars(
     summaryDescription: String,
     modifier: Modifier = Modifier,
     showRank: Boolean = true,
+    artworkShape: Shape = CircleShape,
+    onItemClick: ((Int) -> Unit)? = null,
     reduceMotion: Boolean = false,
     showDataTableFallback: Boolean = false,
 ) {
@@ -116,6 +121,8 @@ fun HorizontalBars(
                 item = item,
                 progress = progress,
                 showRank = showRank,
+                artworkShape = artworkShape,
+                onClick = onItemClick?.let { handler -> { handler(index) } },
                 barTrackColor = barTrackColor,
                 barFillColor = barFillColor,
                 titleColor = titleColor,
@@ -130,6 +137,8 @@ private fun HorizontalBarRow(
     item: HorizontalBarDatum,
     progress: Float,
     showRank: Boolean,
+    artworkShape: Shape,
+    onClick: (() -> Unit)?,
     barTrackColor: Color,
     barFillColor: Color,
     titleColor: Color,
@@ -137,7 +146,13 @@ private fun HorizontalBarRow(
 ) {
     val rowAlpha = 0.25f + 0.75f * progress
     Row(
-        modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = rowAlpha },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(vertical = 2.dp)
+                .graphicsLayer { alpha = rowAlpha },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showRank) {
@@ -152,7 +167,7 @@ private fun HorizontalBarRow(
             modifier =
                 Modifier
                     .size(36.dp)
-                    .clip(CircleShape)
+                    .clip(artworkShape)
                     .background(
                         Brush.linearGradient(
                             colors = listOf(item.fallbackColor, item.fallbackColor.copy(alpha = 0.55f)),
@@ -165,7 +180,7 @@ private fun HorizontalBarRow(
                     url = item.artworkUrl,
                     contentDescription = null,
                     size = 36.dp,
-                    shape = CircleShape,
+                    shape = artworkShape,
                 )
             }
         }

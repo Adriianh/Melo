@@ -756,5 +756,4 @@ internal fun resolveEntryArtwork(
         entry.artworkUrl
     }
 
-internal fun RankingEntry.displayTitle(deletedFallback: String): String =
-    title.takeIf { it.isNotBlank() } ?: deletedFallback
+internal fun RankingEntry.displayTitle(fallback: String): String = title.takeIf { it.isNotBlank() } ?: fallback
