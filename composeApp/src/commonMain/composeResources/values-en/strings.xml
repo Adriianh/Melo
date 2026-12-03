@@ -1214,7 +1214,26 @@
     <string name="stats_view_all">View all</string>
     <string name="stats_action_view_stats">View statistics</string>
     <string name="rankings_title">Your top listening</string>
-    <string name="rankings_placeholder_body">Loading rankings…</string>
+    <string name="rankings_tab_songs">Songs</string>
+    <string name="rankings_tab_albums">Albums</string>
+    <string name="rankings_tab_artists">Artists</string>
+    <string name="rankings_tab_playlists">Playlists</string>
+    <string name="rankings_sort_minutes">Minutes</string>
+    <string name="rankings_sort_plays">Plays</string>
+    <string name="rankings_search_placeholder">Search in ranking…</string>
+    <string name="rankings_search_empty">No matches for "%1$s"</string>
+    <string name="rankings_header_total">%1$s · %2$s plays</string>
+    <string name="rankings_plays_short">%1$d×</string>
+    <string name="rankings_plays_times">%1$d plays</string>
+    <string name="rankings_delta_new">New</string>
+    <string name="rankings_delta_up_a11y">up %1$d positions</string>
+    <string name="rankings_delta_down_a11y">down %1$d positions</string>
+    <string name="rankings_delta_same_a11y">unchanged</string>
+    <string name="rankings_delta_new_a11y">new in ranking</string>
+    <string name="rankings_deleted_playlist">Deleted playlist</string>
+    <string name="rankings_deleted_badge">Deleted</string>
+    <string name="rankings_podium_a11y">Podium: #1 %1$s, #2 %2$s, #3 %3$s</string>
+    <string name="rankings_empty_tab">No items in this category for this period yet.</string>
     <string name="stats_detail_placeholder_body">Loading statistics sheet…</string>
 
     <!-- Melo Wrapped -->

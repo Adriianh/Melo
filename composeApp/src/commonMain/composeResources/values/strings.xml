@@ -1214,7 +1214,26 @@
     <string name="stats_view_all">Ver todo</string>
     <string name="stats_action_view_stats">Ver estadísticas</string>
     <string name="rankings_title">Tus más escuchados</string>
-    <string name="rankings_placeholder_body">Cargando rankings…</string>
+    <string name="rankings_tab_songs">Canciones</string>
+    <string name="rankings_tab_albums">Álbumes</string>
+    <string name="rankings_tab_artists">Artistas</string>
+    <string name="rankings_tab_playlists">Playlists</string>
+    <string name="rankings_sort_minutes">Minutos</string>
+    <string name="rankings_sort_plays">Reproducciones</string>
+    <string name="rankings_search_placeholder">Buscar en el ranking…</string>
+    <string name="rankings_search_empty">Sin resultados para «%1$s»</string>
+    <string name="rankings_header_total">%1$s · %2$s reproducciones</string>
+    <string name="rankings_plays_short">%1$d×</string>
+    <string name="rankings_plays_times">%1$d veces</string>
+    <string name="rankings_delta_new">Nuevo</string>
+    <string name="rankings_delta_up_a11y">subió %1$d posiciones</string>
+    <string name="rankings_delta_down_a11y">bajó %1$d posiciones</string>
+    <string name="rankings_delta_same_a11y">sin cambios</string>
+    <string name="rankings_delta_new_a11y">nuevo en el ranking</string>
+    <string name="rankings_deleted_playlist">Playlist eliminada</string>
+    <string name="rankings_deleted_badge">Eliminada</string>
+    <string name="rankings_podium_a11y">Podio: #1 %1$s, #2 %2$s, #3 %3$s</string>
+    <string name="rankings_empty_tab">Aún no hay elementos en esta categoría para este periodo.</string>
     <string name="stats_detail_placeholder_body">Cargando ficha de estadísticas…</string>
 
     <!-- Melo Wrapped -->

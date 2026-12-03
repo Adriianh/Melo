@@ -26,8 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
-import com.github.adriianh.melo.resources.rankings_placeholder_body
-import com.github.adriianh.melo.resources.rankings_title
 import com.github.adriianh.melo.resources.stats_detail_placeholder_body
 import com.github.adriianh.melo.ui.components.track.LocalOnOpenTrackStats
 import com.github.adriianh.melo.ui.detail.AlbumDetailScreen
@@ -38,6 +36,7 @@ import com.github.adriianh.melo.ui.library.LibraryScreen
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
 import com.github.adriianh.melo.ui.search.SearchScreen
 import com.github.adriianh.melo.ui.stats.StatisticsScreen
+import com.github.adriianh.melo.ui.stats.rankings.RankingsScreen
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -88,10 +87,22 @@ internal fun AppNavigationHost(
                     paddingValues = paddingValues,
                 )
             is ScreenRoute.Rankings ->
-                StatsPlaceholderRoute(
-                    title = stringResource(Res.string.rankings_title),
-                    body = stringResource(Res.string.rankings_placeholder_body),
+                RankingsScreen(
+                    initialTab = currentScreen.initialTab,
+                    initialPeriod = currentScreen.initialPeriod,
                     onBack = appState::navigateBack,
+                    onOpenDetail = { tab, entry, period ->
+                        appState.navigateTo(
+                            ScreenRoute.StatsDetail(
+                                type = tab,
+                                entityId = entry.entityId,
+                                title = entry.title,
+                                subtitle = entry.subtitle,
+                                artworkUrl = entry.artworkUrl,
+                                period = period,
+                            ),
+                        )
+                    },
                     paddingValues = paddingValues,
                 )
             is ScreenRoute.StatsDetail ->
