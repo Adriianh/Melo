@@ -6,27 +6,10 @@
 
 package com.github.adriianh.melo.app
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.RankingTab
-import com.github.adriianh.melo.resources.Res
-import com.github.adriianh.melo.resources.a11y_back
-import com.github.adriianh.melo.resources.stats_detail_placeholder_body
 import com.github.adriianh.melo.ui.components.track.LocalOnOpenTrackStats
 import com.github.adriianh.melo.ui.detail.AlbumDetailScreen
 import com.github.adriianh.melo.ui.detail.ArtistDetailScreen
@@ -34,12 +17,12 @@ import com.github.adriianh.melo.ui.detail.PlaylistDetailScreen
 import com.github.adriianh.melo.ui.home.HomeScreen
 import com.github.adriianh.melo.ui.library.LibraryScreen
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
+import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.ui.search.SearchScreen
 import com.github.adriianh.melo.ui.stats.StatisticsScreen
+import com.github.adriianh.melo.ui.stats.detail.StatsDetailScreen
 import com.github.adriianh.melo.ui.stats.rankings.RankingsScreen
-import com.github.adriianh.melo.util.MeloColors
-import com.github.adriianh.melo.util.MeloType
-import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun AppNavigationHost(
@@ -48,6 +31,7 @@ internal fun AppNavigationHost(
     paddingValues: PaddingValues,
     appState: AppState,
 ) {
+    val queueViewModel: QueueViewModel = koinViewModel()
     CompositionLocalProvider(
         LocalOnOpenTrackStats provides { track ->
             appState.navigateFromOverlay(
@@ -106,10 +90,52 @@ internal fun AppNavigationHost(
                     paddingValues = paddingValues,
                 )
             is ScreenRoute.StatsDetail ->
-                StatsPlaceholderRoute(
+                StatsDetailScreen(
+                    type = currentScreen.type,
+                    entityId = currentScreen.entityId,
                     title = currentScreen.title,
-                    body = stringResource(Res.string.stats_detail_placeholder_body),
+                    subtitle = currentScreen.subtitle,
+                    artworkUrl = currentScreen.artworkUrl,
+                    initialPeriod = currentScreen.period,
                     onBack = appState::navigateBack,
+                    onPlayTrack = { track -> queueViewModel.playTrack(track) },
+                    onOpenArtist = { artistName ->
+                        appState.navigateTo(ScreenRoute.Artist(id = artistName, name = artistName))
+                    },
+                    onOpenTrackStats = { track, period ->
+                        appState.navigateTo(
+                            ScreenRoute.StatsDetail(
+                                type = RankingTab.SONGS,
+                                entityId = track.id,
+                                title = track.title,
+                                subtitle = track.artist,
+                                artworkUrl = track.artworkUrl,
+                                period = period,
+                            ),
+                        )
+                    },
+                    onOpenAlbumStats = { album, artistName, period ->
+                        appState.navigateTo(
+                            ScreenRoute.StatsDetail(
+                                type = RankingTab.ALBUMS,
+                                entityId = album.title,
+                                title = album.title,
+                                subtitle = artistName,
+                                artworkUrl = album.artworkUrl,
+                                period = period,
+                            ),
+                        )
+                    },
+                    onOpenAlbum = { albumTitle, artistName, artwork ->
+                        appState.navigateTo(
+                            ScreenRoute.Album(
+                                id = albumTitle,
+                                title = albumTitle,
+                                artwork = artwork,
+                                author = artistName,
+                            ),
+                        )
+                    },
                     paddingValues = paddingValues,
                 )
             is ScreenRoute.Album ->
@@ -185,38 +211,6 @@ internal fun AppNavigationHost(
                     },
                 )
         }
-    }
-}
-
-@Composable
-private fun StatsPlaceholderRoute(
-    title: String,
-    body: String,
-    onBack: () -> Unit,
-    paddingValues: PaddingValues,
-) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(Res.string.a11y_back),
-                    tint = MeloColors.textPrimary,
-                )
-            }
-            Text(text = title, style = MeloType.titleLarge, color = MeloColors.textPrimary)
-        }
-        Text(text = body, style = MeloType.body, color = MeloColors.textSecondary)
     }
 }
 
