@@ -113,7 +113,7 @@ internal fun AppNavigationHost(
                         appState.navigateTo(
                             ScreenRoute.StatsDetail(
                                 type = RankingTab.ALBUMS,
-                                entityId = album.title,
+                                entityId = album.albumId,
                                 title = album.title,
                                 subtitle = artistName,
                                 artworkUrl = album.artworkUrl,
