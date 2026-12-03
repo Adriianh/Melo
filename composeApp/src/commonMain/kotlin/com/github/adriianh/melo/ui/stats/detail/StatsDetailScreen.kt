@@ -47,8 +47,7 @@ import com.github.adriianh.melo.resources.stats_detail_artist_discovered_in
 import com.github.adriianh.melo.resources.stats_detail_artist_songs_count
 import com.github.adriianh.melo.resources.stats_detail_no_data
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
-import com.github.adriianh.melo.ui.stats.DateRangeStepper
-import com.github.adriianh.melo.ui.stats.PeriodSelectorBar
+import com.github.adriianh.melo.ui.stats.CompactPeriodMenuChip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.pluralStringResource
@@ -111,7 +110,6 @@ fun StatsDetailScreen(
     ) {
         val isDesktop = maxWidth >= DetailDesktopBreakpoint
         val horizontalPad = if (isDesktop) 28.dp else 16.dp
-        val isCustom = state.selectedPeriod is StatsPeriod.Custom
 
         Box(
             modifier =
@@ -144,14 +142,18 @@ fun StatsDetailScreen(
                     showBackButton = true,
                     onBack = onBack,
                     topBarTrailing = {
-                        DetailPeriodControls(
-                            state = state,
-                            isCustom = isCustom,
-                            compact = !isDesktop,
+                        CompactPeriodMenuChip(
+                            periods = state.availablePeriods,
+                            selected = state.selectedPeriod,
+                            displayedRange = state.displayedDateRange,
+                            todayIso = state.currentDateIso,
+                            canStepBackward = state.canStepBackward,
+                            canStepForward = state.canStepForward,
                             onSelectPeriod = viewModel::selectPeriod,
                             onStepPeriod = viewModel::stepPeriod,
                             onSelectCustomRange = viewModel::selectCustomDateRange,
                             onResetPeriod = viewModel::resetPeriod,
+                            accentColor = accent,
                         )
                     },
                     customArtwork =
@@ -195,40 +197,6 @@ fun StatsDetailScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun DetailPeriodControls(
-    state: StatsDetailUiState,
-    isCustom: Boolean,
-    compact: Boolean,
-    onSelectPeriod: (StatsPeriod) -> Unit,
-    onStepPeriod: (Int) -> Unit,
-    onSelectCustomRange: (String, String) -> Unit,
-    onResetPeriod: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        PeriodSelectorBar(
-            periods = state.availablePeriods,
-            selected = state.selectedPeriod,
-            compact = compact,
-            onSelect = onSelectPeriod,
-        )
-        DateRangeStepper(
-            range = state.displayedDateRange,
-            todayIso = state.currentDateIso,
-            isCustom = isCustom,
-            canStepBackward = state.canStepBackward,
-            canStepForward = state.canStepForward,
-            onStepBackward = { onStepPeriod(-1) },
-            onStepForward = { onStepPeriod(1) },
-            onSelectCustomRange = onSelectCustomRange,
-            onResetPeriod = onResetPeriod,
-        )
     }
 }
 

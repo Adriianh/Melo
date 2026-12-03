@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -57,6 +58,7 @@ import com.github.adriianh.core.domain.model.SourceStat
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.TimeBucketStat
 import com.github.adriianh.core.domain.model.currentStatsDate
+import com.github.adriianh.core.domain.model.epochMsToLocalDateTimeParts
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
 import com.github.adriianh.melo.resources.stats_a11y_show_chart
@@ -77,7 +79,9 @@ import com.github.adriianh.melo.resources.stats_detail_time_afternoon
 import com.github.adriianh.melo.resources.stats_detail_time_evening
 import com.github.adriianh.melo.resources.stats_detail_time_morning
 import com.github.adriianh.melo.resources.stats_detail_time_night
+import com.github.adriianh.melo.resources.stats_detail_today
 import com.github.adriianh.melo.resources.stats_detail_typical_hour
+import com.github.adriianh.melo.resources.stats_detail_yesterday
 import com.github.adriianh.melo.resources.stats_months_initials
 import com.github.adriianh.melo.resources.stats_months_short
 import com.github.adriianh.melo.resources.stats_summary_bar_peak
@@ -130,6 +134,11 @@ internal fun resolveDetailHeaderColors(
 
 @Composable
 internal fun detailCardContainerColor(): Color = MeloColors.surface1.copy(alpha = DETAIL_CARD_ALPHA)
+
+internal fun detailPrimaryButtonContentColor(accent: Color): Color {
+    val isLight = accent.luminance() > 0.45f
+    return if (isLight) Color(0xFF111111) else Color.White
+}
 
 @Composable
 internal fun StatsDetailHeader(
@@ -320,6 +329,7 @@ internal fun DetailMonthlyBarCard(
     timeByMonth: List<TimeBucketStat>,
     accent: Color,
     reduceMotion: Boolean,
+    chartHeight: Dp = 180.dp,
 ) {
     var showTable by remember { mutableStateOf(false) }
     val monthInitials = stringResource(Res.string.stats_months_initials).split(",")
@@ -385,6 +395,7 @@ internal fun DetailMonthlyBarCard(
             highlightColor = accent,
             labelColor = MeloColors.textMuted,
             summaryDescription = summary,
+            chartHeight = chartHeight,
             showValueLabels = false,
             reduceMotion = reduceMotion,
             showDataTableFallback = showTable,
@@ -663,8 +674,36 @@ internal fun formatEpochDateShort(ms: Long?): String {
 
 @Composable
 internal fun formatEpochDateLong(ms: Long?): String {
-    val iso = ms?.let(::epochMsToIsoDateUtc)
+    val iso = ms?.let { epochMsToLocalDateTimeParts(it).isoDate }
     return formatIsoDateLong(iso)
+}
+
+@Composable
+internal fun formatEpochLastPlayed(ms: Long?): Pair<String, String> {
+    if (ms == null) return "—" to ""
+    val parts = epochMsToLocalDateTimeParts(ms)
+    val dayLabel =
+        when (parts.daysAgo) {
+            0 -> stringResource(Res.string.stats_detail_today)
+            1 -> stringResource(Res.string.stats_detail_yesterday)
+            else -> formatIsoDateLong(parts.isoDate)
+        }
+    return dayLabel to formatTime12Hour(parts.hour, parts.minute)
+}
+
+internal fun formatTime12Hour(
+    hour24: Int,
+    minute: Int,
+): String {
+    val h = hour24.coerceIn(0, 23)
+    val m = minute.coerceIn(0, 59).toString().padStart(2, '0')
+    val suffix = if (h < 12) "am" else "pm"
+    val h12 =
+        when (val mod = h % 12) {
+            0 -> 12
+            else -> mod
+        }
+    return "$h12:$m $suffix"
 }
 
 @Composable

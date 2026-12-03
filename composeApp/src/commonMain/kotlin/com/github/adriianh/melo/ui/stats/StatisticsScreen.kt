@@ -198,94 +198,39 @@ internal fun StatisticsHeader(
     onResetPeriod: () -> Unit = {},
     showBackButton: Boolean = true,
 ) {
-    val isCustom = state.selectedPeriod is StatsPeriod.Custom
-    if (isDesktop) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (showBackButton) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.a11y_back),
-                                tint = MeloColors.textPrimary,
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(Res.string.stats_title),
-                        style = MeloType.titleLarge.copy(fontSize = 26.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = MeloColors.textPrimary,
-                    )
-                }
-                DateRangeStepper(
-                    range = state.displayedDateRange,
-                    todayIso = state.currentDateIso,
-                    isCustom = isCustom,
-                    canStepBackward = state.canStepBackward,
-                    canStepForward = state.canStepForward,
-                    onStepBackward = { onStepPeriod(-1) },
-                    onStepForward = { onStepPeriod(1) },
-                    onSelectCustomRange = onSelectCustomRange,
-                    onResetPeriod = onResetPeriod,
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (showBackButton) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(Res.string.a11y_back),
+                    tint = MeloColors.textPrimary,
                 )
             }
-            PeriodSelectorBar(
-                periods = state.availablePeriods,
-                selected = state.selectedPeriod,
-                compact = false,
-                onSelect = onSelectPeriod,
-            )
         }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (showBackButton) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.a11y_back),
-                            tint = MeloColors.textPrimary,
-                        )
-                    }
-                }
-                Text(
-                    text = stringResource(Res.string.stats_title),
-                    style = MeloType.titleLarge.copy(fontSize = 24.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = MeloColors.textPrimary,
-                )
-            }
-            DateRangeStepper(
-                range = state.displayedDateRange,
-                todayIso = state.currentDateIso,
-                isCustom = isCustom,
-                canStepBackward = state.canStepBackward,
-                canStepForward = state.canStepForward,
-                onStepBackward = { onStepPeriod(-1) },
-                onStepForward = { onStepPeriod(1) },
-                onSelectCustomRange = onSelectCustomRange,
-                onResetPeriod = onResetPeriod,
-            )
-            PeriodSelectorBar(
-                periods = state.availablePeriods,
-                selected = state.selectedPeriod,
-                compact = true,
-                onSelect = onSelectPeriod,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        Text(
+            text = stringResource(Res.string.stats_title),
+            style = MeloType.titleLarge.copy(fontSize = if (isDesktop) 26.sp else 24.sp),
+            fontWeight = FontWeight.Bold,
+            color = MeloColors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        CompactPeriodMenuChip(
+            periods = state.availablePeriods,
+            selected = state.selectedPeriod,
+            displayedRange = state.displayedDateRange,
+            todayIso = state.currentDateIso,
+            canStepBackward = state.canStepBackward,
+            canStepForward = state.canStepForward,
+            onSelectPeriod = onSelectPeriod,
+            onStepPeriod = onStepPeriod,
+            onSelectCustomRange = onSelectCustomRange,
+            onResetPeriod = onResetPeriod,
+        )
     }
 }
 

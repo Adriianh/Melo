@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -130,7 +129,7 @@ internal fun PlaylistStatsDetailContent(
         } else {
             ""
         }
-    val lastPlayedText = formatEpochDateLong(detail.lastPlayedUtc)
+    val (lastPlayedDay, lastPlayedTime) = formatEpochLastPlayed(detail.lastPlayedUtc)
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (detail.isDeleted) {
@@ -156,7 +155,8 @@ internal fun PlaylistStatsDetailContent(
             accent = accent,
             shareSubtitle = shareSubtitle,
             distinctSubtitle = distinctSubtitle,
-            lastPlayedText = lastPlayedText,
+            lastPlayedDay = lastPlayedDay,
+            lastPlayedTime = lastPlayedTime,
         )
 
         PlaylistMainSections(
@@ -177,8 +177,8 @@ internal fun PlaylistStatsDetailContent(
                 shape = CircleShape,
                 colors =
                     ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = accent,
+                        contentColor = detailPrimaryButtonContentColor(accent),
                     ),
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
             ) {
@@ -329,8 +329,8 @@ private fun PlaylistEmptyStatsCard(
                 shape = CircleShape,
                 colors =
                     ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = accent,
+                        contentColor = detailPrimaryButtonContentColor(accent),
                     ),
                 modifier = Modifier.defaultMinSize(minHeight = 46.dp),
             ) {
@@ -411,7 +411,8 @@ private fun PlaylistKpiGrid(
     accent: Color,
     shareSubtitle: String,
     distinctSubtitle: String,
-    lastPlayedText: String,
+    lastPlayedDay: String,
+    lastPlayedTime: String,
 ) {
     if (isDesktop) {
         Row(
@@ -439,8 +440,8 @@ private fun PlaylistKpiGrid(
             )
             DetailKpiTile(
                 label = stringResource(Res.string.stats_detail_playlist_last_played),
-                value = lastPlayedText,
-                subtitle = "",
+                value = lastPlayedDay,
+                subtitle = lastPlayedTime,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
@@ -475,8 +476,8 @@ private fun PlaylistKpiGrid(
             )
             DetailKpiTile(
                 label = stringResource(Res.string.stats_detail_playlist_last_played),
-                value = lastPlayedText,
-                subtitle = "",
+                value = lastPlayedDay,
+                subtitle = lastPlayedTime,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
@@ -702,8 +703,8 @@ private fun PlaylistNeverListenedCard(
                         shape = CircleShape,
                         colors =
                             ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = accent,
+                                contentColor = detailPrimaryButtonContentColor(accent),
                             ),
                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp),
                     ) {

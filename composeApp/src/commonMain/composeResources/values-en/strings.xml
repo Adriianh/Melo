@@ -1218,9 +1218,22 @@
     <string name="rankings_tab_albums">Albums</string>
     <string name="rankings_tab_artists">Artists</string>
     <string name="rankings_tab_playlists">Playlists</string>
-    <string name="rankings_sort_minutes">Minutes</string>
+    <string name="rankings_sort_minutes">Time</string>
     <string name="rankings_sort_plays">Plays</string>
     <string name="rankings_search_placeholder">Search in ranking…</string>
+    <string name="rankings_search_songs">Search your songs</string>
+    <string name="rankings_search_albums">Search your albums</string>
+    <string name="rankings_search_artists">Search your artists</string>
+    <string name="rankings_search_playlists">Search your playlists</string>
+    <string name="rankings_search_clear">Clear search</string>
+    <plurals name="rankings_plays_count">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <plurals name="rankings_search_results_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
     <string name="rankings_search_empty">No matches for "%1$s"</string>
     <string name="rankings_header_total">%1$s · %2$s plays</string>
     <string name="rankings_plays_short">%1$d×</string>
@@ -1368,4 +1381,16 @@
     <string name="playlist_remove_selected_title">Remove songs from playlist?</string>
     <string name="playlist_remove_selected_message">%1$d songs will be removed from this playlist. This won't delete the songs from your library.</string>
     <string name="playlist_remove_selected_confirm">Remove</string>
+    <string name="rankings_view_full_sheet">View full details</string>
+    <string name="rankings_rank_badge">#%1$d in this period</string>
+    <string name="rankings_select_item_hint">Select an item to preview its stats here.</string>
+    <string name="stats_detail_completion_times">%1$d % of the time</string>
+    <string name="stats_detail_today">today</string>
+    <string name="stats_detail_yesterday">yesterday</string>
+    <string name="stats_period_menu_section_period">PERIOD</string>
+    <string name="stats_period_menu_section_range">RANGE</string>
+    <string name="stats_period_4w_long">Last 4 weeks</string>
+    <string name="stats_period_6m_long">Last 6 months</string>
+    <string name="stats_period_year_long">Last year</string>
+    <string name="stats_period_all_long">All time</string>
 </resources>
