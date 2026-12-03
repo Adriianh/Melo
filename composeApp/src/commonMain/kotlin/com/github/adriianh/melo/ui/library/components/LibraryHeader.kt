@@ -27,7 +27,6 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DownloadDone
@@ -70,7 +69,6 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_change_view
 import com.github.adriianh.melo.resources.a11y_clear_search
 import com.github.adriianh.melo.resources.a11y_close_search
-import com.github.adriianh.melo.resources.a11y_open_statistics
 import com.github.adriianh.melo.resources.a11y_refresh
 import com.github.adriianh.melo.resources.a11y_search_library
 import com.github.adriianh.melo.resources.a11y_sort
@@ -107,7 +105,6 @@ fun LibraryHeader(
     onSortOrderChange: (LibrarySortOrder) -> Unit,
     onViewModeChange: (LibraryViewMode) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenStatistics: () -> Unit = {},
     onRefresh: () -> Unit,
 ) {
     val activeCategory = LibraryCategory.fromTab(selectedTab)
@@ -124,8 +121,8 @@ fun LibraryHeader(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f, fill = false),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f),
             ) {
                 val hasAvailableUpdate = LocalHasAvailableUpdate.current
                 val settingsDescription =
@@ -138,7 +135,7 @@ fun LibraryHeader(
                         color = MeloColors.surface2,
                         modifier =
                             Modifier
-                                .size(48.dp)
+                                .size(42.dp)
                                 .semantics {
                                     contentDescription = settingsDescription
                                 }.clickable(onClick = onOpenSettings),
@@ -177,9 +174,12 @@ fun LibraryHeader(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
-                IconButton(onClick = { onToggleSearch(!isSearchActive) }) {
+                IconButton(
+                    onClick = { onToggleSearch(!isSearchActive) },
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(
                         imageVector = if (isSearchActive) Icons.Default.Clear else Icons.Default.Search,
                         contentDescription =
@@ -191,7 +191,10 @@ fun LibraryHeader(
                 }
 
                 Box {
-                    IconButton(onClick = { showSortMenu = true }) {
+                    IconButton(
+                        onClick = { showSortMenu = true },
+                        modifier = Modifier.size(40.dp),
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Sort,
                             contentDescription = stringResource(Res.string.a11y_sort),
@@ -236,6 +239,7 @@ fun LibraryHeader(
                                 if (viewMode == LibraryViewMode.GRID) LibraryViewMode.COMPACT_LIST else LibraryViewMode.GRID
                             onViewModeChange(nextMode)
                         },
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             imageVector =
@@ -252,15 +256,10 @@ fun LibraryHeader(
                     }
                 }
 
-                IconButton(onClick = onOpenStatistics) {
-                    Icon(
-                        imageVector = Icons.Default.BarChart,
-                        contentDescription = stringResource(Res.string.a11y_open_statistics),
-                        tint = MeloColors.textSecondary,
-                    )
-                }
-
-                IconButton(onClick = onRefresh) {
+                IconButton(
+                    onClick = onRefresh,
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(
                         Icons.Default.Refresh,
                         contentDescription = stringResource(Res.string.a11y_refresh),

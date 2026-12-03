@@ -42,6 +42,7 @@ internal fun AppNavigationHost(
             StatisticsScreen(
                 onBack = appState::navigateBack,
                 onOpenWrapped = appState::openWrapped,
+                showBackButton = appState.navigationStack.size > 1,
                 paddingValues = paddingValues,
             )
         is ScreenRoute.Album ->
@@ -136,7 +137,6 @@ private fun AppLibraryRoute(
 ) {
     LibraryScreen(
         onOpenSettings = { appState.showSettingsSheet = true },
-        onOpenStatistics = { appState.navigateTo(ScreenRoute.Statistics) },
         onAlbumClick = { id, title, artwork, author ->
             appState.navigateTo(ScreenRoute.Album(id, title, artwork, author))
         },

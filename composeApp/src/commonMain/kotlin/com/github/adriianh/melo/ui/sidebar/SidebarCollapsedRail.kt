@@ -28,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -71,7 +70,6 @@ import com.github.adriianh.melo.resources.sidebar_playlist_playing_a11y
 import com.github.adriianh.melo.resources.sidebar_playlists_landmark
 import com.github.adriianh.melo.resources.sidebar_search_tooltip
 import com.github.adriianh.melo.resources.sidebar_state_collapsed
-import com.github.adriianh.melo.resources.stats_title
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
 import com.github.adriianh.melo.ui.navigation.MainTab
@@ -145,18 +143,13 @@ internal fun SidebarCollapsedRail(
                 RailIconButton(
                     icon = tab.icon,
                     tooltip = tabLabel,
-                    isSelected = !isStatisticsSelected && selectedTab == tab,
+                    isSelected =
+                        (tab == MainTab.STATISTICS && isStatisticsSelected) ||
+                            (!isStatisticsSelected && selectedTab == tab),
                     role = Role.Tab,
                     onClick = { onTabSelected(tab) },
                 )
             }
-            RailIconButton(
-                icon = Icons.Default.BarChart,
-                tooltip = stringResource(Res.string.stats_title),
-                isSelected = isStatisticsSelected,
-                role = Role.Tab,
-                onClick = onOpenStatistics,
-            )
         }
 
         if (showPlaylists) {

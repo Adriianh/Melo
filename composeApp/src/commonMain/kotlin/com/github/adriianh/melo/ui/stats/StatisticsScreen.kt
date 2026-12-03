@@ -97,6 +97,7 @@ private const val MS_PER_MINUTE = 60_000L
 fun StatisticsScreen(
     onBack: () -> Unit,
     onOpenWrapped: (Int) -> Unit,
+    showBackButton: Boolean = true,
     reduceMotion: Boolean = false,
     paddingValues: PaddingValues = PaddingValues(),
     viewModel: StatisticsViewModel = koinViewModel(),
@@ -123,6 +124,7 @@ fun StatisticsScreen(
             StatisticsHeader(
                 state = state,
                 isDesktop = isDesktop,
+                showBackButton = showBackButton,
                 onBack = onBack,
                 onSelectPeriod = viewModel::selectPeriod,
                 onSelectTimeUnit = viewModel::selectTimeUnit,
@@ -175,6 +177,7 @@ internal fun StatisticsHeader(
     onBack: () -> Unit,
     onSelectPeriod: (com.github.adriianh.core.domain.model.StatsPeriod) -> Unit,
     onSelectTimeUnit: (StatsTimeUnit) -> Unit = {},
+    showBackButton: Boolean = true,
 ) {
     if (isDesktop) {
         Row(
@@ -186,12 +189,14 @@ internal fun StatisticsHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(Res.string.a11y_back),
-                        tint = MeloColors.textPrimary,
-                    )
+                if (showBackButton) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.a11y_back),
+                            tint = MeloColors.textPrimary,
+                        )
+                    }
                 }
                 Text(
                     text = stringResource(Res.string.stats_title),
@@ -223,12 +228,14 @@ internal fun StatisticsHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(Res.string.a11y_back),
-                        tint = MeloColors.textPrimary,
-                    )
+                if (showBackButton) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.a11y_back),
+                            tint = MeloColors.textPrimary,
+                        )
+                    }
                 }
                 Text(
                     text = stringResource(Res.string.stats_title),
