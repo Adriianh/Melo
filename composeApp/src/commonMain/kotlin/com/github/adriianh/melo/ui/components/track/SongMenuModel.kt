@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Downloading
@@ -19,6 +20,7 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_add_to_queue
 import com.github.adriianh.melo.resources.common_action_share
+import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.resources.track_menu_add_to_likes
 import com.github.adriianh.melo.resources.track_menu_add_to_playlist
 import com.github.adriianh.melo.resources.track_menu_download
@@ -89,6 +91,7 @@ data class SongMenuContext(
     val onDeleteDownload: (() -> Unit)? = null,
     val onGoToArtist: (() -> Unit)? = null,
     val onGoToAlbum: (() -> Unit)? = null,
+    val onViewStats: (() -> Unit)? = null,
     val onShare: (() -> Unit)? = null,
     val onRemoveFromPlaylist: (() -> Unit)? = null,
     val onRemoveFromLibrary: (() -> Unit)? = null,
@@ -247,6 +250,16 @@ private fun buildNavigationGroup(
                     icon = Icons.Default.Album,
                     label = UiText.Resource(Res.string.track_menu_go_to_album),
                     onClick = context.onGoToAlbum,
+                ),
+            )
+        }
+        if (context.onViewStats != null) {
+            add(
+                SongMenuEntry.Action(
+                    id = "view_stats",
+                    icon = Icons.Default.BarChart,
+                    label = UiText.Resource(Res.string.stats_action_view_stats),
+                    onClick = context.onViewStats,
                 ),
             )
         }

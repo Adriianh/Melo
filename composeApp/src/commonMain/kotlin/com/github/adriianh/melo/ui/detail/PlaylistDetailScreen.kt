@@ -122,6 +122,7 @@ fun PlaylistDetailScreen(
     onAlbumClick: (String) -> Unit = {},
     onAlbumWithArtistClick: (album: String, artist: String) -> Unit = { album, _ -> onAlbumClick(album) },
     onEditPlaylist: ((PlaylistEditorTarget) -> Unit)? = null,
+    onViewStats: ((playlistId: String, title: String, artwork: String?) -> Unit)? = null,
     initialTitle: String = "",
     initialArtwork: String? = null,
     initialAuthor: String = "",
@@ -451,6 +452,16 @@ fun PlaylistDetailScreen(
                         showSuggestionsToggle = canEditPlaylist && isExpandedLayout && songs.isNotEmpty(),
                         isSuggestionsOpen = suggestionsState.isSidePanelOpen,
                         onToggleSuggestions = suggestionsViewModel::toggleSidePanel,
+                        onViewStats =
+                            onViewStats?.let { handler ->
+                                {
+                                    val art =
+                                        playlist?.artworkUrl?.takeIf { it.isNotBlank() }
+                                            ?: initialArtwork?.takeIf { it.isNotBlank() }
+                                            ?: songs.firstOrNull()?.artworkUrl
+                                    handler(canonicalPlaylistId, effectiveTitle, art)
+                                }
+                            },
                         onStartSelection = {
                             if (songs.isNotEmpty()) selectedTrackIds = setOf(songs.first().id)
                         },

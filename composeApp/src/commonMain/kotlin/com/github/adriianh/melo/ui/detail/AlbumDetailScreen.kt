@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
@@ -62,6 +63,7 @@ import com.github.adriianh.melo.resources.detail_offline_empty_title
 import com.github.adriianh.melo.resources.detail_other_versions
 import com.github.adriianh.melo.resources.detail_type_album
 import com.github.adriianh.melo.resources.selection_count
+import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
@@ -96,6 +98,7 @@ fun AlbumDetailScreen(
     onBack: () -> Unit,
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
+    onViewStats: ((albumId: String, title: String, artist: String, artwork: String?) -> Unit)? = null,
     initialTitle: String = "",
     initialArtwork: String? = null,
     initialAuthor: String = "",
@@ -251,6 +254,26 @@ fun AlbumDetailScreen(
                                     }
                                 },
                             )
+                            if (onViewStats != null) {
+                                MeloContextMenuItem(
+                                    text = stringResource(Res.string.stats_action_view_stats),
+                                    icon = Icons.Default.BarChart,
+                                    onClick = {
+                                        showTopMenu = false
+                                        val effectiveArtist =
+                                            album?.author?.takeIf { it.isNotBlank() }
+                                                ?: initialAuthor.takeIf { it.isNotBlank() }
+                                                ?: songs.firstOrNull()?.artist.orEmpty()
+                                        val statsKey =
+                                            "${effectiveArtist.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
+                                        val effectiveArt =
+                                            album?.artworkUrl?.takeIf { it.isNotBlank() }
+                                                ?: initialArtwork
+                                                ?: songs.firstOrNull()?.artworkUrl
+                                        onViewStats(statsKey, effectiveTitle, effectiveArtist, effectiveArt)
+                                    },
+                                )
+                            }
                         }
                     }
                 },

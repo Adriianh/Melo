@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.detail
 
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +55,7 @@ import com.github.adriianh.melo.resources.detail_show_less
 import com.github.adriianh.melo.resources.player_artist_biography
 import com.github.adriianh.melo.resources.player_artist_popular_songs
 import com.github.adriianh.melo.resources.search_type_artist
+import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
@@ -84,6 +88,7 @@ fun ArtistDetailScreen(
     onAlbumClick: (id: String, title: String, artwork: String?, author: String) -> Unit = { _, _, _, _ -> },
     onArtistClick: (String) -> Unit = {},
     onPlaylistClick: (id: String, title: String, artwork: String?, author: String) -> Unit = { _, _, _, _ -> },
+    onViewStats: ((artistId: String, name: String, artwork: String?) -> Unit)? = null,
     initialName: String = "",
     initialArtwork: String? = null,
     bottomPadding: PaddingValues = PaddingValues(0.dp),
@@ -155,6 +160,24 @@ fun ArtistDetailScreen(
                             contentDescription = stringResource(Res.string.a11y_back),
                             tint = MeloColors.textPrimary,
                         )
+                    }
+                },
+                actions = {
+                    if (onViewStats != null && effectiveName.isNotBlank()) {
+                        IconButton(
+                            onClick = {
+                                val art =
+                                    artist?.artworkUrl?.takeIf { it.isNotBlank() }
+                                        ?: initialArtwork?.takeIf { it.isNotBlank() }
+                                onViewStats(effectiveName.trim().lowercase(), effectiveName, art)
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BarChart,
+                                contentDescription = stringResource(Res.string.stats_action_view_stats),
+                                tint = MeloColors.textPrimary,
+                            )
+                        }
                     }
                 },
                 colors =

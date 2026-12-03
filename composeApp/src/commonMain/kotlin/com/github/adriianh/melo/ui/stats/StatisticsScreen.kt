@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.currentStatsDate
@@ -71,6 +73,7 @@ import com.github.adriianh.melo.resources.stats_title
 import com.github.adriianh.melo.resources.stats_unit_days
 import com.github.adriianh.melo.resources.stats_unit_hours
 import com.github.adriianh.melo.resources.stats_unit_minutes
+import com.github.adriianh.melo.resources.stats_view_all
 import com.github.adriianh.melo.resources.stats_weekdays_short
 import com.github.adriianh.melo.ui.stats.charts.BarChart
 import com.github.adriianh.melo.ui.stats.charts.BarDatum
@@ -98,6 +101,7 @@ private const val MS_PER_MINUTE = 60_000L
 fun StatisticsScreen(
     onBack: () -> Unit,
     onOpenWrapped: (Int) -> Unit,
+    onOpenRankings: (RankingTab, StatsPeriod) -> Unit = { _, _ -> },
     showBackButton: Boolean = true,
     reduceMotion: Boolean = false,
     paddingValues: PaddingValues = PaddingValues(),
@@ -173,6 +177,7 @@ fun StatisticsScreen(
                         timeUnit = state.selectedTimeUnit,
                         onSelectTimeUnit = viewModel::selectTimeUnit,
                         artistAvatars = state.artistAvatars,
+                        onOpenRankings = onOpenRankings,
                     )
                 }
             }
@@ -292,6 +297,7 @@ internal fun StatisticsDashboardContent(
     timeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
     onSelectTimeUnit: (StatsTimeUnit) -> Unit = {},
     artistAvatars: Map<String, String> = emptyMap(),
+    onOpenRankings: (RankingTab, StatsPeriod) -> Unit = { _, _ -> },
 ) {
     KpiTilesSection(
         snapshot = snapshot,
@@ -321,6 +327,7 @@ internal fun StatisticsDashboardContent(
                 artistAvatars = artistAvatars,
                 showRank = true,
                 reduceMotion = reduceMotion,
+                onViewAll = { onOpenRankings(RankingTab.ARTISTS, snapshot.period) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
@@ -358,6 +365,7 @@ internal fun StatisticsDashboardContent(
             artistAvatars = artistAvatars,
             showRank = false,
             reduceMotion = reduceMotion,
+            onViewAll = { onOpenRankings(RankingTab.ARTISTS, snapshot.period) },
         )
         HeatmapCard(
             snapshot = snapshot,
@@ -586,6 +594,7 @@ private fun TopArtistsCard(
     artistAvatars: Map<String, String>,
     showRank: Boolean,
     reduceMotion: Boolean,
+    onViewAll: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showTable by remember { mutableStateOf(false) }
@@ -618,10 +627,25 @@ private fun TopArtistsCard(
     StatsChartCard(
         title = stringResource(Res.string.stats_card_top_artists),
         headerAction = {
-            TimeUnitSelectorDropdown(
-                selected = timeUnit,
-                onSelect = onSelectTimeUnit,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TextButton(
+                    onClick = onViewAll,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.stats_view_all),
+                        style = MeloType.labelMedium,
+                        color = accent,
+                    )
+                }
+                TimeUnitSelectorDropdown(
+                    selected = timeUnit,
+                    onSelect = onSelectTimeUnit,
+                )
+            }
         },
         showDataTable = showTable,
         onToggleDataTable = { showTable = !showTable },

@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DragHandle
@@ -57,6 +58,7 @@ import com.github.adriianh.melo.resources.library_playlist_rename_placeholder
 import com.github.adriianh.melo.resources.library_playlist_rename_title
 import com.github.adriianh.melo.resources.merge_review_direct_shortcut
 import com.github.adriianh.melo.resources.sidebar_playlist_action_edit
+import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeActions
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeableItem
 import com.github.adriianh.melo.ui.components.menu.MeloContextMenu
@@ -185,6 +187,7 @@ fun PlaylistTopBarActions(
     showSuggestionsToggle: Boolean = false,
     isSuggestionsOpen: Boolean = false,
     onToggleSuggestions: (() -> Unit)? = null,
+    onViewStats: (() -> Unit)? = null,
     onStartSelection: () -> Unit,
 ) {
     if (isSelectionMode) {
@@ -269,6 +272,16 @@ fun PlaylistTopBarActions(
                         onStartSelection()
                     },
                 )
+                if (onViewStats != null) {
+                    MeloContextMenuItem(
+                        text = stringResource(Res.string.stats_action_view_stats),
+                        icon = Icons.Default.BarChart,
+                        onClick = {
+                            showMenu = false
+                            onViewStats()
+                        },
+                    )
+                }
                 if (isCustomPlaylist) {
                     MeloContextMenuDivider()
                     MeloContextMenuItem(
