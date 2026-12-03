@@ -212,7 +212,7 @@ internal fun CompactPeriodMenuChip(
             border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f)),
             modifier =
                 Modifier
-                    .defaultMinSize(minHeight = 40.dp)
+                    .defaultMinSize(minHeight = 44.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button) { expanded = true },
         ) {

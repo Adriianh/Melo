@@ -16,6 +16,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -204,7 +205,7 @@ fun RankingsScreen(
                 onSelectSort = viewModel::selectSort,
                 onSearchQueryChange = viewModel::updateSearchQuery,
                 onSelectEntry = handleEntryClick,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusGroup(),
             )
             AnimatedVisibility(
                 visible = showDetailPane,
@@ -240,6 +241,7 @@ fun RankingsScreen(
                         Modifier
                             .width(detailPaneWidth)
                             .fillMaxHeight()
+                            .focusGroup()
                             .padding(top = 18.dp, bottom = 18.dp, end = 24.dp),
                 )
             }
@@ -293,6 +295,7 @@ internal fun RankingsListPane(
                 selectedTab = state.selectedTab,
                 onSelectTab = onSelectTab,
                 equalWidth = isCompact,
+                modifier = Modifier.focusGroup(),
             )
         }
 
