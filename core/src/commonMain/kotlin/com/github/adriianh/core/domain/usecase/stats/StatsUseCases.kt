@@ -112,6 +112,8 @@ class GetArtistStatsDetailUseCase(
         period: StatsPeriod,
         libraryTrackCount: Int = 0,
     ): ArtistStatsDetail? = repository.getArtistStatsDetail(artistId, period, libraryTrackCount)
+
+    suspend fun resolveArtistAvatar(artistName: String): String? = repository.resolveArtistAvatarUrl(artistName)
 }
 
 class GetPlaylistStatsDetailUseCase(

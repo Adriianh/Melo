@@ -30,6 +30,7 @@ import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewM
 import com.github.adriianh.melo.ui.search.SearchViewModel
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.stats.StatisticsViewModel
+import com.github.adriianh.melo.ui.stats.detail.StatsDetailViewModel
 import com.github.adriianh.melo.ui.stats.rankings.RankingsViewModel
 import com.github.adriianh.melo.ui.wrapped.WrappedViewModel
 import com.github.adriianh.melo.util.PlatformUpdateInstaller
@@ -323,6 +324,17 @@ val viewModelModule =
         viewModel {
             RankingsViewModel(
                 getRankingUseCase = get(),
+                dateProvider = { currentStatsDate(get()) },
+            )
+        }
+        viewModel {
+            StatsDetailViewModel(
+                getSongStatsDetailUseCase = get(),
+                getAlbumStatsDetailUseCase = get(),
+                getArtistStatsDetailUseCase = get(),
+                getPlaylistStatsDetailUseCase = get(),
+                playlistRepository = getOrNull(),
+                httpClient = getOrNull(),
                 dateProvider = { currentStatsDate(get()) },
             )
         }
