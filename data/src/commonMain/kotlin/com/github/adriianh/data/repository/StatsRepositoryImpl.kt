@@ -27,6 +27,7 @@ class StatsRepositoryImpl(
     database: MeloDatabase,
     private val clock: Clock = Clock.System,
     private val timeZoneProvider: () -> TimeZone = { TimeZone.currentSystemDefault() },
+    private val artistAvatarResolver: (suspend (String) -> String?)? = null,
 ) : StatsRepository {
     private val queries = database.playEventStatsQueries
     private val wrappedCacheMutex = Mutex()
@@ -139,6 +140,8 @@ class StatsRepositoryImpl(
             .mapToOne(MeloDispatchers.IO)
             .distinctUntilChanged()
             .onEach { invalidateCache() }
+
+    override suspend fun resolveArtistAvatarUrl(artistName: String): String? = artistAvatarResolver?.invoke(artistName)
 
     override fun invalidateCache() {
         wrappedCache.clear()

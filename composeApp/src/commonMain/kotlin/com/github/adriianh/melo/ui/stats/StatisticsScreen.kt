@@ -161,6 +161,7 @@ fun StatisticsScreen(
                         isDesktop = isDesktop,
                         reduceMotion = reduceMotion,
                         timeUnit = state.selectedTimeUnit,
+                        artistAvatars = state.artistAvatars,
                     )
                 }
             }
@@ -267,6 +268,7 @@ internal fun StatisticsDashboardContent(
     isDesktop: Boolean,
     reduceMotion: Boolean,
     timeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
+    artistAvatars: Map<String, String> = emptyMap(),
 ) {
     KpiTilesSection(
         snapshot = snapshot,
@@ -291,6 +293,7 @@ internal fun StatisticsDashboardContent(
             TopArtistsCard(
                 snapshot = snapshot,
                 timeUnit = timeUnit,
+                artistAvatars = artistAvatars,
                 showRank = true,
                 reduceMotion = reduceMotion,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -324,6 +327,7 @@ internal fun StatisticsDashboardContent(
         TopArtistsCard(
             snapshot = snapshot,
             timeUnit = timeUnit,
+            artistAvatars = artistAvatars,
             showRank = false,
             reduceMotion = reduceMotion,
         )
@@ -542,6 +546,7 @@ private fun MonthlyBarsCard(
 private fun TopArtistsCard(
     snapshot: StatsSnapshot,
     timeUnit: StatsTimeUnit,
+    artistAvatars: Map<String, String>,
     showRank: Boolean,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
@@ -553,7 +558,7 @@ private fun TopArtistsCard(
     val topTemplate = stringResource(Res.string.stats_summary_top_artist, "__T__", "__V__", 0)
 
     val items =
-        remember(snapshot.topArtistsByMinutes, palette, timeUnit) {
+        remember(snapshot.topArtistsByMinutes, palette, timeUnit, artistAvatars) {
             val maxMs = snapshot.topArtistsByMinutes.maxOfOrNull { it.totalMs }?.coerceAtLeast(1L) ?: 1L
             snapshot.topArtistsByMinutes.take(5).mapIndexed { index, artist ->
                 HorizontalBarDatum(
@@ -561,7 +566,7 @@ private fun TopArtistsCard(
                     title = artist.artist,
                     valueLabel = formatDurationForUnit(artist.totalMs, timeUnit),
                     fraction = artist.totalMs.toFloat() / maxMs.toFloat(),
-                    artworkUrl = artist.artworkUrl,
+                    artworkUrl = artistAvatars[artist.artist] ?: artist.artworkUrl,
                     fallbackColor = palette[index % palette.size],
                 )
             }

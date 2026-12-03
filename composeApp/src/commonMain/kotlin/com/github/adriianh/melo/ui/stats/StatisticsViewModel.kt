@@ -8,6 +8,8 @@ import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.core.domain.usecase.stats.GetStatsSnapshotUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetWrappedSummaryUseCase
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +29,7 @@ data class StatisticsUiState(
     val availablePeriods: List<StatsPeriod>,
     val selectedTimeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
     val snapshot: StatsSnapshot? = null,
+    val artistAvatars: Map<String, String> = emptyMap(),
     val isLoading: Boolean = true,
     val isLowData: Boolean = false,
     val wrappedYear: Int,
@@ -105,6 +108,32 @@ class StatisticsViewModel(
                     isLoading = false,
                     isLowData = (snapshot?.playCount ?: 0) < MIN_STATS_PLAYS,
                 )
+            }
+            if (snapshot != null) {
+                resolveMissingArtistAvatars(snapshot.topArtistsByMinutes.take(TOP_LIMIT).map { it.artist })
+            }
+        }
+    }
+
+    private fun resolveMissingArtistAvatars(artistNames: List<String>) {
+        val existing = _uiState.value.artistAvatars
+        val missing = artistNames.filter { it.isNotBlank() && !existing.containsKey(it) }.distinct()
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            val resolved =
+                missing
+                    .map { name ->
+                        async {
+                            val url = runCatching { getStatsSnapshotUseCase.resolveArtistAvatar(name) }.getOrNull()
+                            if (!url.isNullOrBlank()) name to url else null
+                        }
+                    }.awaitAll()
+                    .filterNotNull()
+                    .toMap()
+            if (resolved.isNotEmpty()) {
+                _uiState.update { state ->
+                    state.copy(artistAvatars = state.artistAvatars + resolved)
+                }
             }
         }
     }
