@@ -1,5 +1,7 @@
 package com.github.adriianh.core.domain.model
 
+import kotlinx.serialization.Serializable
+
 enum class RankingTab {
     SONGS,
     ALBUMS,
@@ -7,6 +9,7 @@ enum class RankingTab {
     PLAYLISTS,
 }
 
+@Serializable
 enum class RankingSort {
     MINUTES,
     PLAYS,

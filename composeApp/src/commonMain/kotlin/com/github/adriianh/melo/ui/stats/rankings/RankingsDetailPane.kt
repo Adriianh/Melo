@@ -88,6 +88,7 @@ import com.github.adriianh.melo.ui.stats.detail.formatIsoDateShort
 import com.github.adriianh.melo.ui.stats.formatDurationForUnit
 import com.github.adriianh.melo.ui.stats.formatGroupedInt
 import com.github.adriianh.melo.ui.stats.formatHour12
+import com.github.adriianh.melo.ui.stats.statsCardContainerColor
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -102,6 +103,7 @@ internal fun RankingsDetailPane(
     entry: RankingEntry?,
     period: StatsPeriod,
     artistAvatars: Map<String, String>,
+    useDynamicColor: Boolean = true,
     reduceMotion: Boolean,
     onOpenFullSheet: (RankingEntry) -> Unit,
     onClose: (() -> Unit)? = null,
@@ -113,7 +115,7 @@ internal fun RankingsDetailPane(
                 modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(MeloColors.surface1.copy(alpha = 0.55f))
+                    .background(statsCardContainerColor())
                     .border(1.dp, MeloColors.glassBorder, RoundedCornerShape(20.dp))
                     .padding(24.dp),
             contentAlignment = Alignment.Center,
@@ -147,10 +149,15 @@ internal fun RankingsDetailPane(
     }
 
     val detailState by viewModel.uiState.collectAsState()
-    val accent = detailState.headerTintColor ?: MaterialTheme.colorScheme.primary
+    val accent =
+        if (useDynamicColor) {
+            detailState.headerTintColor ?: MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
     val paneGradient =
         Brush.verticalGradient(
-            colors = listOf(accent.copy(alpha = 0.28f), MeloColors.surface1.copy(alpha = 0.80f)),
+            colors = listOf(accent.copy(alpha = 0.28f), statsCardContainerColor(alpha = 0.65f)),
             endY = 480f,
         )
 

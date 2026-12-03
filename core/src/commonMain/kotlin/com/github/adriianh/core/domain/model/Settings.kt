@@ -96,6 +96,23 @@ enum class AppLanguage(
 }
 
 @Serializable
+enum class StatsDefaultPeriod {
+    LAST_4_WEEKS,
+    LAST_6_MONTHS,
+    CURRENT_YEAR,
+    ALL_TIME,
+    ;
+
+    fun toStatsPeriod(currentYear: Int): StatsPeriod =
+        when (this) {
+            LAST_4_WEEKS -> StatsPeriod.Last4Weeks
+            LAST_6_MONTHS -> StatsPeriod.Last6Months
+            CURRENT_YEAR -> StatsPeriod.Year(currentYear)
+            ALL_TIME -> StatsPeriod.AllTime
+        }
+}
+
+@Serializable
 enum class CacheSizeLimit(
     val sizeMb: Int,
     val displayName: String,
@@ -238,7 +255,16 @@ data class Settings(
     val compactDockUnified: Boolean = true,
     val listeningHistoryPaused: Boolean = false,
     val statsDeviceId: String? = null,
+    val statsDetailDynamicColor: Boolean = true,
+    val rankingsPaneDynamicColor: Boolean = true,
+    val statsDefaultPeriod: StatsDefaultPeriod = StatsDefaultPeriod.CURRENT_YEAR,
+    val rankingsDefaultSort: RankingSort = RankingSort.MINUTES,
+    val rankingsOpenDetailByDefault: Boolean = true,
 ) {
+    fun resolvedStatsDetailDynamicColor(): Boolean = dynamicColor && statsDetailDynamicColor
+
+    fun resolvedRankingsPaneDynamicColor(): Boolean = dynamicColor && rankingsPaneDynamicColor
+
     fun resolvedLyricsFontScale(): Float =
         when (lyricsFontScale) {
             LyricsFontScale.CUSTOM -> lyricsCustomFontScale.coerceIn(0.75f, 1.40f)

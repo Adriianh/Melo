@@ -78,6 +78,7 @@ import com.github.adriianh.melo.ui.stats.CompactPeriodMenuChip
 import com.github.adriianh.melo.ui.stats.StatisticsViewModel
 import com.github.adriianh.melo.ui.stats.StatsEmptyPeriodCard
 import com.github.adriianh.melo.ui.stats.StatsLowDataCard
+import com.github.adriianh.melo.ui.stats.statsCardContainerColor
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.MeloType
@@ -110,6 +111,8 @@ fun RankingsScreen(
             selectedEntityId: String?,
         ) -> Unit
     )? = null,
+    openDetailByDefault: Boolean = true,
+    useDynamicPaneColor: Boolean = true,
     reduceMotion: Boolean = false,
     paddingValues: PaddingValues = PaddingValues(),
     viewModel: RankingsViewModel = koinViewModel(),
@@ -145,7 +148,9 @@ fun RankingsScreen(
         onOpenDetail(state.selectedTab, entry, state.selectedPeriod)
     }
 
-    var isDetailPaneOpen by remember { mutableStateOf(true) }
+    var isDetailPaneOpen by remember(openDetailByDefault) {
+        mutableStateOf(openDetailByDefault || initialSelectedEntityId != null)
+    }
     var isSearchExpanded by remember { mutableStateOf(initialSearchQuery.isNotBlank()) }
 
     BoxWithConstraints(
@@ -234,6 +239,7 @@ fun RankingsScreen(
                     entry = selectedEntry,
                     period = state.selectedPeriod,
                     artistAvatars = state.artistAvatars,
+                    useDynamicColor = useDynamicPaneColor,
                     reduceMotion = reduceMotion,
                     onOpenFullSheet = openEntryDetail,
                     onClose = { isDetailPaneOpen = false },
@@ -549,7 +555,7 @@ private fun RankingsToolbarRow(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = MeloColors.surface1.copy(alpha = 0.85f),
+                        color = statsCardContainerColor(),
                         border = BorderStroke(1.dp, MeloColors.glassBorder),
                         modifier =
                             Modifier

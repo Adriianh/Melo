@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.StatsDefaultPeriod
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.currentStatsDate
@@ -102,12 +104,16 @@ fun StatisticsScreen(
     onBack: () -> Unit,
     onOpenWrapped: (Int) -> Unit,
     onOpenRankings: (RankingTab, StatsPeriod) -> Unit = { _, _ -> },
+    defaultPeriod: StatsDefaultPeriod = StatsDefaultPeriod.CURRENT_YEAR,
     showBackButton: Boolean = true,
     reduceMotion: Boolean = false,
     paddingValues: PaddingValues = PaddingValues(),
     viewModel: StatisticsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(defaultPeriod) {
+        viewModel.applyDefaultPeriod(defaultPeriod)
+    }
 
     BoxWithConstraints(
         modifier =

@@ -8,7 +8,9 @@ package com.github.adriianh.melo.ui.settings.entries
 
 import androidx.compose.runtime.Composable
 import com.github.adriianh.core.domain.model.AppLanguage
+import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.StatsDefaultPeriod
 import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.model.update.ReleaseAsset
 import com.github.adriianh.core.domain.model.update.UpdateChannel
@@ -22,11 +24,21 @@ import com.github.adriianh.melo.resources.settings_installed_version_title
 import com.github.adriianh.melo.resources.settings_kw_app_language
 import com.github.adriianh.melo.resources.settings_kw_auto_check
 import com.github.adriianh.melo.resources.settings_kw_installed_version
+import com.github.adriianh.melo.resources.settings_kw_rankings_default_sort
+import com.github.adriianh.melo.resources.settings_kw_rankings_open_detail
+import com.github.adriianh.melo.resources.settings_kw_stats_default_period
 import com.github.adriianh.melo.resources.settings_kw_update_channel
 import com.github.adriianh.melo.resources.settings_kw_update_status
+import com.github.adriianh.melo.resources.settings_rankings_default_sort_desc
+import com.github.adriianh.melo.resources.settings_rankings_default_sort_title
+import com.github.adriianh.melo.resources.settings_rankings_open_detail_desc
+import com.github.adriianh.melo.resources.settings_rankings_open_detail_title
 import com.github.adriianh.melo.resources.settings_section_channel
 import com.github.adriianh.melo.resources.settings_section_language
+import com.github.adriianh.melo.resources.settings_section_stats_rankings
 import com.github.adriianh.melo.resources.settings_section_version
+import com.github.adriianh.melo.resources.settings_stats_default_period_desc
+import com.github.adriianh.melo.resources.settings_stats_default_period_title
 import com.github.adriianh.melo.resources.settings_update_channel_nightly_desc
 import com.github.adriianh.melo.resources.settings_update_channel_stable_desc
 import com.github.adriianh.melo.resources.settings_update_channel_title
@@ -34,8 +46,10 @@ import com.github.adriianh.melo.resources.settings_update_status_desc
 import com.github.adriianh.melo.resources.settings_update_status_title
 import com.github.adriianh.melo.ui.components.controls.SegmentedControl
 import com.github.adriianh.melo.ui.i18n.uiLabel
+import com.github.adriianh.melo.ui.settings.SettingChoiceRow
 import com.github.adriianh.melo.ui.settings.SettingEntry
 import com.github.adriianh.melo.ui.settings.SettingInlineChoiceRow
+import com.github.adriianh.melo.ui.settings.SettingOptionGrid
 import com.github.adriianh.melo.ui.settings.SettingSearchDisplay
 import com.github.adriianh.melo.ui.settings.SettingSectionContext
 import com.github.adriianh.melo.ui.settings.SettingTextRes
@@ -53,10 +67,11 @@ internal fun MutableList<SettingEntry>.addGeneralEntries(
     settings: Settings,
     actions: SettingsActions,
 ) {
+    val categoryTitle = stringResource(SettingsCategory.GENERAL.titleRes)
     val context =
         SettingSectionContext(
             category = SettingsCategory.GENERAL,
-            categoryTitle = stringResource(SettingsCategory.GENERAL.titleRes),
+            categoryTitle = categoryTitle,
             section = stringResource(Res.string.settings_section_language),
         )
     addEntry(
@@ -80,6 +95,77 @@ internal fun MutableList<SettingEntry>.addGeneralEntries(
             )
         }
     }
+    addStatsAndRankingsGeneralEntries(
+        settings = settings,
+        actions = actions,
+        context =
+            SettingSectionContext(
+                category = SettingsCategory.GENERAL,
+                categoryTitle = categoryTitle,
+                section = stringResource(Res.string.settings_section_stats_rankings),
+            ),
+    )
+}
+
+@Composable
+private fun MutableList<SettingEntry>.addStatsAndRankingsGeneralEntries(
+    settings: Settings,
+    actions: SettingsActions,
+    context: SettingSectionContext,
+) {
+    addEntry(
+        context = context,
+        id = "general_stats_default_period",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_stats_default_period_title,
+                description = Res.string.settings_stats_default_period_desc,
+                keywords = Res.string.settings_kw_stats_default_period,
+            ),
+    ) { title, desc ->
+        SettingChoiceRow(title = title, subtitle = desc) {
+            val periodLabels = StatsDefaultPeriod.entries.associateWith { it.uiLabel() }
+            SettingOptionGrid(
+                options = StatsDefaultPeriod.entries,
+                isSelected = { it == settings.statsDefaultPeriod },
+                onSelect = actions.onStatsDefaultPeriodSelected,
+                title = { periodLabels.getValue(it) },
+            )
+        }
+    }
+    addEntry(
+        context = context,
+        id = "general_rankings_default_sort",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_rankings_default_sort_title,
+                description = Res.string.settings_rankings_default_sort_desc,
+                keywords = Res.string.settings_kw_rankings_default_sort,
+            ),
+    ) { title, desc ->
+        SettingInlineChoiceRow(title = title, subtitle = desc) { isInline ->
+            val sortLabels = RankingSort.entries.associateWith { it.uiLabel() }
+            SegmentedControl(
+                options = RankingSort.entries,
+                selected = settings.rankingsDefaultSort,
+                onSelect = actions.onRankingsDefaultSortSelected,
+                label = { sortLabels.getValue(it) },
+                fillMaxWidth = !isInline,
+            )
+        }
+    }
+    addToggleEntry(
+        context = context,
+        id = "general_rankings_open_detail_by_default",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_rankings_open_detail_title,
+                description = Res.string.settings_rankings_open_detail_desc,
+                keywords = Res.string.settings_kw_rankings_open_detail,
+            ),
+        checked = settings.rankingsOpenDetailByDefault,
+        onCheckedChange = actions.onRankingsOpenDetailByDefaultToggle,
+    )
 }
 
 @Composable

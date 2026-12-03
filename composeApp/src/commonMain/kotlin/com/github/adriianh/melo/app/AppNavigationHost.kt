@@ -9,8 +9,9 @@ package com.github.adriianh.melo.app
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.melo.ui.components.track.LocalOnOpenTrackStats
 import com.github.adriianh.melo.ui.detail.AlbumDetailScreen
 import com.github.adriianh.melo.ui.detail.ArtistDetailScreen
@@ -31,6 +32,7 @@ internal fun AppNavigationHost(
     isCompact: Boolean,
     paddingValues: PaddingValues,
     appState: AppState,
+    settings: Settings = Settings(),
 ) {
     val queueViewModel: QueueViewModel = koinViewModel()
     CompositionLocalProvider(
@@ -68,7 +70,9 @@ internal fun AppNavigationHost(
                         appState.rankingsNavSnapshot = null
                         appState.navigateTo(ScreenRoute.Rankings(initialTab = tab, initialPeriod = period))
                     },
+                    defaultPeriod = settings.statsDefaultPeriod,
                     showBackButton = appState.navigationStack.size > 1,
+                    reduceMotion = settings.reduceMotion,
                     paddingValues = paddingValues,
                 )
             is ScreenRoute.Rankings ->
@@ -76,6 +80,7 @@ internal fun AppNavigationHost(
                     route = currentScreen,
                     paddingValues = paddingValues,
                     appState = appState,
+                    settings = settings,
                 )
             is ScreenRoute.StatsDetail ->
                 StatsDetailScreen(
@@ -84,7 +89,9 @@ internal fun AppNavigationHost(
                     title = currentScreen.title,
                     subtitle = currentScreen.subtitle,
                     artworkUrl = currentScreen.artworkUrl,
-                    initialPeriod = currentScreen.period,
+                    initialPeriod =
+                        currentScreen.period
+                            ?: settings.statsDefaultPeriod.toStatsPeriod(currentStatsDate().year),
                     onBack = appState::navigateBack,
                     onPlayTrack = { track -> queueViewModel.playTrack(track) },
                     onOpenArtist = { artistName ->
@@ -143,6 +150,8 @@ internal fun AppNavigationHost(
                             ),
                         )
                     },
+                    useDynamicColor = settings.resolvedStatsDetailDynamicColor(),
+                    reduceMotion = settings.reduceMotion,
                     paddingValues = paddingValues,
                 )
             is ScreenRoute.Album ->
@@ -290,16 +299,21 @@ private fun AppRankingsRoute(
     route: ScreenRoute.Rankings,
     paddingValues: PaddingValues,
     appState: AppState,
+    settings: Settings,
 ) {
     val snapshot = appState.rankingsNavSnapshot
+    val fallbackPeriod = settings.statsDefaultPeriod.toStatsPeriod(currentStatsDate().year)
     RankingsScreen(
         initialTab = snapshot?.tab ?: route.initialTab,
-        initialPeriod = snapshot?.period ?: route.initialPeriod,
-        initialSort = snapshot?.sort ?: RankingSort.MINUTES,
+        initialPeriod = snapshot?.period ?: route.initialPeriod ?: fallbackPeriod,
+        initialSort = snapshot?.sort ?: settings.rankingsDefaultSort,
         initialSearchQuery = snapshot?.searchQuery.orEmpty(),
         initialSelectedEntityId = snapshot?.selectedEntityId,
         initialFirstVisibleIndex = snapshot?.firstVisibleItemIndex ?: 0,
         initialFirstVisibleOffset = snapshot?.firstVisibleItemScrollOffset ?: 0,
+        openDetailByDefault = settings.rankingsOpenDetailByDefault,
+        useDynamicPaneColor = settings.resolvedRankingsPaneDynamicColor(),
+        reduceMotion = settings.reduceMotion,
         onSaveSnapshot = { tab, period, sort, query, index, offset, selectedId ->
             appState.rankingsNavSnapshot =
                 RankingsNavSnapshot(

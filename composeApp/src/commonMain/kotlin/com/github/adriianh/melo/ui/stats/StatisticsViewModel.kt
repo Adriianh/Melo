@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.adriianh.core.domain.model.CurrentStatsDate
 import com.github.adriianh.core.domain.model.StatsDateRange
+import com.github.adriianh.core.domain.model.StatsDefaultPeriod
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.canShiftBackward
@@ -55,17 +56,18 @@ class StatisticsViewModel(
     private val currentDate = dateProvider()
     private val currentYear = currentDate.year
     private val defaultPeriods = StatsPeriod.defaultTabs(currentYear)
-    private val initialPeriod = StatsPeriod.Year(currentYear)
+    private var defaultPeriod: StatsPeriod = StatsPeriod.Year(currentYear)
+    private var defaultPeriodApplied = false
 
     private val _uiState =
         MutableStateFlow(
             StatisticsUiState(
-                selectedPeriod = initialPeriod,
+                selectedPeriod = defaultPeriod,
                 availablePeriods = defaultPeriods,
-                displayedDateRange = initialPeriod.resolveDisplayRange(currentDate),
+                displayedDateRange = defaultPeriod.resolveDisplayRange(currentDate),
                 currentDateIso = currentDate.toIsoDate(),
-                canStepBackward = initialPeriod.canShiftBackward(currentDate),
-                canStepForward = initialPeriod.canShiftForward(currentDate),
+                canStepBackward = defaultPeriod.canShiftBackward(currentDate),
+                canStepForward = defaultPeriod.canShiftForward(currentDate),
                 wrappedYear = currentYear,
                 isWrappedProminent = currentDate.isDecember,
             ),
@@ -73,9 +75,19 @@ class StatisticsViewModel(
     val uiState: StateFlow<StatisticsUiState> = _uiState.asStateFlow()
 
     init {
-        loadPeriod(initialPeriod, showLoading = true)
+        loadPeriod(defaultPeriod, showLoading = true)
         refreshWrappedAvailability()
         observePlayEventUpdates()
+    }
+
+    fun applyDefaultPeriod(preference: StatsDefaultPeriod) {
+        val target = preference.toStatsPeriod(currentYear)
+        defaultPeriod = target
+        if (defaultPeriodApplied) return
+        defaultPeriodApplied = true
+        if (_uiState.value.selectedPeriod != target) {
+            loadPeriod(target, showLoading = true)
+        }
     }
 
     fun selectPeriod(period: StatsPeriod) {
@@ -97,7 +109,7 @@ class StatisticsViewModel(
     }
 
     fun resetPeriod() {
-        selectPeriod(initialPeriod)
+        selectPeriod(defaultPeriod)
     }
 
     fun selectTimeUnit(unit: StatsTimeUnit) {

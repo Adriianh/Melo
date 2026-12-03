@@ -412,6 +412,7 @@ fun App(
                                                 isCompact = windowSizeClass.isCompact,
                                                 paddingValues = paddingValues,
                                                 appState = appState,
+                                                settings = settings,
                                             )
                                         }
                                     }

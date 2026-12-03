@@ -53,6 +53,11 @@ internal fun rememberSettingsActions(
             onThemeModeSelected = { v -> update { it.copy(themeMode = v) } },
             onThemePresetSelected = { v -> update { it.copy(theme = v) } },
             onDynamicColorToggle = { v -> update { it.copy(dynamicColor = v) } },
+            onStatsDetailDynamicColorToggle = { v -> update { it.copy(statsDetailDynamicColor = v) } },
+            onRankingsPaneDynamicColorToggle = { v -> update { it.copy(rankingsPaneDynamicColor = v) } },
+            onStatsDefaultPeriodSelected = { v -> update { it.copy(statsDefaultPeriod = v) } },
+            onRankingsDefaultSortSelected = { v -> update { it.copy(rankingsDefaultSort = v) } },
+            onRankingsOpenDetailByDefaultToggle = { v -> update { it.copy(rankingsOpenDetailByDefault = v) } },
             onAmbientMotionToggle = { v -> update { it.copy(ambientMotion = v) } },
             onNowPlayingBlurIntensitySelected = { intensity ->
                 update {
