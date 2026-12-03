@@ -30,6 +30,7 @@ import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewM
 import com.github.adriianh.melo.ui.search.SearchViewModel
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.stats.StatisticsViewModel
+import com.github.adriianh.melo.ui.stats.rankings.RankingsViewModel
 import com.github.adriianh.melo.ui.wrapped.WrappedViewModel
 import com.github.adriianh.melo.util.PlatformUpdateInstaller
 import io.ktor.client.HttpClient
@@ -316,6 +317,12 @@ val viewModelModule =
             StatisticsViewModel(
                 getStatsSnapshotUseCase = get(),
                 getWrappedSummaryUseCase = get(),
+                dateProvider = { currentStatsDate(get()) },
+            )
+        }
+        viewModel {
+            RankingsViewModel(
+                getRankingUseCase = get(),
                 dateProvider = { currentStatsDate(get()) },
             )
         }
