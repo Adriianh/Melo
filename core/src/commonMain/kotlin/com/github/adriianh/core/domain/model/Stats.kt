@@ -1,5 +1,6 @@
 package com.github.adriianh.core.domain.model
 
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -8,17 +9,27 @@ import kotlin.time.Clock
 data class CurrentStatsDate(
     val year: Int,
     val monthNumber: Int,
+    val dayOfMonth: Int = 1,
 ) {
     val isDecember: Boolean get() = monthNumber == DECEMBER_MONTH
 
+    fun toIsoDate(): String = toLocalDate().toString()
+
+    internal fun toLocalDate(): LocalDate = LocalDate(year, monthNumber, dayOfMonth.coerceIn(1, MAX_DAY_OF_MONTH))
+
     private companion object {
         private const val DECEMBER_MONTH = 12
+        private const val MAX_DAY_OF_MONTH = 31
     }
 }
 
 fun currentStatsDate(clock: Clock = Clock.System): CurrentStatsDate {
     val localDate = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-    return CurrentStatsDate(year = localDate.year, monthNumber = localDate.month.number)
+    return CurrentStatsDate(
+        year = localDate.year,
+        monthNumber = localDate.month.number,
+        dayOfMonth = localDate.day,
+    )
 }
 
 data class TrackStat(

@@ -3,9 +3,14 @@ package com.github.adriianh.melo.ui.stats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.StatsDateRange
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.StatsSnapshot
+import com.github.adriianh.core.domain.model.canShiftBackward
+import com.github.adriianh.core.domain.model.canShiftForward
 import com.github.adriianh.core.domain.model.currentStatsDate
+import com.github.adriianh.core.domain.model.resolveDisplayRange
+import com.github.adriianh.core.domain.model.shiftBy
 import com.github.adriianh.core.domain.usecase.stats.GetStatsSnapshotUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetWrappedSummaryUseCase
 import kotlinx.coroutines.async
@@ -27,11 +32,16 @@ enum class StatsTimeUnit {
 data class StatisticsUiState(
     val selectedPeriod: StatsPeriod,
     val availablePeriods: List<StatsPeriod>,
+    val displayedDateRange: StatsDateRange? = null,
+    val currentDateIso: String = "",
+    val canStepBackward: Boolean = true,
+    val canStepForward: Boolean = false,
     val selectedTimeUnit: StatsTimeUnit = StatsTimeUnit.AUTO,
     val snapshot: StatsSnapshot? = null,
     val artistAvatars: Map<String, String> = emptyMap(),
     val isLoading: Boolean = true,
     val isLowData: Boolean = false,
+    val isEmptyPeriod: Boolean = false,
     val wrappedYear: Int,
     val isWrappedProminent: Boolean = false,
     val isWrappedAvailable: Boolean = false,
@@ -45,12 +55,17 @@ class StatisticsViewModel(
     private val currentDate = dateProvider()
     private val currentYear = currentDate.year
     private val defaultPeriods = StatsPeriod.defaultTabs(currentYear)
+    private val initialPeriod = StatsPeriod.Year(currentYear)
 
     private val _uiState =
         MutableStateFlow(
             StatisticsUiState(
-                selectedPeriod = StatsPeriod.Year(currentYear),
+                selectedPeriod = initialPeriod,
                 availablePeriods = defaultPeriods,
+                displayedDateRange = initialPeriod.resolveDisplayRange(currentDate),
+                currentDateIso = currentDate.toIsoDate(),
+                canStepBackward = initialPeriod.canShiftBackward(currentDate),
+                canStepForward = initialPeriod.canShiftForward(currentDate),
                 wrappedYear = currentYear,
                 isWrappedProminent = currentDate.isDecember,
             ),
@@ -58,7 +73,7 @@ class StatisticsViewModel(
     val uiState: StateFlow<StatisticsUiState> = _uiState.asStateFlow()
 
     init {
-        loadPeriod(StatsPeriod.Year(currentYear), showLoading = true)
+        loadPeriod(initialPeriod, showLoading = true)
         refreshWrappedAvailability()
         observePlayEventUpdates()
     }
@@ -66,6 +81,23 @@ class StatisticsViewModel(
     fun selectPeriod(period: StatsPeriod) {
         if (_uiState.value.selectedPeriod == period && _uiState.value.snapshot != null) return
         loadPeriod(period, showLoading = true)
+    }
+
+    fun stepPeriod(direction: Int) {
+        val next = _uiState.value.selectedPeriod.shiftBy(direction, currentDate) ?: return
+        loadPeriod(next, showLoading = true)
+    }
+
+    fun selectCustomDateRange(
+        startDateIso: String,
+        endDateIso: String,
+    ) {
+        val (start, end) = if (startDateIso <= endDateIso) startDateIso to endDateIso else endDateIso to startDateIso
+        selectPeriod(StatsPeriod.Custom(startDateIso = start, endDateIso = end))
+    }
+
+    fun resetPeriod() {
+        selectPeriod(initialPeriod)
     }
 
     fun selectTimeUnit(unit: StatsTimeUnit) {
@@ -97,16 +129,23 @@ class StatisticsViewModel(
         _uiState.update {
             it.copy(
                 selectedPeriod = period,
+                displayedDateRange = period.resolveDisplayRange(currentDate),
+                canStepBackward = period.canShiftBackward(currentDate),
+                canStepForward = period.canShiftForward(currentDate),
                 isLoading = if (showLoading) true else it.isLoading,
             )
         }
         viewModelScope.launch {
             val snapshot = runCatching { getStatsSnapshotUseCase(period, topLimit = TOP_LIMIT) }.getOrNull()
+            val playCount = snapshot?.playCount ?: 0
+            val isExplicitHistoricalOrCustom =
+                period is StatsPeriod.Custom || (period is StatsPeriod.Year && period.year < currentYear)
             _uiState.update { state ->
                 state.copy(
                     snapshot = snapshot,
                     isLoading = false,
-                    isLowData = (snapshot?.playCount ?: 0) < MIN_STATS_PLAYS,
+                    isEmptyPeriod = isExplicitHistoricalOrCustom && playCount == 0,
+                    isLowData = !isExplicitHistoricalOrCustom && playCount < MIN_STATS_PLAYS,
                 )
             }
             if (snapshot != null) {

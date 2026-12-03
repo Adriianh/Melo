@@ -25,12 +25,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.TableRows
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,7 +46,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,18 +59,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.StatsDateRange
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.TimeBucketStat
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.stats_a11y_next_period
+import com.github.adriianh.melo.resources.stats_a11y_prev_period
+import com.github.adriianh.melo.resources.stats_a11y_select_date_range
 import com.github.adriianh.melo.resources.stats_a11y_show_chart
 import com.github.adriianh.melo.resources.stats_a11y_show_table
+import com.github.adriianh.melo.resources.stats_a11y_time_unit
+import com.github.adriianh.melo.resources.stats_date_all_time
+import com.github.adriianh.melo.resources.stats_empty_period_body
+import com.github.adriianh.melo.resources.stats_empty_period_reset
+import com.github.adriianh.melo.resources.stats_empty_period_title
 import com.github.adriianh.melo.resources.stats_low_data_body
 import com.github.adriianh.melo.resources.stats_low_data_progress
 import com.github.adriianh.melo.resources.stats_low_data_title
+import com.github.adriianh.melo.resources.stats_months_short
 import com.github.adriianh.melo.resources.stats_period_4w
 import com.github.adriianh.melo.resources.stats_period_4w_short
 import com.github.adriianh.melo.resources.stats_period_6m
@@ -91,7 +112,7 @@ internal fun PeriodSelectorBar(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val onAccent = MaterialTheme.colorScheme.onPrimary
+    val backgroundColor = accent.copy(alpha = 0.2f)
 
     Surface(
         modifier = modifier,
@@ -114,7 +135,7 @@ internal fun PeriodSelectorBar(
                             .then(if (compact) Modifier.weight(1f) else Modifier)
                             .heightIn(min = 40.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(if (isSelected) accent else Color.Transparent)
+                            .background(if (isSelected) backgroundColor else Color.Transparent)
                             .clickable(role = Role.Tab) { onSelect(period) }
                             .padding(horizontal = if (compact) 8.dp else 16.dp, vertical = 8.dp),
                 ) {
@@ -122,7 +143,7 @@ internal fun PeriodSelectorBar(
                         text = label,
                         style = MeloType.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) onAccent else MeloColors.textSecondary,
+                        color = if (isSelected) accent else MeloColors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -147,57 +168,243 @@ private fun periodLabel(
     }
 
 @Composable
-internal fun TimeUnitSelectorBar(
+internal fun TimeUnitSelectorDropdown(
     selected: StatsTimeUnit,
-    compact: Boolean,
     onSelect: (StatsTimeUnit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var expanded by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
 
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
-    ) {
-        Row(
-            modifier = Modifier.padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Box(modifier = modifier) {
+        Surface(
+            onClick = { expanded = true },
+            shape = RoundedCornerShape(999.dp),
+            color = MeloColors.surface2.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, MeloColors.border),
         ) {
-            StatsTimeUnit.entries.forEach { unit ->
-                val isSelected = unit == selected
-                val label =
-                    when (unit) {
-                        StatsTimeUnit.AUTO -> stringResource(Res.string.stats_unit_auto)
-                        StatsTimeUnit.MINUTES -> stringResource(Res.string.stats_unit_minutes_short)
-                        StatsTimeUnit.HOURS -> stringResource(Res.string.stats_unit_hours_short)
-                        StatsTimeUnit.DAYS -> stringResource(Res.string.stats_unit_days_short)
+            Row(
+                modifier =
+                    Modifier
+                        .heightIn(min = 32.dp)
+                        .padding(start = 12.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = timeUnitLabel(selected),
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MeloColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(Res.string.stats_a11y_time_unit),
+                    tint = MeloColors.textSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = MeloColors.surface1,
+            border = BorderStroke(1.dp, MeloColors.borderStrong),
+            tonalElevation = 0.dp,
+            shadowElevation = 16.dp,
+            modifier = Modifier.widthIn(min = 148.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                StatsTimeUnit.entries.forEach { unit ->
+                    val isSelected = unit == selected
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) accent.copy(alpha = 0.16f) else Color.Transparent)
+                                .clickable(role = Role.Button) {
+                                    expanded = false
+                                    onSelect(unit)
+                                }.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = timeUnitLabel(unit),
+                            style = MeloType.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) accent else MeloColors.textPrimary,
+                        )
+                        if (isSelected) {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .then(if (compact) Modifier.weight(1f) else Modifier)
-                            .heightIn(min = 34.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (isSelected) accent.copy(alpha = 0.20f) else Color.Transparent)
-                            .clickable(role = Role.Tab) { onSelect(unit) }
-                            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MeloType.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) accent else MeloColors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun timeUnitLabel(unit: StatsTimeUnit): String =
+    when (unit) {
+        StatsTimeUnit.AUTO -> stringResource(Res.string.stats_unit_auto)
+        StatsTimeUnit.MINUTES -> stringResource(Res.string.stats_unit_minutes_short)
+        StatsTimeUnit.HOURS -> stringResource(Res.string.stats_unit_hours_short)
+        StatsTimeUnit.DAYS -> stringResource(Res.string.stats_unit_days_short)
+    }
+
+@Composable
+internal fun DateRangeStepper(
+    range: StatsDateRange?,
+    todayIso: String,
+    isCustom: Boolean,
+    canStepBackward: Boolean,
+    canStepForward: Boolean,
+    onStepBackward: () -> Unit,
+    onStepForward: () -> Unit,
+    onSelectCustomRange: (startDateIso: String, endDateIso: String) -> Unit,
+    onResetPeriod: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var pickerExpanded by remember { mutableStateOf(false) }
+    val shortMonths = stringResource(Res.string.stats_months_short).split(",")
+    val label =
+        if (range != null) {
+            formatDateRangeLabel(range, shortMonths)
+        } else {
+            stringResource(Res.string.stats_date_all_time)
+        }
+    val accent = MaterialTheme.colorScheme.primary
+    val textColor = if (isCustom) accent else MeloColors.textSecondary
+    val disabledTint = MeloColors.textMuted.copy(alpha = 0.35f)
+    val pickerA11y = stringResource(Res.string.stats_a11y_select_date_range)
+
+    Box(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            IconButton(
+                onClick = onStepBackward,
+                enabled = canStepBackward,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChevronLeft,
+                    contentDescription = stringResource(Res.string.stats_a11y_prev_period),
+                    tint = if (canStepBackward) MeloColors.textPrimary else disabledTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Row(
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) { pickerExpanded = true }
+                        .semantics { contentDescription = "$pickerA11y: $label" }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CalendarToday,
+                    contentDescription = null,
+                    tint = if (isCustom) accent else MeloColors.textMuted,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = label,
+                    style = MeloType.labelMedium,
+                    fontWeight = if (isCustom) FontWeight.SemiBold else FontWeight.Medium,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(
+                onClick = onStepForward,
+                enabled = canStepForward,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = stringResource(Res.string.stats_a11y_next_period),
+                    tint = if (canStepForward) MeloColors.textPrimary else disabledTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
+        StatsDateRangePopover(
+            expanded = pickerExpanded,
+            initialRange = range,
+            todayIso = todayIso,
+            onDismiss = { pickerExpanded = false },
+            onReset = {
+                pickerExpanded = false
+                onResetPeriod()
+            },
+            onConfirm = { startDateIso, endDateIso ->
+                pickerExpanded = false
+                onSelectCustomRange(startDateIso, endDateIso)
+            },
+        )
+    }
+}
+
+internal fun formatDateRangeLabel(
+    range: StatsDateRange,
+    shortMonths: List<String>,
+): String {
+    val startParts = parseIsoDateParts(range.startDateIso)
+    val endParts = parseIsoDateParts(range.endDateIso)
+    return when {
+        startParts == null || endParts == null -> "${range.startDateIso} – ${range.endDateIso}"
+        startParts == endParts -> formatDateParts(startParts, shortMonths, includeYear = true)
+        startParts.first == endParts.first ->
+            "${formatDateParts(startParts, shortMonths, includeYear = false)} – " +
+                formatDateParts(endParts, shortMonths, includeYear = true)
+        else ->
+            "${formatDateParts(startParts, shortMonths, includeYear = true)} – " +
+                formatDateParts(endParts, shortMonths, includeYear = true)
+    }
+}
+
+internal fun parseIsoDateParts(isoDate: String): Triple<Int, Int, Int>? {
+    val parts = isoDate.split("-")
+    if (parts.size != 3) return null
+    val year = parts[0].toIntOrNull()
+    val month = parts[1].toIntOrNull()
+    val day = parts[2].toIntOrNull()
+    return if (year != null && month != null && day != null) Triple(year, month, day) else null
+}
+
+private fun formatDateParts(
+    parts: Triple<Int, Int, Int>,
+    shortMonths: List<String>,
+    includeYear: Boolean,
+): String {
+    val (year, month, day) = parts
+    val monthLabel =
+        shortMonths
+            .getOrNull(month - 1)
+            ?.takeIf { it.isNotBlank() }
+            ?: month.toString().padStart(2, '0')
+    return if (includeYear) "$day $monthLabel $year" else "$day $monthLabel"
 }
 
 @Composable
@@ -374,6 +581,7 @@ internal fun StatsChartCard(
     title: String,
     trailingText: String? = null,
     trailingHighlight: Boolean = false,
+    headerAction: (@Composable () -> Unit)? = null,
     showDataTable: Boolean,
     onToggleDataTable: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
@@ -410,24 +618,30 @@ internal fun StatsChartCard(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(4.dp))
-                IconButton(
-                    onClick = onToggleDataTable,
-                    modifier = Modifier.size(44.dp),
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        imageVector = if (showDataTable) Icons.Default.BarChart else Icons.Default.TableRows,
-                        contentDescription =
-                            stringResource(
-                                if (showDataTable) {
-                                    Res.string.stats_a11y_show_chart
-                                } else {
-                                    Res.string.stats_a11y_show_table
-                                },
-                            ),
-                        tint = if (showDataTable) MaterialTheme.colorScheme.primary else MeloColors.textMuted,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    headerAction?.invoke()
+                    IconButton(
+                        onClick = onToggleDataTable,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (showDataTable) Icons.Default.BarChart else Icons.Default.TableRows,
+                            contentDescription =
+                                stringResource(
+                                    if (showDataTable) {
+                                        Res.string.stats_a11y_show_chart
+                                    } else {
+                                        Res.string.stats_a11y_show_table
+                                    },
+                                ),
+                            tint = if (showDataTable) MaterialTheme.colorScheme.primary else MeloColors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -482,6 +696,79 @@ internal fun StatsLowDataCard(
                 style = MeloType.labelMedium,
                 color = MeloColors.textMuted,
             )
+        }
+    }
+}
+
+@Composable
+internal fun StatsEmptyPeriodCard(
+    range: StatsDateRange?,
+    onResetPeriod: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shortMonths = stringResource(Res.string.stats_months_short).split(",")
+    val rangeLabel =
+        if (range != null) {
+            formatDateRangeLabel(range, shortMonths)
+        } else {
+            stringResource(Res.string.stats_date_all_time)
+        }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MeloColors.surface1,
+        border = BorderStroke(1.dp, MeloColors.border),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CalendarToday,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Text(
+                text = stringResource(Res.string.stats_empty_period_title),
+                style = MeloType.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MeloColors.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(Res.string.stats_empty_period_body, rangeLabel),
+                style = MeloType.body,
+                color = MeloColors.textSecondary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Surface(
+                onClick = onResetPeriod,
+                shape = RoundedCornerShape(999.dp),
+                color = accent.copy(alpha = 0.18f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.40f)),
+            ) {
+                Text(
+                    text = stringResource(Res.string.stats_empty_period_reset),
+                    style = MeloType.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                )
+            }
         }
     }
 }
