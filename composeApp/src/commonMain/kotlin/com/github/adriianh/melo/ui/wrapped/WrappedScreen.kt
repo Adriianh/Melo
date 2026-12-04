@@ -210,10 +210,15 @@ internal fun WrappedStoryPager(
     autoAdvanceDisabled: Boolean,
     isExporting: Boolean,
     onClose: () -> Unit,
+    initialPage: Int = 0,
     onShareImage: (WrappedCardTheme, WrappedSummaryConfig) -> Unit = { _, _ -> },
     onSaveImage: (WrappedCardTheme, WrappedSummaryConfig) -> Unit = { _, _ -> },
 ) {
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { WRAPPED_MOBILE_CARD_COUNT })
+    val pagerState =
+        rememberPagerState(
+            initialPage = initialPage.coerceIn(0, WRAPPED_MOBILE_CARD_COUNT - 1),
+            pageCount = { WRAPPED_MOBILE_CARD_COUNT },
+        )
     val coroutineScope = rememberCoroutineScope()
     var isPaused by remember { mutableStateOf(false) }
     var dragDistance by remember { mutableFloatStateOf(0f) }
