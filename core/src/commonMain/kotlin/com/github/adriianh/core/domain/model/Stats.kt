@@ -135,6 +135,78 @@ data class NewVsRepeatArtistsStat(
 data class WeekdayGenreHighlight(
     val weekday: Int,
     val genre: String,
+    val shareFraction: Float = 0f,
+)
+
+enum class ListeningArchetype {
+    WEEKEND_NIGHT_OWL,
+    NIGHT_OWL,
+    EARLY_BIRD,
+    WEEKDAY_COMMUTER,
+    ALL_DAY_EXPLORER,
+    DEEP_LISTENER,
+}
+
+data class WrappedPlaylistStat(
+    val playlistId: String,
+    val name: String,
+    val artworkUrl: String?,
+    val playCount: Int,
+    val totalMs: Long,
+    val shareFraction: Float,
+    val distinctTracksPlayed: Int,
+    val totalPlaylistTracks: Int?,
+    val peakWeekdays: List<Int>,
+)
+
+data class WrappedTopArtistHighlight(
+    val artistId: String,
+    val artistName: String,
+    val artworkUrl: String?,
+    val totalMs: Long,
+    val playCount: Int,
+    val shareFraction: Float,
+    val rankDelta: RankDelta,
+    val longestStreak: StreakStat,
+    val firstPlayedUtc: Long?,
+    val firstTrackTitle: String?,
+    val recordDay: RecordDayStat?,
+    val topTrackTitle: String?,
+    val topTrackPlayCount: Int,
+)
+
+data class WrappedAlbumStat(
+    val albumId: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String?,
+    val playCount: Int,
+    val totalMs: Long,
+    val distinctTracksPlayed: Int,
+    val totalAlbumTracks: Int?,
+    val completionRate: Float,
+)
+
+data class WrappedYearTrackMoment(
+    val trackId: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String?,
+    val localDateIso: String,
+)
+
+data class WrappedLoopRecord(
+    val trackId: String,
+    val title: String,
+    val artist: String,
+    val localDateIso: String,
+    val playCount: Int,
+)
+
+data class WrappedLongestTrack(
+    val title: String,
+    val artist: String,
+    val durationMs: Long,
 )
 
 data class StatsSnapshot(
@@ -181,6 +253,24 @@ data class WrappedSummary(
     val genres: List<GenreStat>,
     val secondaryWeekdayGenre: WeekdayGenreHighlight?,
     val heroArtworkUrl: String?,
+    val topTrackCompletionRate: Float? = null,
+    val topPlaylists: List<WrappedPlaylistStat> = emptyList(),
+    val topArtistHighlight: WrappedTopArtistHighlight? = null,
+    val heatmap: List<HeatmapCell> = emptyList(),
+    val sources: List<SourceStat> = emptyList(),
+    val offlineMs: Long = 0L,
+    val skipRate: Float = 0f,
+    val archetype: ListeningArchetype = ListeningArchetype.DEEP_LISTENER,
+    val topAlbums: List<WrappedAlbumStat> = emptyList(),
+    val newVsRepeatArtists: NewVsRepeatArtistsStat = NewVsRepeatArtistsStat(0, 0),
+    val firstTrackOfYear: WrappedYearTrackMoment? = null,
+    val lastTrackOfYear: WrappedYearTrackMoment? = null,
+    val mostMusicalDay: RecordDayStat? = null,
+    val mostMusicalDayTopTrack: String? = null,
+    val maxSingleDayLoop: WrappedLoopRecord? = null,
+    val avgTrackDurationMs: Long = 0L,
+    val typicalSkipAtMs: Long? = null,
+    val longestCompletedTrack: WrappedLongestTrack? = null,
 )
 
 /** Time range for stats queries. */
