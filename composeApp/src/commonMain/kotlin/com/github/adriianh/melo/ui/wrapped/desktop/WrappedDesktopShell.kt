@@ -210,15 +210,15 @@ internal fun WrappedDesktopShell(
                     label = "desktop-wrapped-step",
                 ) { step ->
                     when (step) {
-                        0 -> WrappedDesktopPortada(summary = summary, reduceMotion = reduceMotion)
-                        1 -> WrappedDesktopCanciones(summary = summary, reduceMotion = reduceMotion)
-                        2 -> WrappedDesktopHoraYGeneros(summary = summary, reduceMotion = reduceMotion)
-                        3 -> WrappedDesktopArtista(summary = summary, reduceMotion = reduceMotion)
-                        4 -> WrappedDesktopHabitos(summary = summary, reduceMotion = reduceMotion)
-                        5 -> WrappedDesktopAlbumes(summary = summary, reduceMotion = reduceMotion)
-                        6 -> WrappedDesktopPrincipioAFin(summary = summary, reduceMotion = reduceMotion)
+                        0 -> WrappedDesktopCoverView(summary = summary, reduceMotion = reduceMotion)
+                        1 -> WrappedDesktopSongsView(summary = summary, reduceMotion = reduceMotion)
+                        2 -> WrappedDesktopPeakHourAndGenresView(summary = summary, reduceMotion = reduceMotion)
+                        3 -> WrappedDesktopTopArtistView(summary = summary, reduceMotion = reduceMotion)
+                        4 -> WrappedDesktopHabitsView(summary = summary, reduceMotion = reduceMotion)
+                        5 -> WrappedDesktopAlbumsView(summary = summary, reduceMotion = reduceMotion)
+                        6 -> WrappedDesktopBookendsView(summary = summary, reduceMotion = reduceMotion)
                         else ->
-                            WrappedDesktopPlaylistsResumen(
+                            WrappedDesktopPlaylistsSummaryView(
                                 summary = summary,
                                 summaryTheme = activeSummaryTheme,
                                 summaryConfig = summaryConfig,

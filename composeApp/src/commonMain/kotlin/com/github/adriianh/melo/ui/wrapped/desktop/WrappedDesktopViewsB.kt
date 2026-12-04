@@ -94,7 +94,7 @@ import kotlin.math.roundToInt
 private const val MS_PER_HOUR = 3_600_000L
 
 @Composable
-internal fun WrappedDesktopHabitos(
+internal fun WrappedDesktopHabitsView(
     summary: WrappedSummary,
     reduceMotion: Boolean = false,
 ) {
@@ -241,7 +241,7 @@ internal fun WrappedDesktopHabitos(
 }
 
 @Composable
-internal fun WrappedDesktopAlbumes(
+internal fun WrappedDesktopAlbumsView(
     summary: WrappedSummary,
     reduceMotion: Boolean = false,
 ) {
@@ -440,7 +440,7 @@ internal fun WrappedDesktopAlbumes(
 }
 
 @Composable
-internal fun WrappedDesktopPrincipioAFin(
+internal fun WrappedDesktopBookendsView(
     summary: WrappedSummary,
     reduceMotion: Boolean = false,
 ) {
@@ -705,7 +705,7 @@ internal fun WrappedDesktopPrincipioAFin(
 }
 
 @Composable
-internal fun WrappedDesktopPlaylistsResumen(
+internal fun WrappedDesktopPlaylistsSummaryView(
     summary: WrappedSummary,
     summaryTheme: WrappedCardTheme,
     summaryConfig: WrappedSummaryConfig,
