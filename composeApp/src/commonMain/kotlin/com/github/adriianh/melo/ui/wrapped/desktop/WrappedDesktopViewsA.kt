@@ -90,7 +90,7 @@ private const val MS_PER_MINUTE = 60_000L
 private const val MS_PER_HOUR = 3_600_000L
 
 @Composable
-internal fun WrappedDesktopPortada(
+internal fun WrappedDesktopCoverView(
     summary: WrappedSummary,
     reduceMotion: Boolean = false,
 ) {
@@ -258,7 +258,7 @@ private fun DesktopStatTile(
 }
 
 @Composable
-internal fun WrappedDesktopCanciones(
+internal fun WrappedDesktopSongsView(
     summary: WrappedSummary,
     reduceMotion: Boolean = false,
 ) {
@@ -418,7 +418,7 @@ internal fun WrappedDesktopCanciones(
 }
 
 @Composable
-internal fun WrappedDesktopHoraYGeneros(
+internal fun WrappedDesktopPeakHourAndGenresView(
     summary: WrappedSummary,
     reduceMotion: Boolean = false,
 ) {
@@ -546,7 +546,7 @@ internal fun WrappedDesktopHoraYGeneros(
 }
 
 @Composable
-internal fun WrappedDesktopArtista(
+internal fun WrappedDesktopTopArtistView(
     summary: WrappedSummary,
     reduceMotion: Boolean = false,
 ) {
