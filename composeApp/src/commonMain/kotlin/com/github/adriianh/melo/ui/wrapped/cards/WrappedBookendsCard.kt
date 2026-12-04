@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
@@ -83,8 +84,9 @@ internal fun WrappedBookendsCard(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .statusBarsPadding()
                     .padding(horizontal = 16.dp)
-                    .padding(top = 84.dp, bottom = 24.dp),
+                    .padding(top = 96.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(

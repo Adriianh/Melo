@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -107,11 +108,11 @@ internal fun WrappedSummaryCard(
                         topAccent = WrappedColors.AccentYellow,
                         bottomAccent = WrappedColors.AccentPink,
                     ),
-                ).padding(horizontal = 16.dp, vertical = 24.dp),
+                ).statusBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 96.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Spacer(modifier = Modifier.height(60.dp))
-
         WrappedSummaryVisualCard(
             summary = summary,
             theme = theme,
