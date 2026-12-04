@@ -7,6 +7,9 @@
 
 package com.github.adriianh.melo.ui.wrapped.cards
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +17,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +60,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -71,10 +80,12 @@ import com.github.adriianh.melo.resources.wrapped_summary_toggle_genre
 import com.github.adriianh.melo.resources.wrapped_summary_toggle_hour
 import com.github.adriianh.melo.resources.wrapped_summary_toggle_minutes
 import com.github.adriianh.melo.resources.wrapped_summary_toggle_songs
+import com.github.adriianh.melo.ui.wrapped.WrappedColors
 import com.github.adriianh.melo.ui.wrapped.WrappedPalette
 import com.github.adriianh.melo.ui.wrapped.WrappedSummaryConfig
 import com.github.adriianh.melo.ui.wrapped.WrappedSummaryPreset
 import com.github.adriianh.melo.util.ColorUtils
+import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
@@ -127,13 +138,19 @@ internal fun WrappedSummaryColorBar(
             }
         }
         Spacer(modifier = Modifier.width(10.dp))
+        val customizeInteraction = remember { MutableInteractionSource() }
+        val customizeHovered by customizeInteraction.collectIsHoveredAsState()
         Row(
             modifier =
                 Modifier
+                    .hoverable(customizeInteraction)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(999.dp))
-                    .clickable(onClick = onOpenCustomizer)
+                    .background(Color.White.copy(alpha = if (customizeHovered) 0.18f else 0.10f))
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = if (customizeHovered) 0.36f else 0.20f),
+                        RoundedCornerShape(999.dp),
+                    ).clickable(onClick = onOpenCustomizer)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -167,26 +184,50 @@ internal fun WrappedSummaryCustomizerSheet(
     onCustomDarkChange: (Boolean) -> Unit,
     onConfigChange: (WrappedSummaryConfig) -> Unit,
     onDismiss: () -> Unit,
+    floating: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enter.animateTo(1f, tween(durationMillis = 220, easing = MeloMotion.EmphasizedDecelerateEasing))
+    }
+    val sheetShape = if (floating) RoundedCornerShape(24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val sheetModifier =
+        if (floating) {
+            Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+        } else {
+            Modifier.fillMaxWidth()
+        }
     Box(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.56f))
+                .background(Color.Black.copy(alpha = 0.56f * enter.value))
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { onDismiss() })
-                },
-        contentAlignment = Alignment.BottomCenter,
+                }.then(if (floating) Modifier.padding(24.dp) else Modifier),
+        contentAlignment = if (floating) Alignment.Center else Alignment.BottomCenter,
     ) {
         Surface(
-            color = Color(0xFF1C1C22),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            color = WrappedColors.SurfaceDialog,
+            shape = sheetShape,
+            border = if (floating) BorderStroke(1.dp, WrappedColors.BorderDialog) else null,
             tonalElevation = 6.dp,
             modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .pointerInput(Unit) {
+                sheetModifier
+                    .graphicsLayer {
+                        val t = enter.value
+                        alpha = t
+                        if (floating) {
+                            val s = 0.95f + 0.05f * t
+                            scaleX = s
+                            scaleY = s
+                        } else {
+                            translationY = (1f - t) * 48f
+                        }
+                    }.pointerInput(Unit) {
                         detectTapGestures(onTap = {})
                     },
         ) {

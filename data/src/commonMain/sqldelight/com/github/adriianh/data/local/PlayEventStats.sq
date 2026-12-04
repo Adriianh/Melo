@@ -249,3 +249,118 @@ ORDER BY total_ms DESC;
 
 selectPlayEventCount:
 SELECT COUNT(*) FROM play_event;
+
+selectFirstTrackOfYear:
+SELECT
+    track_id,
+    track_title,
+    artist_name,
+    artwork_url,
+    strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS local_day
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+ORDER BY started_at_utc ASC
+LIMIT 1;
+
+selectLastTrackOfYear:
+SELECT
+    track_id,
+    track_title,
+    artist_name,
+    artwork_url,
+    strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS local_day
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+ORDER BY started_at_utc DESC
+LIMIT 1;
+
+selectMostMusicalDay:
+SELECT
+    strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS local_day,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY local_day
+ORDER BY total_ms DESC, play_count DESC, local_day DESC
+LIMIT 1;
+
+selectTopTrackOnLocalDay:
+SELECT
+    MAX(track_title) AS track_title,
+    COUNT(*) AS play_count,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') = :localDay
+GROUP BY track_id
+ORDER BY total_ms DESC, play_count DESC
+LIMIT 1;
+
+selectMaxSingleDayLoop:
+SELECT
+    track_id,
+    MAX(track_title) AS track_title,
+    MAX(artist_name) AS artist_name,
+    strftime('%Y-%m-%d', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS local_day,
+    COUNT(*) AS play_count
+FROM play_event
+WHERE counted = 1
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY local_day, track_id
+ORDER BY play_count DESC, COALESCE(SUM(ms_played), 0) DESC, local_day DESC
+LIMIT 1;
+
+selectTrackDurationAndSkipAverages:
+SELECT
+    AVG(CASE WHEN counted = 1 AND track_duration_ms > 0 THEN track_duration_ms END) AS avg_track_duration_ms,
+    AVG(CASE WHEN skipped_at_ms IS NOT NULL AND skipped_at_ms > 0 THEN skipped_at_ms END) AS avg_skipped_at_ms
+FROM play_event
+WHERE started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear);
+
+selectLongestCompletedTrack:
+SELECT
+    track_title,
+    artist_name,
+    track_duration_ms
+FROM play_event
+WHERE (completed = 1 OR (counted = 1 AND track_duration_ms > 0 AND ms_played * 100 >= track_duration_ms * 85))
+  AND track_duration_ms > 0
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+ORDER BY track_duration_ms DESC
+LIMIT 1;
+
+selectLocalPlaylistTrackCount:
+SELECT COUNT(*)
+FROM playlist_tracks
+WHERE playlist_id = :localPlaylistId;
+
+selectWeekdayTotals:
+SELECT
+    (CAST(strftime('%w', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) + 6) % 7 AS weekday,
+    COALESCE(SUM(ms_played), 0) AS total_ms
+FROM play_event
+WHERE counted = 1
+  AND genre IS NOT NULL
+  AND genre != ''
+  AND started_at_utc >= :startUtcMs
+  AND started_at_utc < :endUtcMs
+  AND (:filterYear = 0 OR CAST(strftime('%Y', (started_at_utc + tz_offset_minutes * 60000) / 1000, 'unixepoch') AS INTEGER) = :filterYear)
+GROUP BY weekday;

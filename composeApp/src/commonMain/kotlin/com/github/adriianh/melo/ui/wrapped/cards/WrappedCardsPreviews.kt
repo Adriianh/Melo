@@ -168,7 +168,6 @@ private fun WrappedGenresCardPreview() {
     Box(modifier = Modifier.fillMaxSize()) {
         WrappedGenresCard(
             summary = sampleWrappedSummary,
-            theme = samplePalette.genres,
             reduceMotion = true,
         )
     }

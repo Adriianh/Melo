@@ -17,7 +17,6 @@ import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.TimeBucketStat
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.TrackStat
-import com.github.adriianh.core.domain.model.WeekdayGenreHighlight
 import com.github.adriianh.core.domain.model.WrappedSummary
 import com.github.adriianh.core.domain.repository.StatsRepository
 import com.github.adriianh.core.util.MeloDispatchers
@@ -279,51 +278,41 @@ class StatsRepositoryImpl(
         val snapshot = getStatsSnapshot(period = StatsPeriod.Year(year), topLimit = WRAPPED_TOP_LIMIT)
         if (snapshot.playCount < MIN_WRAPPED_PLAYS) return null
 
-        val bounds = resolvePeriodBounds(StatsPeriod.Year(year), clock, timeZoneProvider())
-        val topGenre = snapshot.genres.firstOrNull { !it.isOther }?.genre
-        val secondaryWeekdayGenre =
-            withContext(MeloDispatchers.IO) {
-                queries
-                    .selectGenreByWeekday(bounds.startUtcMs, bounds.endUtcMs, bounds.filterYear)
-                    .executeAsList()
-                    .firstOrNull { row ->
-                        val genreName = row.genre
-                        genreName.isNotBlank() && !genreName.equals(topGenre, ignoreCase = true)
-                    }?.let { row ->
-                        WeekdayGenreHighlight(
-                            weekday = row.weekday.toInt(),
-                            genre = row.genre,
-                        )
-                    }
-            }
-        val peakMonth = snapshot.timeByMonth.maxByOrNull { it.totalMs }
-        val heroArtworkUrl =
-            snapshot.topTracksByPlays
-                .firstOrNull()
-                ?.track
-                ?.artworkUrl
-                ?: snapshot.topArtistsByMinutes
-                    .firstOrNull()
-                    ?.artworkUrl
+        val tz = timeZoneProvider()
+        val bounds = resolvePeriodBounds(StatsPeriod.Year(year), clock, tz)
+        val previousYearBounds = resolvePeriodBounds(StatsPeriod.Year(year - 1), clock, tz)
 
-        return WrappedSummary(
-            year = year,
-            totalMs = snapshot.totalMs,
-            playCount = snapshot.playCount,
-            distinctTracks = snapshot.distinctTracks,
-            distinctArtists = snapshot.distinctArtists,
-            peakMonthKey = peakMonth?.bucketKey,
-            peakMonthMs = peakMonth?.totalMs ?: 0L,
-            monthlyTotalsMs = buildMonthlyTotals(year, snapshot.timeByMonth),
-            topTracks = snapshot.topTracksByPlays.take(WRAPPED_TOP_LIMIT),
-            topArtists = snapshot.topArtistsByMinutes.take(WRAPPED_TOP_LIMIT),
-            hourlyDistribution = snapshot.hourlyDistribution,
-            peakHour = snapshot.peakHour ?: 0,
-            peakHourShareFraction = snapshot.peakHourShareFraction,
-            genres = snapshot.genres,
-            secondaryWeekdayGenre = secondaryWeekdayGenre,
-            heroArtworkUrl = heroArtworkUrl,
-        )
+        val rawSummary =
+            withContext(MeloDispatchers.IO) {
+                assembleWrappedSummary(
+                    year = year,
+                    snapshot = snapshot,
+                    bounds = bounds,
+                    previousYearBounds = previousYearBounds,
+                    statsQueries = queries,
+                    rankingQueries = rankingQueries,
+                )
+            }
+
+        val highlight = rawSummary.topArtistHighlight
+        val resolver = artistAvatarResolver
+        val resolvedAvatar =
+            if (highlight != null && resolver != null) {
+                runCatching { resolver.invoke(highlight.artistName) }.getOrNull()
+            } else {
+                null
+            }
+        return if (highlight != null && !resolvedAvatar.isNullOrBlank()) {
+            rawSummary.copy(
+                topArtistHighlight = highlight.copy(artworkUrl = resolvedAvatar),
+                topArtists =
+                    rawSummary.topArtists.mapIndexed { index, artist ->
+                        if (index == 0) artist.copy(artworkUrl = resolvedAvatar) else artist
+                    },
+            )
+        } else {
+            rawSummary
+        }
     }
 
     private enum class BucketKind { MONTH, WEEK, DAY }
