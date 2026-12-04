@@ -62,12 +62,14 @@ import com.github.adriianh.melo.resources.wrapped_summary_save_action
 import com.github.adriianh.melo.resources.wrapped_summary_share_action
 import com.github.adriianh.melo.resources.wrapped_summary_songs_header
 import com.github.adriianh.melo.ui.stats.charts.statsChartPalette
-import com.github.adriianh.melo.ui.stats.formatGroupedInt
 import com.github.adriianh.melo.ui.stats.formatHour12
 import com.github.adriianh.melo.ui.wrapped.WrappedCardTheme
+import com.github.adriianh.melo.ui.wrapped.WrappedColors
 import com.github.adriianh.melo.ui.wrapped.WrappedPalette
 import com.github.adriianh.melo.ui.wrapped.WrappedSummaryConfig
 import com.github.adriianh.melo.ui.wrapped.WrappedSummaryPreset
+import com.github.adriianh.melo.ui.wrapped.formatSpaceGroupedInt
+import com.github.adriianh.melo.ui.wrapped.wrappedMobileBackgroundBrush
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -100,11 +102,15 @@ internal fun WrappedSummaryCard(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color(0xFF141416))
-                .padding(horizontal = 24.dp, vertical = 24.dp),
+                .background(
+                    wrappedMobileBackgroundBrush(
+                        topAccent = WrappedColors.AccentYellow,
+                        bottomAccent = WrappedColors.AccentPink,
+                    ),
+                ).padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Spacer(modifier = Modifier.height(58.dp))
+        Spacer(modifier = Modifier.height(60.dp))
 
         WrappedSummaryVisualCard(
             summary = summary,
@@ -142,16 +148,16 @@ internal fun WrappedSummaryCard(
                     shape = RoundedCornerShape(999.dp),
                     colors =
                         ButtonDefaults.buttonColors(
-                            containerColor = theme.gradientTop,
-                            contentColor = theme.onSurface,
+                            containerColor = WrappedColors.AccentYellow,
+                            contentColor = WrappedColors.OnAccent,
                         ),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
                     if (isExporting) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = theme.onSurface,
+                            color = WrappedColors.OnAccent,
                         )
                     } else {
                         Icon(
@@ -161,17 +167,21 @@ internal fun WrappedSummaryCard(
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = shareLabel, style = MeloType.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(text = shareLabel, style = MeloType.body, fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     onClick = onSaveImage,
                     enabled = !isExporting,
                     shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    border = BorderStroke(1.dp, WrappedColors.BorderDialog),
+                    colors =
+                        ButtonDefaults.outlinedButtonColors(
+                            containerColor = WrappedColors.SurfaceCard,
+                            contentColor = WrappedColors.TextPrimary,
+                        ),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Text(text = saveLabel, style = MeloType.titleSmall, fontWeight = FontWeight.Medium)
+                    Text(text = saveLabel, style = MeloType.body, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -203,7 +213,7 @@ internal fun WrappedSummaryVisualCard(
     val palette = remember(theme.accent) { statsChartPalette(theme.accent) }
     val topTrack = summary.topTracks.firstOrNull()
 
-    val formattedMinutes = formatGroupedInt(totalMinutes)
+    val formattedMinutes = formatSpaceGroupedInt(totalMinutes)
     val cardDescription =
         "$badge. $minutesHeader: $formattedMinutes. $genreHeader: $topGenre. $hourHeader: $peakHour."
     val posterShape = RoundedCornerShape(26.dp)
@@ -352,7 +362,7 @@ internal fun WrappedSummaryVisualCard(
                     if (config.showMinutes) {
                         SummaryMetricColumn(
                             label = minutesHeader,
-                            value = formatGroupedInt(totalMinutes),
+                            value = formatSpaceGroupedInt(totalMinutes),
                             theme = theme,
                         )
                     }
