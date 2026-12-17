@@ -38,12 +38,17 @@ actual val platformModule: Module =
         single(named("configDirPath")) { androidContext().filesDir.absolutePath }
 
         single<AudioProvider> {
-            val pipedProvider = PipedAudioProvider(apiClient = get())
+            val ytDlpProvider = YtDlpAudioProvider(context = androidContext())
+            val pipedProvider =
+                PipedAudioProvider(
+                    apiClient = get(),
+                    fallback = ytDlpProvider,
+                )
             InnerTubeAudioProvider(
                 configDirPath = get(named("configDirPath")),
                 fallback = pipedProvider,
                 settingsRepository = get(),
-                ageGateProvider = YtDlpAudioProvider(context = androidContext()),
+                ageGateProvider = ytDlpProvider,
             )
         }
 
