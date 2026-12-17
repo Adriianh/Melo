@@ -1523,4 +1523,7 @@
     <string name="stats_strip_rank_albums">#%1$d in your albums</string>
     <string name="stats_strip_rank_playlists">#%1$d in playlists</string>
     <string name="stats_detail_action_view_in_ranking">View in ranking</string>
+    <string name="playback_age_restricted_sign_in">“%1$s” requires signing in due to age restriction</string>
+    <string name="playback_age_restricted_skipped">“%1$s” requires signing in due to age restriction (skipping)</string>
+    <string name="playback_age_restricted_action_sign_in">Sign in</string>
 </resources>
