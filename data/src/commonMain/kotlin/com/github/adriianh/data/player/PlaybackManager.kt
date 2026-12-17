@@ -454,8 +454,13 @@ class PlaybackManagerImpl(
             try {
                 streamResolver.resolve(track)
             } catch (_: AgeRestrictedException) {
-                emitPlaybackError("Track is age-restricted (sign-in required), skipping...")
-                skipCurrentQueueTrack()
+                val hasNext = queueController.current.hasNext
+                emitPlaybackEvent(PlaybackEvent.AgeRestricted(track, skippedToNext = hasNext))
+                if (hasNext) {
+                    skipCurrentQueueTrack()
+                } else {
+                    parkPlayback(track)
+                }
                 return
             }
 
