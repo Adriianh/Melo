@@ -170,7 +170,7 @@ class PlaybackManagerImpl(
                 val loadError = state.error
                 when {
                     loadError != null -> {
-                        if (trackId != null) streamResolver.invalidate(trackId)
+                        state.currentTrack?.let { streamResolver.invalidate(it) }
                         recovery.handlePlayerError(trackId, state.progressMs, loadError, recoveryCallbacks)
                     }
 

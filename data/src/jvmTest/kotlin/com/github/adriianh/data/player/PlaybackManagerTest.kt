@@ -36,7 +36,10 @@ class PlaybackManagerTest {
         mockk<MeloPlayer>(relaxed = true) {
             every { state } returns meloPlayerState
         }
-    private val getStreamUseCase = mockk<GetStreamUseCase>()
+    private val getStreamUseCase =
+        mockk<GetStreamUseCase> {
+            coEvery { invalidateStreamUrl(any()) } returns Unit
+        }
 
     private fun managerScope() = TestScope(StandardTestDispatcher())
 
