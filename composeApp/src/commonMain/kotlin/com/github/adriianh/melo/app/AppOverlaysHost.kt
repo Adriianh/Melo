@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -26,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.update.AppRelease
+import com.github.adriianh.core.domain.player.PlaybackEvent
+import com.github.adriianh.core.domain.player.PlaybackManager
 import com.github.adriianh.core.domain.repository.OfflineRepository
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.domain.usecase.stats.ClearListeningHistoryUseCase
@@ -35,10 +40,14 @@ import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.merge_review_appended_snackbar
 import com.github.adriianh.melo.resources.merge_review_created_snackbar
 import com.github.adriianh.melo.resources.merge_review_skipped_local_suffix
+import com.github.adriianh.melo.resources.playback_age_restricted_action_sign_in
+import com.github.adriianh.melo.resources.playback_age_restricted_sign_in
+import com.github.adriianh.melo.resources.playback_age_restricted_skipped
 import com.github.adriianh.melo.ui.SidebarUiState
 import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarHost
 import com.github.adriianh.melo.ui.dock.LocalDockInsets
+import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.login.LoginDialog
 import com.github.adriianh.melo.ui.login.LoginViewModel
@@ -146,11 +155,52 @@ internal fun AppOverlaysHost(
         )
     }
 
+    PlaybackEventFeedbackEffect(appState = appState)
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter,
     ) {
         MeloSnackbarHost(state = appState.snackbarState)
+    }
+}
+
+@Composable
+private fun PlaybackEventFeedbackEffect(appState: AppState) {
+    val playbackManager: PlaybackManager = koinInject()
+    val accent = MaterialTheme.colorScheme.primary
+
+    LaunchedEffect(playbackManager) {
+        playbackManager.events.collect { event ->
+            when (event) {
+                is PlaybackEvent.AgeRestricted -> {
+                    val msgRes =
+                        if (event.skippedToNext) {
+                            Res.string.playback_age_restricted_skipped
+                        } else {
+                            Res.string.playback_age_restricted_sign_in
+                        }
+                    appState.snackbarState.show(
+                        msg = UiText.Resource(msgRes, listOf(event.track.title)),
+                        vector = Icons.Default.Lock,
+                        action = UiText.Resource(Res.string.playback_age_restricted_action_sign_in),
+                        actionColor = accent,
+                        onAction = { appState.showLoginDialog = true },
+                    )
+                }
+
+                is PlaybackEvent.Error -> {
+                    if (event.message.isNotBlank()) {
+                        appState.snackbarState.show(
+                            msg = event.message,
+                            vector = Icons.Default.ErrorOutline,
+                        )
+                    }
+                }
+
+                is PlaybackEvent.TrackStarted -> Unit
+            }
+        }
     }
 }
 

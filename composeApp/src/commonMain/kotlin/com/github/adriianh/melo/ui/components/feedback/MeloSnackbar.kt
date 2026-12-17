@@ -107,7 +107,8 @@ fun MeloSnackbarHost(
 
     LaunchedEffect(state.showCount.value, state.isVisible.value) {
         if (state.isVisible.value) {
-            delay(3500.milliseconds)
+            val durationMs = if (state.actionLabel.value != null) 5500 else 3500
+            delay(durationMs.milliseconds)
             state.dismiss()
         }
     }
