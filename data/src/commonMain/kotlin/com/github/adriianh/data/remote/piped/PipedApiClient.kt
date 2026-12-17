@@ -10,7 +10,9 @@ import io.ktor.client.request.parameter
 import io.ktor.utils.io.CancellationException
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 class PipedApiClient(
@@ -19,6 +21,7 @@ class PipedApiClient(
     companion object {
         private const val STREAM_INSTANCE_TIMEOUT_MS = 4_000L
         private const val MAX_STREAM_FALLBACK_INSTANCES = 3
+        private const val STREAM_COOLDOWN_MS = 5 * 60 * 1000L
         private val PARENS_RE = Regex("""\s*\(.*?\)""")
         private val BRACKETS_RE = Regex("""\s*\[.*?]""")
         private val NON_ALNUM_RE = Regex("[^a-z0-9 ]")
@@ -38,6 +41,9 @@ class PipedApiClient(
 
     private val instanceOrder = initialInstances.toMutableList()
     private val instanceLock = kotlinx.coroutines.sync.Mutex()
+
+    @Volatile
+    private var streamCooldownUntilMs: Long = 0L
 
     private suspend fun currentInstances(): List<String> = instanceLock.withLock { instanceOrder.toList() }
 
@@ -106,6 +112,10 @@ class PipedApiClient(
     }
 
     suspend fun getStreamUrl(videoId: String): String? {
+        if (Clock.System.now().toEpochMilliseconds() < streamCooldownUntilMs) {
+            return null
+        }
+        var resolvedUrl: String? = null
         for (baseUrl in currentInstances().take(MAX_STREAM_FALLBACK_INSTANCES)) {
             try {
                 val url =
@@ -122,15 +132,20 @@ class PipedApiClient(
                         }
                     }
                 if (url != null) {
+                    streamCooldownUntilMs = 0L
                     promoteInstance(baseUrl)
-                    return url
+                    resolvedUrl = url
+                    break
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
             }
         }
-        return null
+        if (resolvedUrl == null) {
+            streamCooldownUntilMs = Clock.System.now().toEpochMilliseconds() + STREAM_COOLDOWN_MS
+        }
+        return resolvedUrl
     }
 
     suspend fun getTrackDetails(videoId: String): Track? {
