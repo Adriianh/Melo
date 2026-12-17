@@ -4,6 +4,7 @@ import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.TimeUnit
 import java.util.logging.Logger
 
 /**
@@ -15,19 +16,31 @@ import java.util.logging.Logger
  *   3. Download from GitHub releases and store in ~/.config/melo/yt-dlp
  */
 object YtDlpBootstrap {
-
     private val log = Logger.getLogger("Melo.YtDlpBootstrap")
 
+    private const val PROBE_TIMEOUT_SECONDS = 10L
+    private const val DOWNLOAD_CONNECT_TIMEOUT_MS = 10_000
+    private const val DOWNLOAD_READ_TIMEOUT_MS = 30_000
+
     private val meloConfigDir: File by lazy {
-        val os = System.getProperty("os.name").lowercase()
-        if (os.contains("win")) {
+        if (isWindows()) {
             File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "Melo")
         } else {
             File(System.getProperty("user.home"), ".config/melo")
         }
     }
 
-    private val bundledBin: File get() = File(meloConfigDir, "yt-dlp")
+    internal fun bundledBinaryName(osName: String = System.getProperty("os.name").orEmpty()): String =
+        if (osName.lowercase().contains("win")) "yt-dlp.exe" else "yt-dlp"
+
+    private val bundledBin: File get() = File(meloConfigDir, bundledBinaryName())
+
+    private fun isWindows(): Boolean =
+        System
+            .getProperty("os.name")
+            .orEmpty()
+            .lowercase()
+            .contains("win")
 
     /**
      * Returns the path to a working yt-dlp binary.
@@ -43,32 +56,37 @@ object YtDlpBootstrap {
         return download()
     }
 
-    /**
-     * Returns true if yt-dlp is available on the system PATH (no download needed).
-     */
-    fun isAvailableOnSystem(): Boolean = systemBinary() != null
-
     private fun systemBinary(): String? {
-        val candidates = listOf(
-            "yt-dlp",
-            "/usr/local/bin/yt-dlp",
-            "/usr/bin/yt-dlp",
-            "/opt/homebrew/bin/yt-dlp",
-        )
+        val candidates =
+            if (isWindows()) {
+                listOf("yt-dlp.exe", "yt-dlp")
+            } else {
+                listOf(
+                    "yt-dlp",
+                    "/usr/local/bin/yt-dlp",
+                    "/usr/bin/yt-dlp",
+                    "/opt/homebrew/bin/yt-dlp",
+                )
+            }
         return candidates.firstOrNull { probe(it) }
     }
 
-    private fun probe(bin: String): Boolean {
-        return try {
-            val p = ProcessBuilder(bin, "--version")
-                .redirectErrorStream(true)
-                .start()
-            p.waitFor()
-            p.exitValue() == 0
+    private fun probe(bin: String): Boolean =
+        try {
+            val p =
+                ProcessBuilder(bin, "--version")
+                    .redirectErrorStream(true)
+                    .start()
+            val finished = p.waitFor(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            if (!finished) {
+                p.destroyForcibly()
+                false
+            } else {
+                p.exitValue() == 0
+            }
         } catch (_: Exception) {
             false
         }
-    }
 
     private fun download(): String {
         meloConfigDir.mkdirs()
@@ -76,12 +94,13 @@ object YtDlpBootstrap {
         val os = System.getProperty("os.name").lowercase()
         val arch = System.getProperty("os.arch").lowercase()
 
-        val assetName = when {
-            os.contains("win") -> "yt-dlp.exe"
-            os.contains("mac") && arch.contains("arm") -> "yt-dlp_macos_arm"
-            os.contains("mac") -> "yt-dlp_macos"
-            else -> "yt-dlp"
-        }
+        val assetName =
+            when {
+                os.contains("win") -> "yt-dlp.exe"
+                os.contains("mac") && arch.contains("arm") -> "yt-dlp_macos_arm"
+                os.contains("mac") -> "yt-dlp_macos"
+                else -> "yt-dlp"
+            }
 
         val downloadUrl =
             "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$assetName"
@@ -89,22 +108,25 @@ object YtDlpBootstrap {
         log.fine("yt-dlp not found — downloading from $downloadUrl …")
 
         try {
-            URI(downloadUrl).toURL().openStream().use { input ->
+            val connection = URI(downloadUrl).toURL().openConnection()
+            connection.connectTimeout = DOWNLOAD_CONNECT_TIMEOUT_MS
+            connection.readTimeout = DOWNLOAD_READ_TIMEOUT_MS
+            connection.getInputStream().use { input ->
                 Files.copy(input, bundledBin.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
             bundledBin.setExecutable(true)
         } catch (e: Exception) {
             throw IllegalStateException(
                 "Could not download yt-dlp from $downloadUrl.\n" +
-                "Please install it manually: https://github.com/yt-dlp/yt-dlp#installation",
-                e
+                    "Please install it manually: https://github.com/yt-dlp/yt-dlp#installation",
+                e,
             )
         }
 
         if (!probe(bundledBin.absolutePath)) {
             throw IllegalStateException(
                 "Downloaded yt-dlp but it does not appear to work on this system.\n" +
-                "Please install it manually: https://github.com/yt-dlp/yt-dlp#installation"
+                    "Please install it manually: https://github.com/yt-dlp/yt-dlp#installation",
             )
         }
 
@@ -112,4 +134,3 @@ object YtDlpBootstrap {
         return bundledBin.absolutePath
     }
 }
-

@@ -6,6 +6,8 @@ import com.github.adriianh.innertube.YouTube
 import com.github.adriianh.innertube.utils.parseCookieString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -44,6 +46,7 @@ class YtDlpAudioProvider(
         const val STREAM_TIMEOUT_MS = 45_000L
         const val AGE_GATE_TIMEOUT_MS = 150_000L
         const val DOWNLOAD_TIMEOUT_MS = 30 * 60_000L
+        const val PROCESS_POLL_INTERVAL_MS = 100L
     }
 
     private val ytDlpBin: String by lazy { YtDlpBootstrap.resolve() }
@@ -305,7 +308,7 @@ class YtDlpAudioProvider(
      * Older yt-dlp releases do not know `--js-runtimes`; in that case the command
      * is retried without it so playback and downloads keep working.
      */
-    private fun runYtDlp(
+    private suspend fun runYtDlp(
         timeoutMs: Long,
         args: List<String>,
     ): String? {
@@ -323,14 +326,16 @@ class YtDlpAudioProvider(
         return filterIndexed { i, _ -> i != index && i != index + 1 }
     }
 
-    private fun runYtDlpOnce(
+    private suspend fun runYtDlpOnce(
         timeoutMs: Long,
         args: List<String>,
     ): String? {
         val process =
-            ProcessBuilder(listOf(ytDlpBin) + args)
-                .redirectErrorStream(true)
-                .start()
+            withContext(Dispatchers.IO) {
+                ProcessBuilder(listOf(ytDlpBin) + args)
+                    .redirectErrorStream(true)
+                    .start()
+            }
         val output = StringBuffer()
         val drain =
             Thread {
@@ -344,16 +349,36 @@ class YtDlpAudioProvider(
         drain.isDaemon = true
         drain.start()
 
-        val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-        if (!finished) {
-            process.destroy()
-            if (!process.waitFor(2, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
+        val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        try {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime())
+                if (remainingMs <= 0L) {
+                    return null
+                }
+                val stepMs = minOf(PROCESS_POLL_INTERVAL_MS, remainingMs)
+                if (withContext(Dispatchers.IO) {
+                        process.waitFor(stepMs, TimeUnit.MILLISECONDS)
+                    }) {
+                    withContext(Dispatchers.IO) {
+                        drain.join(2_000)
+                    }
+                    return output.toString()
+                }
             }
-            drain.join(1_000)
-            return null
+        } finally {
+            if (process.isAlive) {
+                process.destroy()
+                if (!withContext(Dispatchers.IO) {
+                        process.waitFor(2, TimeUnit.SECONDS)
+                    }) {
+                    process.destroyForcibly()
+                }
+                withContext(Dispatchers.IO) {
+                    drain.join(1_000)
+                }
+            }
         }
-        drain.join(2_000)
-        return output.toString()
     }
 }
