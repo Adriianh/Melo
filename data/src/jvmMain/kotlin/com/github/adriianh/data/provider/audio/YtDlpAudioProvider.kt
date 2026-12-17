@@ -50,7 +50,11 @@ class YtDlpAudioProvider(
     }
 
     private val ytDlpBin: String by lazy { YtDlpBootstrap.resolve() }
-    private val jsRuntime: Pair<String, String>? by lazy { QuickJsBootstrap.resolvePreferredRuntime() }
+    private val jsRuntimeArg: String? by lazy {
+        QuickJsBootstrap.resolvePreferredRuntime()?.let { (name, path) ->
+            if (path.isNullOrBlank()) name else "$name:$path"
+        }
+    }
     private val streamUrlCache = ConcurrentHashMap<String, String>()
     private val sourceIdCache = ConcurrentHashMap<String, String>()
     private val processMutex = Mutex()
@@ -149,7 +153,7 @@ class YtDlpAudioProvider(
                 // over QuickJS and persist the solver cache across invocations.
                 args += listOf("--extractor-args", "youtube:player-client=tv,web,android")
                 args += listOf("--cache-dir", QuickJsBootstrap.ytDlpCacheDir.absolutePath)
-                jsRuntime?.let { (name, path) -> args += listOf("--js-runtimes", "$name:$path") }
+                jsRuntimeArg?.let { args += listOf("--js-runtimes", it) }
             } else {
                 args += listOf("--extractor-args", "youtube:player-client=tv,ios,web,android")
             }
@@ -243,7 +247,7 @@ class YtDlpAudioProvider(
                     if (cookieFile != null) {
                         args.addAll(0, listOf("--cookies", cookieFile.absolutePath))
                     }
-                    jsRuntime?.let { (name, path) -> args.addAll(0, listOf("--js-runtimes", "$name:$path")) }
+                    jsRuntimeArg?.let { args.addAll(0, listOf("--js-runtimes", it)) }
                     runYtDlp(DOWNLOAD_TIMEOUT_MS, args)
                 } finally {
                     cookieFile?.delete()

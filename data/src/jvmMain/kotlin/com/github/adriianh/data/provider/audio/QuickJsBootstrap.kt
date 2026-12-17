@@ -46,22 +46,23 @@ object QuickJsBootstrap {
     private var resolutionAttempted = false
 
     @Volatile
-    private var preferredRuntime: Pair<String, String>? = null
+    private var preferredRuntime: Pair<String, String?>? = null
 
     @Volatile
     private var preferredRuntimeAttempted = false
 
     /**
-     * Returns the best available JavaScript runtime `(name, executable)` for yt-dlp's EJS
-     * challenge solver. Prefers JIT runtimes (`deno`, `node`, `bun`) on the system PATH
-     * (~1-2 s) over the bundled QuickJS interpreter (~30-45 s).
+     * Returns the best available JavaScript runtime `(name, optionalAbsolutePath)` for
+     * yt-dlp's EJS challenge solver. Prefers JIT runtimes (`deno`, `node`, `bun`) on the
+     * system PATH (~1-2 s, path = null so yt-dlp resolves via PATH) over the bundled
+     * QuickJS interpreter (~30-45 s, with explicit path).
      */
     @Synchronized
-    fun resolvePreferredRuntime(): Pair<String, String>? {
+    fun resolvePreferredRuntime(): Pair<String, String?>? {
         if (preferredRuntimeAttempted) return preferredRuntime
         preferredRuntimeAttempted = true
         preferredRuntime =
-            systemJitRuntime()
+            systemJitRuntime()?.let { it to null }
                 ?: resolve()?.let { "quickjs" to it }
         return preferredRuntime
     }
@@ -84,7 +85,7 @@ object QuickJsBootstrap {
 
     private fun systemBinary(): String? = listOf("qjs", "quickjs").firstOrNull { probe(it) }
 
-    private fun systemJitRuntime(): Pair<String, String>? {
+    private fun systemJitRuntime(): String? {
         val candidates =
             if (isWindows()) {
                 listOf(
@@ -102,7 +103,7 @@ object QuickJsBootstrap {
                     "bun" to "bun",
                 )
             }
-        return candidates.firstOrNull { (_, bin) -> probeVersion(bin) }
+        return candidates.firstOrNull { (_, bin) -> probeVersion(bin) }?.first
     }
 
     private fun probeVersion(bin: String): Boolean =
