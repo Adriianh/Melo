@@ -147,16 +147,14 @@ class YtDlpAudioProvider(
             if (cookieFile != null) {
                 args += listOf("--cookies", cookieFile.absolutePath)
             }
-            if (ageRestricted) {
-                // Age-gated videos need yt-dlp's EJS challenge solver, which only
-                // works with a JavaScript runtime. Prefer JIT runtimes (deno/node/bun)
-                // over QuickJS and persist the solver cache across invocations.
-                args += listOf("--extractor-args", "youtube:player-client=tv,web,android")
-                args += listOf("--cache-dir", QuickJsBootstrap.ytDlpCacheDir.absolutePath)
-                jsRuntimeArg?.let { args += listOf("--js-runtimes", it) }
-            } else {
-                args += listOf("--extractor-args", "youtube:player-client=tv,ios,web,android")
-            }
+            // Use mweb/web clients with yt-dlp's EJS challenge solver and persistent cache.
+            // Avoids YouTube's tv DRM experiment (yt-dlp#12563) and android SABR-only streams
+            // (yt-dlp#12482) that break playback when tv/android are prioritized.
+            val playerClients = if (ageRestricted) "mweb,web,tv" else "mweb,web"
+            args += listOf("--extractor-args", "youtube:player-client=$playerClients")
+            args += listOf("--cache-dir", QuickJsBootstrap.ytDlpCacheDir.absolutePath)
+            args += listOf("--remote-components", "ejs:github")
+            jsRuntimeArg?.let { args += listOf("--js-runtimes", it) }
             args +=
                 listOf(
                     "-f",
@@ -221,7 +219,11 @@ class YtDlpAudioProvider(
                         "--no-check-certificates",
                         "--ignore-config",
                         "--extractor-args",
-                        "youtube:player-client=ios,web,android",
+                        "youtube:player-client=mweb,web",
+                        "--cache-dir",
+                        QuickJsBootstrap.ytDlpCacheDir.absolutePath,
+                        "--remote-components",
+                        "ejs:github",
                         "-x",
                         "-f",
                         formatArg,
@@ -230,6 +232,7 @@ class YtDlpAudioProvider(
                         "--audio-quality",
                         resolvedQuality,
                     )
+                jsRuntimeArg?.let { args.addAll(listOf("--js-runtimes", it)) }
                 if (embedMetadata) {
                     args.add("--embed-thumbnail")
                     args.add("--add-metadata")
