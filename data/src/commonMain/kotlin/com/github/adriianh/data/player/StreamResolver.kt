@@ -117,8 +117,10 @@ internal class StreamResolver(
         scope.launch(dispatcher) { cacheMutex.withLock { prefetchCache.clear() } }
     }
 
-    suspend fun invalidate(trackId: String) {
-        streamCacheRepository?.invalidate(trackId)
+    suspend fun invalidate(track: Track) {
+        cacheMutex.withLock { prefetchCache.remove(track.id) }
+        streamCacheRepository?.invalidate(track.id)
+        getStreamUseCase.invalidateStreamUrl(track)
     }
 
     @Suppress("TooGenericExceptionCaught")

@@ -6,6 +6,8 @@ import com.github.adriianh.innertube.YouTube
 import com.github.adriianh.innertube.utils.parseCookieString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -44,10 +46,15 @@ class YtDlpAudioProvider(
         const val STREAM_TIMEOUT_MS = 45_000L
         const val AGE_GATE_TIMEOUT_MS = 150_000L
         const val DOWNLOAD_TIMEOUT_MS = 30 * 60_000L
+        const val PROCESS_POLL_INTERVAL_MS = 100L
     }
 
     private val ytDlpBin: String by lazy { YtDlpBootstrap.resolve() }
-    private val quickJsPath: String? by lazy { QuickJsBootstrap.resolve() }
+    private val jsRuntimeArg: String? by lazy {
+        QuickJsBootstrap.resolvePreferredRuntime()?.let { (name, path) ->
+            if (path.isNullOrBlank()) name else "$name:$path"
+        }
+    }
     private val streamUrlCache = ConcurrentHashMap<String, String>()
     private val sourceIdCache = ConcurrentHashMap<String, String>()
     private val processMutex = Mutex()
@@ -117,6 +124,11 @@ class YtDlpAudioProvider(
             resolveStreamUrl(sourceId, ageRestricted = true)
         }
 
+    override suspend fun invalidateStreamUrl(sourceId: String) {
+        streamUrlCache.remove(sourceId)
+        fallback?.invalidateStreamUrl(sourceId)
+    }
+
     private suspend fun resolveStreamUrl(
         sourceId: String,
         ageRestricted: Boolean,
@@ -137,11 +149,13 @@ class YtDlpAudioProvider(
             }
             if (ageRestricted) {
                 // Age-gated videos need yt-dlp's EJS challenge solver, which only
-                // works with a JavaScript runtime. Enabling it for regular tracks
-                // is not needed and makes resolutions significantly slower.
-                quickJsPath?.let { args += listOf("--js-runtimes", "quickjs:$it") }
+                // works with a JavaScript runtime. Prefer JIT runtimes (deno/node/bun)
+                // over QuickJS and persist the solver cache across invocations.
+                args += listOf("--extractor-args", "youtube:player-client=tv,web,android")
+                args += listOf("--cache-dir", QuickJsBootstrap.ytDlpCacheDir.absolutePath)
+                jsRuntimeArg?.let { args += listOf("--js-runtimes", it) }
             } else {
-                args += listOf("--extractor-args", "youtube:player-client=ios,web,android")
+                args += listOf("--extractor-args", "youtube:player-client=tv,ios,web,android")
             }
             args +=
                 listOf(
@@ -233,7 +247,7 @@ class YtDlpAudioProvider(
                     if (cookieFile != null) {
                         args.addAll(0, listOf("--cookies", cookieFile.absolutePath))
                     }
-                    quickJsPath?.let { args.addAll(0, listOf("--js-runtimes", "quickjs:$it")) }
+                    jsRuntimeArg?.let { args.addAll(0, listOf("--js-runtimes", it)) }
                     runYtDlp(DOWNLOAD_TIMEOUT_MS, args)
                 } finally {
                     cookieFile?.delete()
@@ -305,7 +319,7 @@ class YtDlpAudioProvider(
      * Older yt-dlp releases do not know `--js-runtimes`; in that case the command
      * is retried without it so playback and downloads keep working.
      */
-    private fun runYtDlp(
+    private suspend fun runYtDlp(
         timeoutMs: Long,
         args: List<String>,
     ): String? {
@@ -323,14 +337,16 @@ class YtDlpAudioProvider(
         return filterIndexed { i, _ -> i != index && i != index + 1 }
     }
 
-    private fun runYtDlpOnce(
+    private suspend fun runYtDlpOnce(
         timeoutMs: Long,
         args: List<String>,
     ): String? {
         val process =
-            ProcessBuilder(listOf(ytDlpBin) + args)
-                .redirectErrorStream(true)
-                .start()
+            withContext(Dispatchers.IO) {
+                ProcessBuilder(listOf(ytDlpBin) + args)
+                    .redirectErrorStream(true)
+                    .start()
+            }
         val output = StringBuffer()
         val drain =
             Thread {
@@ -344,16 +360,38 @@ class YtDlpAudioProvider(
         drain.isDaemon = true
         drain.start()
 
-        val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-        if (!finished) {
-            process.destroy()
-            if (!process.waitFor(2, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
+        val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        try {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime())
+                if (remainingMs <= 0L) {
+                    return null
+                }
+                val stepMs = minOf(PROCESS_POLL_INTERVAL_MS, remainingMs)
+                if (withContext(Dispatchers.IO) {
+                        process.waitFor(stepMs, TimeUnit.MILLISECONDS)
+                    }
+                ) {
+                    withContext(Dispatchers.IO) {
+                        drain.join(2_000)
+                    }
+                    return output.toString()
+                }
             }
-            drain.join(1_000)
-            return null
+        } finally {
+            if (process.isAlive) {
+                process.destroy()
+                if (!withContext(Dispatchers.IO) {
+                        process.waitFor(2, TimeUnit.SECONDS)
+                    }
+                ) {
+                    process.destroyForcibly()
+                }
+                withContext(Dispatchers.IO) {
+                    drain.join(1_000)
+                }
+            }
         }
-        drain.join(2_000)
-        return output.toString()
     }
 }

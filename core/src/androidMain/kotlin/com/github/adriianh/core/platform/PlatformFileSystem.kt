@@ -69,22 +69,19 @@ actual object PlatformFileSystem {
     actual suspend fun writeStream(
         path: String,
         block: suspend (writeChunk: suspend (buffer: ByteArray, offset: Int, length: Int) -> Unit) -> Unit,
-    ): Long =
-        try {
-            val file = File(path.removePrefix("file://"))
-            file.parentFile?.mkdirs()
-            var totalBytes = 0L
-            file.outputStream().use { out ->
-                block { buffer, offset, length ->
-                    out.write(buffer, offset, length)
-                    totalBytes += length
-                }
-                out.flush()
+    ): Long {
+        val file = File(path.removePrefix("file://"))
+        file.parentFile?.mkdirs()
+        var totalBytes = 0L
+        file.outputStream().use { out ->
+            block { buffer, offset, length ->
+                out.write(buffer, offset, length)
+                totalBytes += length
             }
-            totalBytes
-        } catch (_: Exception) {
-            0L
+            out.flush()
         }
+        return totalBytes
+    }
 
     actual fun readBytes(path: String): ByteArray? =
         try {

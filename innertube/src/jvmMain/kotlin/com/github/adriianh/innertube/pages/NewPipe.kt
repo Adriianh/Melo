@@ -26,7 +26,10 @@ import java.util.concurrent.ConcurrentHashMap
  * Holds cache and constants for NewPipe extraction.
  */
 private object CacheHolder {
-    data class StreamCache(val list: List<Pair<Int, String>>, val expiryMs: Long)
+    data class StreamCache(
+        val list: List<Pair<Int, String>>,
+        val expiryMs: Long,
+    )
 
     val streamCache = ConcurrentHashMap<String, StreamCache>()
     const val CACHE_TTL_MS = 2 * 60 * 1000L
@@ -42,25 +45,26 @@ class NewPipeDownloaderImpl(
     private val client =
         sharedOkHttpClient
             .newBuilder()
-            .proxy(proxyConfig?.let { cfg ->
-                Proxy(
-                    when (cfg.type) {
-                        ProxyType.HTTP -> Proxy.Type.HTTP
-                        ProxyType.SOCKS -> Proxy.Type.SOCKS
-                    },
-                    InetSocketAddress(cfg.host, cfg.port)
-                )
-            })
-            .proxyAuthenticator { _, response ->
+            .proxy(
+                proxyConfig?.let { cfg ->
+                    Proxy(
+                        when (cfg.type) {
+                            ProxyType.HTTP -> Proxy.Type.HTTP
+                            ProxyType.SOCKS -> Proxy.Type.SOCKS
+                        },
+                        InetSocketAddress(cfg.host, cfg.port),
+                    )
+                },
+            ).proxyAuthenticator { _, response ->
                 proxyAuth?.let { auth ->
-                    response.request.newBuilder()
+                    response.request
+                        .newBuilder()
                         .header("Proxy-Authorization", auth)
                         .build()
                 } ?: response.request
-            }
-            .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-            .writeTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            }.connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .build()
 
     @Throws(IOException::class, ReCaptchaException::class)
@@ -102,7 +106,7 @@ class NewPipeDownloaderImpl(
             response.message,
             response.headers.toMultimap(),
             responseBodyToReturn,
-            latestUrl
+            latestUrl,
         )
     }
 }
@@ -161,7 +165,7 @@ object NewPipeExtractor {
     private val downloader by lazy {
         NewPipeDownloaderImpl(
             proxyConfig = YouTube.proxyConfig,
-            proxyAuth = YouTube.proxyAuth
+            proxyAuth = YouTube.proxyAuth,
         )
     }
 
@@ -169,21 +173,19 @@ object NewPipeExtractor {
         NewPipeUtils(downloader)
     }
 
-    fun getSignatureTimestamp(videoId: String): Result<Int> =
-        utils.getSignatureTimestamp(videoId)
+    fun getSignatureTimestamp(videoId: String): Result<Int> = utils.getSignatureTimestamp(videoId)
 
     fun getStreamUrl(
         format: PlayerResponse.StreamingData.Format,
-        videoId: String
-    ): Result<String> =
-        utils.getStreamUrl(format, videoId)
+        videoId: String,
+    ): Result<String> = utils.getStreamUrl(format, videoId)
 
     fun prewarm(videoId: String = "dQw4w9WgXcQ") {
         try {
             utils.getSignatureTimestamp(videoId)
             YoutubeJavaScriptPlayerManager.deobfuscateSignature(
                 videoId,
-                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
             )
         } catch (_: Throwable) {
         }
@@ -195,10 +197,11 @@ object NewPipeExtractor {
      */
     fun newPipePlayer(videoId: String): List<Pair<Int, String>> {
         return try {
-            val streamInfo = StreamInfo.getInfo(
-                NewPipe.getService(0),
-                "https://www.youtube.com/watch?v=$videoId"
-            )
+            val streamInfo =
+                StreamInfo.getInfo(
+                    NewPipe.getService(0),
+                    "https://www.youtube.com/watch?v=$videoId",
+                )
             val streamsList =
                 streamInfo.audioStreams + streamInfo.videoStreams + streamInfo.videoOnlyStreams
             streamsList.mapNotNull {
@@ -216,11 +219,16 @@ object NewPipeExtractor {
 actual fun getNewPipeStreamUrls(videoId: String): List<Pair<Int, String>> {
     val now = System.currentTimeMillis()
     CacheHolder.streamCache[videoId]?.let { cached ->
-        if (now < cached.expiryMs) return cached.list
-        else CacheHolder.streamCache.remove(videoId)
+        if (now < cached.expiryMs) {
+            return cached.list
+        } else {
+            CacheHolder.streamCache.remove(videoId)
+        }
     }
     val result = NewPipeExtractor.newPipePlayer(videoId)
-    CacheHolder.streamCache[videoId] =
-        CacheHolder.StreamCache(result, now + CacheHolder.CACHE_TTL_MS)
+    if (result.isNotEmpty()) {
+        CacheHolder.streamCache[videoId] =
+            CacheHolder.StreamCache(result, now + CacheHolder.CACHE_TTL_MS)
+    }
     return result
 }

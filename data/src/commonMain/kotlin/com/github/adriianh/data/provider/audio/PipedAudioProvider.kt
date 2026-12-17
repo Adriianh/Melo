@@ -22,11 +22,15 @@ class PipedAudioProvider(
         fallback?.getStreamUrl(sourceId)
     }
 
+    override suspend fun invalidateStreamUrl(sourceId: String) {
+        fallback?.invalidateStreamUrl(sourceId)
+    }
+
     override suspend fun downloadAudio(
         source: String,
         destination: String,
         format: String,
         quality: String,
-        embedMetadata: Boolean
+        embedMetadata: Boolean,
     ): String? = null
 }

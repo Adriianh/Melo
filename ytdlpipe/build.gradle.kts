@@ -37,3 +37,7 @@ chaquopy {
         }
     }
 }
+
+dependencies {
+    implementation(libs.androidx.javascriptengine)
+}

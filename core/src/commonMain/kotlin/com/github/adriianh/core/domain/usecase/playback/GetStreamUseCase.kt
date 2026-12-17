@@ -65,4 +65,19 @@ class GetStreamUseCase(
 
         audioProvider.getStreamUrl(sourceId)
     }
+
+    suspend fun invalidateStreamUrl(track: Track) {
+        val sourceId =
+            track.sourceId?.takeIf { it.isNotBlank() && !it.contains(":") }
+                ?: if (track.id.startsWith("piped:")) {
+                    track.id.removePrefix("piped:").takeIf { it.isNotBlank() && !it.contains(":") }
+                } else if (!track.id.contains(":") && track.id.length == 11) {
+                    track.id
+                } else {
+                    null
+                }
+        if (sourceId != null) {
+            audioProvider.invalidateStreamUrl(sourceId)
+        }
+    }
 }

@@ -29,12 +29,13 @@ jmtc = "0.0.3"
 jaudiotagger = "3.0.1"
 kdiscordipc = "89442855a1"
 brotli = "0.1.2"
-newpipe = "v0.26.1"
+newpipe = "v0.27.1"
 media3 = "1.11.1"
 vlcj = "4.12.1"
 agp = "9.5.3"
 chaquopy = "17.2.0"
 androidx-activityCompose = "1.13.0"
+androidx-javascriptengine = "1.1.1"
 kmpalette = "3.1.0"
 reorderable = "3.1.0"
 jnaPlatform = "5.19.1"
@@ -98,6 +99,7 @@ ktorClientDarwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor"
 sqldelightAndroidDriver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
 sqldelightNativeDriver = { module = "app.cash.sqldelight:native-driver", version.ref = "sqldelight" }
 androidx-activityCompose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
+androidx-javascriptengine = { module = "androidx.javascriptengine:javascriptengine", version.ref = "androidx-javascriptengine" }
 androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 coilCompose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }

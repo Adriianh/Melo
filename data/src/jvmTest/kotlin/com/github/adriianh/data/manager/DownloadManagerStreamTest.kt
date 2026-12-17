@@ -185,4 +185,114 @@ class DownloadManagerStreamTest {
             assertEquals(DownloadType.MANUAL, savedSlot.captured.downloadType)
             assertEquals(128 * 1024L, savedSlot.captured.fileSize)
         }
+
+    @Test
+    fun `cacheTrack rejects truncated stream when received bytes are fewer than Content-Length`() =
+        runTest {
+            val partialBytes = ByteArray(128 * 1024) { 3 }
+            val fullLength = 512 * 1024L
+            val mockEngine =
+                MockEngine { _ ->
+                    respond(
+                        content = partialBytes,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentLength, fullLength.toString()),
+                    )
+                }
+            val client = HttpClient(mockEngine)
+            coEvery { getStreamUseCase(any()) } returns "https://stream.audio/truncated.opus"
+
+            val manager =
+                DownloadManagerImpl(
+                    httpClient = client,
+                    getStreamUseCase = getStreamUseCase,
+                    getSettingsUseCase = getSettingsUseCase,
+                    offlineRepository = offlineRepository,
+                    configDirPath = tempDir.absolutePath,
+                    dispatcher = Dispatchers.Unconfined,
+                )
+
+            val track = fakeTrack("truncated-cache-1", 180_000L)
+            val result = manager.cacheTrack(track)
+
+            assertFalse(result)
+            coVerify(exactly = 0) { offlineRepository.saveOfflineTrack(any()) }
+            val cacheDir = File(tempDir, "cache")
+            assertTrue(cacheDir.listFiles().orEmpty().isEmpty())
+        }
+
+    @Test
+    fun `downloadTrack marks download failed and cleans files when stream is truncated`() =
+        runTest {
+            val partialBytes = ByteArray(128 * 1024) { 4 }
+            val fullLength = 512 * 1024L
+            val mockEngine =
+                MockEngine { _ ->
+                    respond(
+                        content = partialBytes,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentLength, fullLength.toString()),
+                    )
+                }
+            val client = HttpClient(mockEngine)
+            coEvery { getStreamUseCase(any()) } returns "https://stream.audio/truncated.opus"
+
+            val savedTracks = mutableListOf<OfflineTrack>()
+            coEvery { offlineRepository.saveOfflineTrack(capture(savedTracks)) } returns Unit
+
+            val manager =
+                DownloadManagerImpl(
+                    httpClient = client,
+                    getStreamUseCase = getStreamUseCase,
+                    getSettingsUseCase = getSettingsUseCase,
+                    offlineRepository = offlineRepository,
+                    configDirPath = tempDir.absolutePath,
+                    dispatcher = Dispatchers.Unconfined,
+                )
+
+            val track = fakeTrack("truncated-dl-1", 200_000L)
+            val result = manager.downloadTrack(track)
+
+            assertFalse(result)
+            assertEquals(DownloadStatus.FAILED, savedTracks.last().downloadStatus)
+            val downloadsDir = File(tempDir, "downloads")
+            assertTrue(downloadsDir.listFiles().orEmpty().isEmpty())
+        }
+
+    @Test
+    fun `cacheTrack applies matching YouTube client headers for googlevideo streams`() =
+        runTest {
+            val audioBytes = ByteArray(128 * 1024) { 9 }
+            var capturedUa: String? = null
+            var capturedReferrer: String? = null
+            val mockEngine =
+                MockEngine { request ->
+                    capturedUa = request.headers[HttpHeaders.UserAgent]
+                    capturedReferrer = request.headers[HttpHeaders.Referrer]
+                    respond(
+                        content = audioBytes,
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentLength, audioBytes.size.toString()),
+                    )
+                }
+            val client = HttpClient(mockEngine)
+            coEvery { getStreamUseCase(any()) } returns
+                "https://rr1---sn.googlevideo.com/videoplayback?c=ANDROID_MUSIC&itag=251"
+
+            val manager =
+                DownloadManagerImpl(
+                    httpClient = client,
+                    getStreamUseCase = getStreamUseCase,
+                    getSettingsUseCase = getSettingsUseCase,
+                    offlineRepository = offlineRepository,
+                    configDirPath = tempDir.absolutePath,
+                    dispatcher = Dispatchers.Unconfined,
+                )
+
+            val result = manager.cacheTrack(fakeTrack("yt-1", 180_000L))
+
+            assertTrue(result)
+            assertTrue(capturedUa?.contains("com.google.android.apps.youtube.music") == true)
+            assertEquals("https://music.youtube.com/", capturedReferrer)
+        }
 }

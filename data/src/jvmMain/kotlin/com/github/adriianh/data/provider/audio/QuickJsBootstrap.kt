@@ -45,6 +45,31 @@ object QuickJsBootstrap {
     @Volatile
     private var resolutionAttempted = false
 
+    @Volatile
+    private var preferredRuntime: Pair<String, String?>? = null
+
+    @Volatile
+    private var preferredRuntimeAttempted = false
+
+    /**
+     * Returns the best available JavaScript runtime `(name, optionalAbsolutePath)` for
+     * yt-dlp's EJS challenge solver. Prefers JIT runtimes (`deno`, `node`, `bun`) on the
+     * system PATH (~1-2 s, path = null so yt-dlp resolves via PATH) over the bundled
+     * QuickJS interpreter (~30-45 s, with explicit path).
+     */
+    @Synchronized
+    fun resolvePreferredRuntime(): Pair<String, String?>? {
+        if (preferredRuntimeAttempted) return preferredRuntime
+        preferredRuntimeAttempted = true
+        preferredRuntime =
+            systemJitRuntime()?.let { it to null }
+                ?: resolve()?.let { "quickjs" to it }
+        return preferredRuntime
+    }
+
+    internal val ytDlpCacheDir: File
+        get() = File(meloConfigDir, "ytdlp_cache").apply { mkdirs() }
+
     /**
      * Returns the path to a working QuickJS binary, downloading it if needed.
      * Returns null when no runtime could be obtained; callers must keep working
@@ -59,6 +84,44 @@ object QuickJsBootstrap {
     }
 
     private fun systemBinary(): String? = listOf("qjs", "quickjs").firstOrNull { probe(it) }
+
+    private fun systemJitRuntime(): String? {
+        val candidates =
+            if (isWindows()) {
+                listOf(
+                    "deno" to "deno.exe",
+                    "deno" to "deno",
+                    "node" to "node.exe",
+                    "node" to "node",
+                    "bun" to "bun.exe",
+                    "bun" to "bun",
+                )
+            } else {
+                listOf(
+                    "deno" to "deno",
+                    "node" to "node",
+                    "bun" to "bun",
+                )
+            }
+        return candidates.firstOrNull { (_, bin) -> probeVersion(bin) }?.first
+    }
+
+    private fun probeVersion(bin: String): Boolean =
+        try {
+            val process =
+                ProcessBuilder(bin, "--version")
+                    .redirectErrorStream(true)
+                    .start()
+            val finished = process.waitFor(5, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                false
+            } else {
+                process.exitValue() == 0
+            }
+        } catch (_: Exception) {
+            false
+        }
 
     private fun bundledBinary(): String? =
         bundledBin

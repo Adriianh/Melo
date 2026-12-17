@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -33,48 +34,62 @@ class InnerTubeAudioProvider(
     private val settingsRepository: SettingsRepository? = null,
     private val ageGateProvider: AudioProvider? = null,
 ) : AudioProvider {
-
     companion object {
         private var cachedSignatureTimestamp: Int? = null
         private var stsLastFetchedMs: Long = 0
         private const val STS_CACHE_DURATION_MS = 6 * 60 * 60 * 1000L
         private val stsMutex = Mutex()
 
-        private val CLIENTS_TO_TRY = listOf(
-            YouTubeClient.ANDROID_VR_NO_AUTH,
-            YouTubeClient.WEB_REMIX,
-            YouTubeClient.IOS,
-        )
+        private val CLIENTS_TO_TRY =
+            listOf(
+                YouTubeClient.ANDROID_VR_NO_AUTH,
+                YouTubeClient.WEB_REMIX,
+                YouTubeClient.IOS,
+            )
     }
 
     private val resolvedUrlCache = mutableMapOf<String, Pair<String, Long>>()
     private val sourceIdCache = mutableMapOf<String, String>()
     private val mutex = Mutex()
 
-    private suspend fun <T> withTimeoutOrNull(timeoutMs: Long, block: suspend () -> T): T? {
-        return try {
+    @Volatile
+    private var preferredClientName: String? = null
+
+    private suspend fun <T> withTimeoutOrNull(
+        timeoutMs: Long,
+        block: suspend () -> T,
+    ): T? =
+        try {
             withTimeout(timeoutMs.milliseconds) { block() }
         } catch (_: Exception) {
             null
         }
-    }
 
-    override suspend fun getSourceId(artist: String, title: String, durationMs: Long): String? =
+    override suspend fun getSourceId(
+        artist: String,
+        title: String,
+        durationMs: Long,
+    ): String? =
         withContext(MeloDispatchers.IO) {
             val cacheKey = "$artist$title$durationMs"
             mutex.withLock { sourceIdCache[cacheKey]?.let { return@withContext it } }
             try {
                 val query = "$artist - $title"
-                val firstItem = retryWithBackoff(maxRetries = 1, initialDelayMs = 200L) {
-                    val response =
-                        YouTube.search(
-                            query,
-                            YouTube.SearchFilter.FILTER_SONG,
-                            authenticate = false,
-                        )
-                    val result = response.getOrNull()
-                    result?.items?.filterIsInstance<SongItem>()?.firstOrNull()?.id
-                }
+                val firstItem =
+                    retryWithBackoff(maxRetries = 1, initialDelayMs = 200L) {
+                        val response =
+                            YouTube.search(
+                                query,
+                                YouTube.SearchFilter.FILTER_SONG,
+                                authenticate = false,
+                            )
+                        val result = response.getOrNull()
+                        result
+                            ?.items
+                            ?.filterIsInstance<SongItem>()
+                            ?.firstOrNull()
+                            ?.id
+                    }
                 if (firstItem != null) {
                     mutex.withLock { sourceIdCache[cacheKey] = firstItem }
                     firstItem
@@ -85,6 +100,14 @@ class InnerTubeAudioProvider(
                 fallback?.getSourceId(artist, title, durationMs)
             }
         }
+
+    override suspend fun invalidateStreamUrl(sourceId: String) {
+        mutex.withLock {
+            resolvedUrlCache.remove(sourceId)
+        }
+        fallback?.invalidateStreamUrl(sourceId)
+        ageGateProvider?.invalidateStreamUrl(sourceId)
+    }
 
     override suspend fun getStreamUrl(sourceId: String): String? {
         val now = Clock.System.now().toEpochMilliseconds()
@@ -109,26 +132,38 @@ class InnerTubeAudioProvider(
         var ageRestricted = false
         var loginGated = false
         var ageGateDeferred: Deferred<String?>? = null
-        val clientsToTry = CLIENTS_TO_TRY + if (YouTube.cookie != null) {
-            listOf(
-                YouTubeClient.ANDROID_MUSIC,
-                YouTubeClient.TVHTML5,
-                YouTubeClient.WEB.copy(
-                    loginSupported = true,
-                    apiUrl = YouTubeClient.API_URL_YOUTUBE,
-                    origin = YouTubeClient.ORIGIN_YOUTUBE,
-                ),
-            )
-        } else {
-            emptyList()
-        }
+        val baseClients =
+            if (YouTube.cookie != null) {
+                listOf(
+                    YouTubeClient.ANDROID_MUSIC,
+                    YouTubeClient.TVHTML5,
+                    YouTubeClient.WEB_REMIX,
+                    YouTubeClient.ANDROID_VR_NO_AUTH,
+                    YouTubeClient.IOS,
+                    YouTubeClient.WEB.copy(
+                        loginSupported = true,
+                        apiUrl = YouTubeClient.API_URL_YOUTUBE,
+                        origin = YouTubeClient.ORIGIN_YOUTUBE,
+                    ),
+                )
+            } else {
+                CLIENTS_TO_TRY
+            }
+        val preferred = preferredClientName
+        val clientsToTry =
+            if (preferred != null) {
+                baseClients.sortedBy { if (it.clientName == preferred) 0 else 1 }
+            } else {
+                baseClients
+            }
         for (client in clientsToTry) {
             if (client.loginRequired && YouTube.cookie == null) continue
             try {
                 val sts = if (client.useSignatureTimestamp) getSts(sourceId) else null
-                val resp = withTimeoutOrNull(6000L) {
-                    YouTube.player(sourceId, null, client, sts).getOrNull()
-                }
+                val resp =
+                    withTimeoutOrNull(6000L) {
+                        YouTube.player(sourceId, null, client, sts).getOrNull()
+                    }
                 val playability = resp?.playabilityStatus
                 // AGE_CHECK_REQUIRED is unambiguous, so its yt-dlp fallback can
                 // start in parallel with the remaining clients. LOGIN_REQUIRED is
@@ -139,9 +174,10 @@ class InnerTubeAudioProvider(
                     "AGE_CHECK_REQUIRED" -> {
                         ageRestricted = true
                         if (ageGateDeferred == null && ageGateProvider != null) {
-                            ageGateDeferred = async {
-                                ageGateProvider.getAgeRestrictedStreamUrl(sourceId)
-                            }
+                            ageGateDeferred =
+                                async {
+                                    ageGateProvider.getAgeRestrictedStreamUrl(sourceId)
+                                }
                         }
                     }
 
@@ -165,62 +201,63 @@ class InnerTubeAudioProvider(
                 // with HTTP 403. Skip them so yt-dlp can mint a playable URL.
                 if (url.contains("rqh=1")) continue
                 resolvedUrl = url
+                preferredClientName = client.clientName
                 ageGateDeferred?.cancel()
                 break
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
             }
         }
-        if (resolvedUrl.isNullOrEmpty()) {
-            val streams = try {
-                retryWithBackoff(maxRetries = 1, initialDelayMs = 300L) {
-                    getNewPipeStreamUrls(sourceId)
+        if (resolvedUrl.isNullOrEmpty() && !ageRestricted) {
+            val streams =
+                try {
+                    retryWithBackoff(maxRetries = 1, initialDelayMs = 300L) {
+                        getNewPipeStreamUrls(sourceId)
+                    }
+                } catch (e: Exception) {
+                    if (e.message?.contains("age", ignoreCase = true) == true ||
+                        e.message?.contains("restricted", ignoreCase = true) == true
+                    ) {
+                        ageRestricted = true
+                    }
+                    emptyList()
                 }
-            } catch (e: Exception) {
-                if (e.message?.contains("age", ignoreCase = true) == true ||
-                    e.message?.contains("restricted", ignoreCase = true) == true
-                ) {
-                    ageRestricted = true
-                }
-                emptyList()
-            }
 
-            val preferredItags = when (targetQuality) {
-                AudioQuality.LOW -> listOf(249, 250, 139, 140, 251)
-                AudioQuality.MEDIUM -> listOf(140, 250, 251, 139, 249)
-                AudioQuality.HIGH, AudioQuality.AUTO -> listOf(140, 141, 251, 250, 139)
-            }
-            resolvedUrl = preferredItags
-                .firstNotNullOfOrNull { itag -> streams.firstOrNull { it.first == itag }?.second }
-                ?: streams.firstOrNull()?.second
+            val playableStreams = streams.filterNot { (_, url) -> url.contains("rqh=1") }
+            val preferredItags =
+                when (targetQuality) {
+                    AudioQuality.LOW -> listOf(249, 250, 139, 140, 251)
+                    AudioQuality.MEDIUM -> listOf(140, 250, 251, 139, 249)
+                    AudioQuality.HIGH, AudioQuality.AUTO -> listOf(140, 141, 251, 250, 139)
+                }
+            resolvedUrl =
+                preferredItags
+                    .firstNotNullOfOrNull { itag -> playableStreams.firstOrNull { it.first == itag }?.second }
+                    ?: playableStreams.firstOrNull()?.second
             if (!resolvedUrl.isNullOrEmpty()) {
                 ageGateDeferred?.cancel()
             }
         }
+        if (resolvedUrl.isNullOrEmpty() && !ageRestricted) {
+            ageGateDeferred?.cancel()
+            resolvedUrl = resolveFallbackUrl(sourceId)
+        }
         if (resolvedUrl.isNullOrEmpty() && (ageRestricted || loginGated)) {
-            val ageGateUrl = try {
-                ageGateDeferred?.await()
-                    ?: ageGateProvider?.getAgeRestrictedStreamUrl(sourceId)
-            } catch (_: Exception) {
-                null
-            }
+            val ageGateUrl = resolveAgeGateUrl(sourceId, ageGateDeferred)
             if (!ageGateUrl.isNullOrEmpty()) {
-                val ageGateExpiry = extractExpiry(ageGateUrl)
-                    ?: (Clock.System.now().toEpochMilliseconds() + 5 * 60 * 1000L)
+                val ageGateExpiry =
+                    extractExpiry(ageGateUrl)
+                        ?: (Clock.System.now().toEpochMilliseconds() + 5 * 60 * 1000L)
                 mutex.withLock {
                     resolvedUrlCache[sourceId] = ageGateUrl to ageGateExpiry
                 }
                 return ageGateUrl
             }
         }
-        if (resolvedUrl.isNullOrEmpty()) {
+        if (resolvedUrl.isNullOrEmpty() && ageRestricted) {
             ageGateDeferred?.cancel()
-            resolvedUrl = try {
-                fallback?.getStreamUrl(sourceId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+            resolvedUrl = resolveFallbackUrl(sourceId)
         }
         if (resolvedUrl.isNullOrEmpty()) {
             // Only surface the sign-in gate when there are credentials to try;
@@ -230,13 +267,39 @@ class InnerTubeAudioProvider(
             }
             return null
         }
-        val expiry = extractExpiry(resolvedUrl) ?: (Clock.System.now()
-            .toEpochMilliseconds() + 5 * 60 * 1000L)
+        val expiry =
+            extractExpiry(resolvedUrl) ?: (
+                Clock.System
+                    .now()
+                    .toEpochMilliseconds() + 5 * 60 * 1000L
+            )
         mutex.withLock {
             resolvedUrlCache[sourceId] = resolvedUrl to expiry
         }
         return resolvedUrl
     }
+
+    private suspend fun resolveFallbackUrl(sourceId: String): String? =
+        try {
+            fallback?.getStreamUrl(sourceId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+
+    private suspend fun resolveAgeGateUrl(
+        sourceId: String,
+        ageGateDeferred: Deferred<String?>?,
+    ): String? =
+        try {
+            ageGateDeferred?.await()
+                ?: ageGateProvider?.getAgeRestrictedStreamUrl(sourceId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 
     private suspend fun getSts(sourceId: String): Int? {
         val nowMs = Clock.System.now().toEpochMilliseconds()
@@ -262,9 +325,10 @@ class InnerTubeAudioProvider(
                 } catch (_: Exception) {
                 }
             }
-            val sts = withTimeoutOrNull(3000L) {
-                YouTubeStreamUtils.getSignatureTimestamp(sourceId).getOrNull()
-            }
+            val sts =
+                withTimeoutOrNull(3000L) {
+                    YouTubeStreamUtils.getSignatureTimestamp(sourceId).getOrNull()
+                }
             if (sts != null) {
                 cachedSignatureTimestamp = sts
                 stsLastFetchedMs = nowMs
@@ -292,20 +356,15 @@ class InnerTubeAudioProvider(
         }
     }
 
-    private fun extractExpiry(url: String): Long? {
-        val match = Regex("""[?&]expire=(\d+)""").find(url) ?: return null
-        val expireEpochSec = match.groupValues[1].toLongOrNull() ?: return null
-        return (expireEpochSec - 5 * 60) * 1000L
-    }
-
     private fun findAudioFormat(
         response: PlayerResponse,
-        targetQuality: AudioQuality
+        targetQuality: AudioQuality,
     ): PlayerResponse.StreamingData.Format? {
-        val audioFormats = (response.streamingData?.adaptiveFormats ?: emptyList())
-            .filter {
-                (it.mimeType ?: "").startsWith("audio/") && it.audioTrack?.isAutoDubbed != true
-            }
+        val audioFormats =
+            (response.streamingData?.adaptiveFormats ?: emptyList())
+                .filter {
+                    (it.mimeType ?: "").startsWith("audio/") && it.audioTrack?.isAutoDubbed != true
+                }
         if (audioFormats.isEmpty()) return null
         return when (targetQuality) {
             AudioQuality.LOW -> {
@@ -332,3 +391,11 @@ class InnerTubeAudioProvider(
         embedMetadata: Boolean,
     ): String? = fallback?.downloadAudio(source, destination, format, quality, embedMetadata)
 }
+
+private fun extractExpiry(url: String): Long? =
+    Regex("""[?&]expire=(\d+)""")
+        .find(url)
+        ?.groupValues
+        ?.get(1)
+        ?.toLongOrNull()
+        ?.let { (it - 5 * 60) * 1000L }

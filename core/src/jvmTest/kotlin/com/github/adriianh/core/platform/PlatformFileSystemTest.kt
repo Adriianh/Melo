@@ -6,6 +6,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class PlatformFileSystemTest {
@@ -46,6 +47,20 @@ class PlatformFileSystemTest {
             assertEquals(1.toByte(), readBytes?.get(0))
             assertEquals(2.toByte(), readBytes?.get(1024))
             assertEquals(3.toByte(), readBytes?.get(1024 + 2048))
+        }
+
+    @Test
+    fun `writeStream propagates exceptions thrown while streaming`() =
+        runTest {
+            val targetFile = File(tempDir, "aborted_stream.bin")
+
+            assertFailsWith<IllegalStateException> {
+                PlatformFileSystem.writeStream(targetFile.absolutePath) { writeChunk ->
+                    val chunk = ByteArray(1024) { 5 }
+                    writeChunk(chunk, 0, chunk.size)
+                    throw IllegalStateException("Simulated socket timeout")
+                }
+            }
         }
 
     @Test

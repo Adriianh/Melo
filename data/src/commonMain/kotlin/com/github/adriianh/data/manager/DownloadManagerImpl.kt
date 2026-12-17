@@ -13,6 +13,10 @@ import com.github.adriianh.core.platform.PlatformFileSystem
 import com.github.adriianh.core.util.MeloDispatchers
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.pluginOrNull
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -146,7 +150,9 @@ class DownloadManagerImpl(
                     throw IllegalStateException("Downloaded audio file is too small ($totalBytes bytes)")
                 }
 
-                PlatformFileSystem.copyFile(tempFilePath, targetFilePath)
+                if (!PlatformFileSystem.copyFile(tempFilePath, targetFilePath)) {
+                    throw IllegalStateException("Failed to copy downloaded audio to $targetFilePath")
+                }
                 PlatformFileSystem.deleteFile(tempFilePath)
 
                 val completedTrack =
@@ -228,7 +234,9 @@ class DownloadManagerImpl(
                     throw IllegalStateException("Cached audio file is too small ($totalBytes bytes)")
                 }
 
-                PlatformFileSystem.copyFile(tempFilePath, targetFilePath)
+                if (!PlatformFileSystem.copyFile(tempFilePath, targetFilePath)) {
+                    throw IllegalStateException("Failed to copy cached audio to $targetFilePath")
+                }
                 PlatformFileSystem.deleteFile(tempFilePath)
 
                 val cachedTrack =
@@ -261,12 +269,13 @@ class DownloadManagerImpl(
     ): Long =
         httpClient
             .prepareGet(streamUrl) {
-                header(
-                    HttpHeaders.UserAgent,
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-                        "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                )
-                header(HttpHeaders.Accept, "*/*")
+                if (httpClient.pluginOrNull(HttpTimeout) != null) {
+                    timeout {
+                        requestTimeoutMillis = DOWNLOAD_REQUEST_TIMEOUT_MS
+                        socketTimeoutMillis = DOWNLOAD_SOCKET_TIMEOUT_MS
+                    }
+                }
+                applyStreamHeaders(streamUrl)
             }.execute { response ->
                 if (!response.status.isSuccess()) {
                     val status = response.status
@@ -277,14 +286,26 @@ class DownloadManagerImpl(
                 var bytesWritten = 0L
                 val buffer = ByteArray(STREAM_BUFFER_SIZE)
 
-                PlatformFileSystem.writeStream(tempFilePath) { writeChunk ->
-                    while (!channel.isClosedForRead) {
-                        val bytesRead = channel.readAvailable(buffer, 0, buffer.size)
-                        if (bytesRead <= 0) break
-                        writeChunk(buffer, 0, bytesRead)
-                        bytesWritten += bytesRead
-                        onProgress?.invoke(bytesWritten, contentLength)
+                val written =
+                    PlatformFileSystem.writeStream(tempFilePath) { writeChunk ->
+                        while (!channel.isClosedForRead) {
+                            val bytesRead = channel.readAvailable(buffer, 0, buffer.size)
+                            if (bytesRead <= 0) break
+                            writeChunk(buffer, 0, bytesRead)
+                            bytesWritten += bytesRead
+                            onProgress?.invoke(bytesWritten, contentLength)
+                        }
                     }
+                channel.closedCause?.let { throw it }
+                if (written != bytesWritten) {
+                    throw IllegalStateException(
+                        "Incomplete write: expected $bytesWritten bytes, wrote $written",
+                    )
+                }
+                if (contentLength != null && contentLength > 0L && bytesWritten < contentLength) {
+                    throw IllegalStateException(
+                        "Incomplete audio stream: received $bytesWritten of $contentLength bytes",
+                    )
                 }
                 bytesWritten
             }
@@ -367,8 +388,52 @@ class DownloadManagerImpl(
         const val MAX_AUTO_CACHE_DURATION_MS = 45 * 60 * 1000L
         private const val STREAM_BUFFER_SIZE = 64 * 1024
         private const val MIN_VALID_AUDIO_BYTES = 64 * 1024L
+        private const val DOWNLOAD_REQUEST_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val DOWNLOAD_SOCKET_TIMEOUT_MS = 30_000L
     }
 }
+
+private const val BROWSER_USER_AGENT =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+private fun HttpRequestBuilder.applyStreamHeaders(streamUrl: String) {
+    header(HttpHeaders.Accept, "*/*")
+    if (!streamUrl.contains("googlevideo.com")) {
+        header(HttpHeaders.UserAgent, BROWSER_USER_AGENT)
+        return
+    }
+    val client =
+        streamUrl
+            .substringAfter("?", "")
+            .split("&")
+            .map { it.split("=", limit = 2) }
+            .firstOrNull { it.size == 2 && it[0] == "c" }
+            ?.get(1)
+            .orEmpty()
+    header(HttpHeaders.UserAgent, youTubeClientUserAgent(client))
+    val origin =
+        if (client == "ANDROID_MUSIC") "https://music.youtube.com" else "https://www.youtube.com"
+    header(HttpHeaders.Referrer, "$origin/")
+}
+
+private fun youTubeClientUserAgent(client: String): String =
+    when (client) {
+        "IOS" -> "com.google.ios.youtube/20.51.39 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)"
+        "ANDROID_VR" ->
+            "com.google.android.apps.youtube.vr.oculus/1.61.48 " +
+                "(Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)"
+        "ANDROID_MUSIC" ->
+            "com.google.android.apps.youtube.music/7.21.50 " +
+                "(Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UD1A.231105.004; Cronet/132.0.6808.3) gzip"
+        "TVHTML5" ->
+            "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) " +
+                "AppleWebkit/605.1.15 (KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15"
+        "TVHTML5_SIMPLY_EMBEDDED_PLAYER" ->
+            "Mozilla/5.0 (PlayStation; PlayStation 4/12.02) " +
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15"
+        else -> BROWSER_USER_AGENT
+    }
 
 private fun extractArtworkUrl(track: Track): String? {
     val existing = track.artworkUrl?.takeIf { it.isNotBlank() }
