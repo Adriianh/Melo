@@ -101,6 +101,14 @@ class InnerTubeAudioProvider(
             }
         }
 
+    override suspend fun invalidateStreamUrl(sourceId: String) {
+        mutex.withLock {
+            resolvedUrlCache.remove(sourceId)
+        }
+        fallback?.invalidateStreamUrl(sourceId)
+        ageGateProvider?.invalidateStreamUrl(sourceId)
+    }
+
     override suspend fun getStreamUrl(sourceId: String): String? {
         val now = Clock.System.now().toEpochMilliseconds()
         mutex.withLock {
@@ -201,7 +209,7 @@ class InnerTubeAudioProvider(
             } catch (_: Exception) {
             }
         }
-        if (resolvedUrl.isNullOrEmpty()) {
+        if (resolvedUrl.isNullOrEmpty() && !ageRestricted) {
             val streams =
                 try {
                     retryWithBackoff(maxRetries = 1, initialDelayMs = 300L) {
@@ -216,15 +224,17 @@ class InnerTubeAudioProvider(
                     emptyList()
                 }
 
+            val playableStreams = streams.filterNot { (_, url) -> url.contains("rqh=1") }
             val preferredItags =
                 when (targetQuality) {
                     AudioQuality.LOW -> listOf(249, 250, 139, 140, 251)
                     AudioQuality.MEDIUM -> listOf(140, 250, 251, 139, 249)
                     AudioQuality.HIGH, AudioQuality.AUTO -> listOf(140, 141, 251, 250, 139)
                 }
-            resolvedUrl = preferredItags
-                .firstNotNullOfOrNull { itag -> streams.firstOrNull { it.first == itag }?.second }
-                ?: streams.firstOrNull()?.second
+            resolvedUrl =
+                preferredItags
+                    .firstNotNullOfOrNull { itag -> playableStreams.firstOrNull { it.first == itag }?.second }
+                    ?: playableStreams.firstOrNull()?.second
             if (!resolvedUrl.isNullOrEmpty()) {
                 ageGateDeferred?.cancel()
             }
@@ -346,12 +356,6 @@ class InnerTubeAudioProvider(
         }
     }
 
-    private fun extractExpiry(url: String): Long? {
-        val match = Regex("""[?&]expire=(\d+)""").find(url) ?: return null
-        val expireEpochSec = match.groupValues[1].toLongOrNull() ?: return null
-        return (expireEpochSec - 5 * 60) * 1000L
-    }
-
     private fun findAudioFormat(
         response: PlayerResponse,
         targetQuality: AudioQuality,
@@ -387,3 +391,11 @@ class InnerTubeAudioProvider(
         embedMetadata: Boolean,
     ): String? = fallback?.downloadAudio(source, destination, format, quality, embedMetadata)
 }
+
+private fun extractExpiry(url: String): Long? =
+    Regex("""[?&]expire=(\d+)""")
+        .find(url)
+        ?.groupValues
+        ?.get(1)
+        ?.toLongOrNull()
+        ?.let { (it - 5 * 60) * 1000L }
