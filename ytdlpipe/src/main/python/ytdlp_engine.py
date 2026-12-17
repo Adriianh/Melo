@@ -114,7 +114,7 @@ def _install_popen_shim():
         pass
 
 
-def get_audio_url(video_id, cookie_file, age_restricted, quickjs_path):
+def get_audio_url(video_id, cookie_file, age_restricted, quickjs_path, files_dir=""):
     from yt_dlp import YoutubeDL
 
     opts = {
@@ -122,28 +122,31 @@ def get_audio_url(video_id, cookie_file, age_restricted, quickjs_path):
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
-        "cookiefile": cookie_file,
         "cookiejar": None,
         "socket_timeout": 20,
         "retries": 1,
-        "noplaylist": True,
     }
+    if cookie_file:
+        opts["cookiefile"] = cookie_file
 
-    if age_restricted and quickjs_path:
+    if quickjs_path:
         os.environ["MELO_QJS"] = quickjs_path
 
-        qjs_tmp = os.path.join(os.path.dirname(cookie_file), "qjs_tmp")
+        base_dir = files_dir or (os.path.dirname(cookie_file) if cookie_file else tempfile.gettempdir())
+        qjs_tmp = os.path.join(base_dir, "qjs_tmp")
         os.makedirs(qjs_tmp, exist_ok=True)
         tempfile.tempdir = qjs_tmp
 
-        opts["js_runtimes"] = {"quickjs": {}}
-        opts["extractor_args"] = {
-            "youtube": {
-                "js_use_po_token": True,
-                "player_client": ["tv", "web"],
-            }
-        }
-        opts["cachedir"] = os.path.join(os.path.dirname(cookie_file), "ytdlp_cache")
+        opts["js_runtimes"] = {"quickjs": {"path": quickjs_path}}
+        opts["remote_components"] = ["ejs:github"]
+        opts["cachedir"] = os.path.join(base_dir, "ytdlp_cache")
+
+    youtube_args = {
+        "player_client": ["tv", "web"] if cookie_file else ["mweb", "web"],
+    }
+    if age_restricted:
+        youtube_args["js_use_po_token"] = True
+    opts["extractor_args"] = {"youtube": youtube_args}
 
     url = ""
     with YoutubeDL(opts) as ydl:

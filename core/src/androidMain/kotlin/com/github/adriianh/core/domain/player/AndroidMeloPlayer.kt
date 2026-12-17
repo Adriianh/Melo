@@ -13,8 +13,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -36,15 +38,17 @@ import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(UnstableApi::class)
-class AndroidMeloPlayer(context: Context) : MeloPlayer {
+class AndroidMeloPlayer(
+    context: Context,
+) : MeloPlayer {
     companion object {
         @Volatile
         private var simpleCache: SimpleCache? = null
         private val cacheLock = Any()
         private const val MAX_AUDIO_CACHE_SIZE_BYTES = 350L * 1024 * 1024 // 350 MB
 
-        fun getAudioCache(context: Context): SimpleCache {
-            return simpleCache ?: synchronized(cacheLock) {
+        fun getAudioCache(context: Context): SimpleCache =
+            simpleCache ?: synchronized(cacheLock) {
                 simpleCache ?: run {
                     val cacheDir = File(context.cacheDir, "melo_audio_cache")
                     val databaseProvider = StandaloneDatabaseProvider(context)
@@ -54,38 +58,54 @@ class AndroidMeloPlayer(context: Context) : MeloPlayer {
                     }
                 }
             }
-        }
     }
 
-    private val audioAttributes = AudioAttributes.Builder()
-        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-        .setUsage(C.USAGE_MEDIA)
-        .build()
+    private val audioAttributes =
+        AudioAttributes
+            .Builder()
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .setUsage(C.USAGE_MEDIA)
+            .build()
 
-    private val loadControl = DefaultLoadControl.Builder()
-        .setBufferDurationsMs(
-            /* minBufferMs = */ 15_000,
-            /* maxBufferMs = */ 60_000,
-            /* bufferForPlaybackMs = */ 500,
-            /* bufferForPlaybackAfterRebufferMs = */ 1000
-        )
-        .setPrioritizeTimeOverSizeThresholds(true)
-        .build()
+    private val loadControl =
+        DefaultLoadControl
+            .Builder()
+            .setBufferDurationsMs(
+                // minBufferMs =
+                15_000,
+                // maxBufferMs =
+                60_000,
+                // bufferForPlaybackMs =
+                500,
+                // bufferForPlaybackAfterRebufferMs =
+                1000,
+            ).setPrioritizeTimeOverSizeThresholds(true)
+            .build()
 
-    private val httpDataSourceFactory = DefaultHttpDataSource.Factory()
-        .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(8000)
-        .setReadTimeoutMs(8000)
+    private val httpDataSourceFactory =
+        DefaultHttpDataSource
+            .Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(8000)
+            .setReadTimeoutMs(8000)
 
     private val upstreamFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
 
-    private val cacheDataSourceFactory = CacheDataSource.Factory()
-        .setCache(getAudioCache(context))
-        .setUpstreamDataSourceFactory(upstreamFactory)
-        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    private val resolvingUpstreamFactory =
+        ResolvingDataSource.Factory(upstreamFactory) { dataSpec ->
+            resolveGoogleVideoHeaders(dataSpec)
+        }
 
-    private val mediaSourceFactory = DefaultMediaSourceFactory(context)
-        .setDataSourceFactory(cacheDataSourceFactory)
+    private val cacheDataSourceFactory =
+        CacheDataSource
+            .Factory()
+            .setCache(getAudioCache(context))
+            .setUpstreamDataSourceFactory(resolvingUpstreamFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+    private val mediaSourceFactory =
+        DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(cacheDataSourceFactory)
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -97,14 +117,16 @@ class AndroidMeloPlayer(context: Context) : MeloPlayer {
         }
     }
 
-    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context)
-        .setLooper(Looper.getMainLooper())
-        .setMediaSourceFactory(mediaSourceFactory)
-        .setLoadControl(loadControl)
-        .setAudioAttributes(audioAttributes, true)
-        .setHandleAudioBecomingNoisy(true)
-        .setWakeMode(C.WAKE_MODE_NETWORK)
-        .build()
+    val exoPlayer: ExoPlayer =
+        ExoPlayer
+            .Builder(context)
+            .setLooper(Looper.getMainLooper())
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
     private val _state = MutableStateFlow(PlaybackState())
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
@@ -314,3 +336,45 @@ class AndroidMeloPlayer(context: Context) : MeloPlayer {
         }
     }
 }
+
+private const val ANDROID_BROWSER_UA =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+@OptIn(UnstableApi::class)
+private fun resolveGoogleVideoHeaders(dataSpec: DataSpec): DataSpec {
+    val uri = dataSpec.uri
+    val host = uri.host ?: return dataSpec
+    if (!host.contains("googlevideo.com")) return dataSpec
+    val client = uri.getQueryParameter("c").orEmpty()
+    val ua = androidYouTubeUserAgent(client)
+    val origin =
+        if (client == "ANDROID_MUSIC") "https://music.youtube.com" else "https://www.youtube.com"
+    val headers =
+        mapOf(
+            "User-Agent" to ua,
+            "Referer" to "$origin/",
+        )
+    return dataSpec.withAdditionalHeaders(headers)
+}
+
+private fun androidYouTubeUserAgent(client: String): String =
+    when (client) {
+        "IOS" -> "com.google.ios.youtube/20.51.39 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)"
+        "ANDROID_VR" ->
+            "com.google.android.apps.youtube.vr.oculus/1.61.48 " +
+                "(Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)"
+        "ANDROID_MUSIC" ->
+            "com.google.android.apps.youtube.music/7.21.50 " +
+                "(Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UD1A.231105.004; Cronet/132.0.6808.3) gzip"
+        "TVHTML5" ->
+            "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) " +
+                "AppleWebkit/605.1.15 (KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15"
+        "TVHTML5_SIMPLY_EMBEDDED_PLAYER" ->
+            "Mozilla/5.0 (PlayStation; PlayStation 4/12.02) " +
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15"
+        "VISIONOS" ->
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+        else -> ANDROID_BROWSER_UA
+    }

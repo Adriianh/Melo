@@ -32,10 +32,14 @@ class YtDlpAudioProvider(context: Context) : AudioProvider {
         durationMs: Long,
     ): String? = null
 
-    override suspend fun getStreamUrl(sourceId: String): String? = withContext(MeloDispatchers.IO) {
-        val cookie = YouTube.cookie ?: return@withContext null
-        resolveWithEngine(sourceId, cookie, ageRestricted = false, quickJs = null)
-    }
+    override suspend fun getStreamUrl(sourceId: String): String? =
+        withContext(MeloDispatchers.IO) {
+            val quickJs = QuickJs.ensure(appContext)
+            if (quickJs != null) {
+                seedChallengeSolverCache()
+            }
+            resolveWithEngine(sourceId, YouTube.cookie, ageRestricted = false, quickJs = quickJs)
+        }
 
     override suspend fun getAgeRestrictedStreamUrl(sourceId: String): String? {
         val cookie = YouTube.cookie ?: return null
@@ -70,25 +74,26 @@ class YtDlpAudioProvider(context: Context) : AudioProvider {
 
     private suspend fun resolveWithEngine(
         sourceId: String,
-        cookie: String,
+        cookie: String?,
         ageRestricted: Boolean,
         quickJs: File?,
     ): String? {
         val timeoutMs = if (ageRestricted) 150_000L else 45_000L
-        val url = mutex.withLock {
-            withTimeoutOrNull(timeoutMs.milliseconds) {
-                try {
-                    engine.getAudioUrl(
-                        sourceId,
-                        toNetscapeCookieFile(cookie),
-                        ageRestricted,
-                        quickJs
-                    )
-                } catch (_: Exception) {
-                    ""
+        val url =
+            mutex.withLock {
+                withTimeoutOrNull(timeoutMs.milliseconds) {
+                    try {
+                        engine.getAudioUrl(
+                            sourceId,
+                            cookie?.let(::toNetscapeCookieFile),
+                            ageRestricted,
+                            quickJs,
+                        )
+                    } catch (_: Exception) {
+                        ""
+                    }
                 }
             }
-        }
         return url?.takeIf { it.isNotBlank() }
     }
 
@@ -100,10 +105,11 @@ class YtDlpAudioProvider(context: Context) : AudioProvider {
         embedMetadata: Boolean,
     ): String? = null
 
-    private fun toNetscapeCookieFile(cookie: String): String = buildString {
-        appendLine("# Netscape HTTP Cookie File")
-        for ((name, value) in parseCookieString(cookie)) {
-            appendLine(".youtube.com\tTRUE\t/\tFALSE\t0\t$name\t$value")
+    private fun toNetscapeCookieFile(cookie: String): String =
+        buildString {
+            appendLine("# Netscape HTTP Cookie File")
+            for ((name, value) in parseCookieString(cookie)) {
+                appendLine(".youtube.com\tTRUE\t/\tFALSE\t0\t$name\t$value")
+            }
         }
-    }
 }

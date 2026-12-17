@@ -43,7 +43,7 @@ public final class YtDlpEngine {
      */
     public String getAudioUrl(String videoId, String cookiesNetscape, boolean ageRestricted, File quickJsRuntime) {
         File cookieFile = writeCookies(cookiesNetscape);
-        if (cookieFile == null) {
+        if (ageRestricted && cookieFile == null) {
             return "";
         }
         if (!Python.isStarted()) {
@@ -54,9 +54,11 @@ public final class YtDlpEngine {
             mod = Python.getInstance().getModule("ytdlp_engine");
             module = mod;
         }
+        String cookiePath = cookieFile == null ? "" : cookieFile.getAbsolutePath();
         String quickJsPath = quickJsRuntime == null ? "" : quickJsRuntime.getAbsolutePath();
+        String filesDirPath = appContext.getFilesDir().getAbsolutePath();
         Object result = mod.callAttr(
-                "get_audio_url", videoId, cookieFile.getAbsolutePath(), ageRestricted, quickJsPath);
+                "get_audio_url", videoId, cookiePath, ageRestricted, quickJsPath, filesDirPath);
         return result == null ? "" : result.toString();
     }
 

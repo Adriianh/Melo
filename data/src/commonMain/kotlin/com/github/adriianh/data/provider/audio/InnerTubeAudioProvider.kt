@@ -129,6 +129,7 @@ class InnerTubeAudioProvider(
         val targetQuality = if (settings.dataSaver) AudioQuality.LOW else settings.audioQuality
 
         var resolvedUrl: String? = null
+        var rqhFallbackUrl: String? = null
         var ageRestricted = false
         var loginGated = false
         var ageGateDeferred: Deferred<String?>? = null
@@ -197,9 +198,12 @@ class InnerTubeAudioProvider(
                 }
                 val url = urlResult.getOrNull()
                 if (url.isNullOrEmpty()) continue
-                // These URLs are missing a PO token and googlevideo rejects them
-                // with HTTP 403. Skip them so yt-dlp can mint a playable URL.
-                if (url.contains("rqh=1")) continue
+                // Prefer URLs without rqh=1 (missing PO token can 403 on some clients),
+                // but keep the first one as a last resort if all other fallbacks fail.
+                if (url.contains("rqh=1")) {
+                    if (rqhFallbackUrl == null) rqhFallbackUrl = url
+                    continue
+                }
                 resolvedUrl = url
                 preferredClientName = client.clientName
                 ageGateDeferred?.cancel()
@@ -235,6 +239,12 @@ class InnerTubeAudioProvider(
                 preferredItags
                     .firstNotNullOfOrNull { itag -> playableStreams.firstOrNull { it.first == itag }?.second }
                     ?: playableStreams.firstOrNull()?.second
+            if (resolvedUrl.isNullOrEmpty() && rqhFallbackUrl == null) {
+                rqhFallbackUrl =
+                    preferredItags
+                        .firstNotNullOfOrNull { itag -> streams.firstOrNull { it.first == itag }?.second }
+                        ?: streams.firstOrNull()?.second
+            }
             if (!resolvedUrl.isNullOrEmpty()) {
                 ageGateDeferred?.cancel()
             }
@@ -258,6 +268,9 @@ class InnerTubeAudioProvider(
         if (resolvedUrl.isNullOrEmpty() && ageRestricted) {
             ageGateDeferred?.cancel()
             resolvedUrl = resolveFallbackUrl(sourceId)
+        }
+        if (resolvedUrl.isNullOrEmpty() && !ageRestricted && !rqhFallbackUrl.isNullOrEmpty()) {
+            resolvedUrl = rqhFallbackUrl
         }
         if (resolvedUrl.isNullOrEmpty()) {
             // Only surface the sign-in gate when there are credentials to try;
