@@ -160,6 +160,26 @@ private fun MeloScreen.observePlaybackEvents() {
                     }
                 }
 
+                is PlaybackEvent.AgeRestricted -> {
+                    val msg =
+                        if (event.skippedToNext) {
+                            "\"${event.track.title}\" is age-restricted (sign-in required), skipping..."
+                        } else {
+                            "\"${event.track.title}\" is age-restricted (sign-in required)."
+                        }
+                    appRunner()?.runOnRenderThread {
+                        showToast(msg, ToastKind.ERROR)
+                        state =
+                            state.copy(
+                                player =
+                                    state.player.copy(
+                                        audioError = msg,
+                                        isLoadingAudio = false,
+                                    ),
+                            )
+                    }
+                }
+
                 is PlaybackEvent.TrackStarted -> handlePlaybackTrackStarted(event.track)
             }
         }
@@ -188,8 +208,9 @@ private fun MeloScreen.handlePlaybackTrackStarted(track: Track) {
         scope.launch(Dispatchers.IO) { markTrackAccessed(track.id) }
         if (settingsViewState.currentSettings.autoDownload) {
             val qs = playbackManager.queueState.value
-            val nextTracks = (qs.currentIndex + 1 until minOf(qs.tracks.size, qs.currentIndex + 3))
-                .mapNotNull { qs.tracks.getOrNull(it) }
+            val nextTracks =
+                (qs.currentIndex + 1 until minOf(qs.tracks.size, qs.currentIndex + 3))
+                    .mapNotNull { qs.tracks.getOrNull(it) }
             nextTracks.forEach { next ->
                 scope.launch(Dispatchers.IO) { downloadTrack(next) }
             }
@@ -203,21 +224,26 @@ private fun MeloScreen.handlePlaybackTrackStarted(track: Track) {
                 if (state.player.nowPlaying?.id == track.id) {
                     val parsed = if (lrc != null) LrcParser.parse(lrc) else emptyList()
                     val isDetailTrack = state.detail.selectedTrack == null || state.detail.selectedTrack?.id == track.id
-                    state = state.copy(
-                        player = state.player.copy(
-                            syncedLyrics = parsed,
-                            isLoadingSyncedLyrics = false,
-                        ),
-                        detail = if (isDetailTrack) {
-                            state.detail.copy(
-                                syncedLyrics = parsed,
-                                lyrics = parsed.joinToString("\n") { it.text },
-                                plainLyricsTranslation = null,
-                                isAutoScrollLyrics = true,
-                                lyricsScrollOffset = 0,
-                            )
-                        } else state.detail
-                    )
+                    state =
+                        state.copy(
+                            player =
+                                state.player.copy(
+                                    syncedLyrics = parsed,
+                                    isLoadingSyncedLyrics = false,
+                                ),
+                            detail =
+                                if (isDetailTrack) {
+                                    state.detail.copy(
+                                        syncedLyrics = parsed,
+                                        lyrics = parsed.joinToString("\n") { it.text },
+                                        plainLyricsTranslation = null,
+                                        isAutoScrollLyrics = true,
+                                        lyricsScrollOffset = 0,
+                                    )
+                                } else {
+                                    state.detail
+                                },
+                        )
                     if (parsed.isNotEmpty() && state.player.lyricsTranslationMode != LyricsTranslationMode.ORIGINAL) {
                         translateLyricsForTrack(track)
                     }
@@ -232,33 +258,41 @@ private fun MeloScreen.handlePlaybackTrackStarted(track: Track) {
 
     appRunner()?.runOnRenderThread {
         val isDetailTrack = state.detail.selectedTrack?.id == track.id
-        state = state.copy(
-            player = state.player.copy(
-                audioError = null,
-                isLoadingAudio = true,
-                syncedLyrics = emptyList(),
-                isLoadingSyncedLyrics = true,
-                isTranslatingLyrics = false,
-                nowPlayingArtwork = null,
-                marqueeOffset = 0,
-                nowPlayingPositionMs = 0L,
-                progress = 0.0,
-            ),
-            screen = if (state.screen is ScreenState.NowPlaying) {
-                (state.screen as ScreenState.NowPlaying).copy(
-                    isAutoScrollLyrics = true,
-                    lyricsScrollOffset = 0
-                )
-            } else state.screen,
-            detail = if (isDetailTrack) {
-                state.detail.copy(
-                    syncedLyrics = emptyList(),
-                    plainLyricsTranslation = null,
-                    lyricsScrollOffset = 0,
-                    isAutoScrollLyrics = true,
-                    isTranslatingLyrics = false,
-                )
-            } else state.detail
-        )
+        state =
+            state.copy(
+                player =
+                    state.player.copy(
+                        audioError = null,
+                        isLoadingAudio = true,
+                        syncedLyrics = emptyList(),
+                        isLoadingSyncedLyrics = true,
+                        isTranslatingLyrics = false,
+                        nowPlayingArtwork = null,
+                        marqueeOffset = 0,
+                        nowPlayingPositionMs = 0L,
+                        progress = 0.0,
+                    ),
+                screen =
+                    if (state.screen is ScreenState.NowPlaying) {
+                        (state.screen as ScreenState.NowPlaying).copy(
+                            isAutoScrollLyrics = true,
+                            lyricsScrollOffset = 0,
+                        )
+                    } else {
+                        state.screen
+                    },
+                detail =
+                    if (isDetailTrack) {
+                        state.detail.copy(
+                            syncedLyrics = emptyList(),
+                            plainLyricsTranslation = null,
+                            lyricsScrollOffset = 0,
+                            isAutoScrollLyrics = true,
+                            isTranslatingLyrics = false,
+                        )
+                    } else {
+                        state.detail
+                    },
+            )
     }
 }

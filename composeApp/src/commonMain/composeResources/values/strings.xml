@@ -1523,4 +1523,7 @@
     <string name="stats_strip_rank_albums">N.º %1$d en tus álbumes</string>
     <string name="stats_strip_rank_playlists">N.º %1$d en playlists</string>
     <string name="stats_detail_action_view_in_ranking">Ver en el ranking</string>
+    <string name="playback_age_restricted_sign_in">«%1$s» requiere iniciar sesión por restricción de edad</string>
+    <string name="playback_age_restricted_skipped">«%1$s» requiere iniciar sesión por restricción de edad (saltando)</string>
+    <string name="playback_age_restricted_action_sign_in">Iniciar sesión</string>
 </resources>

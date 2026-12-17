@@ -837,10 +837,35 @@ class PlaybackManagerTest {
             )
             assertTrue(
                 events.any {
-                    it is PlaybackEvent.Error && it.message.contains("age-restricted")
+                    it is PlaybackEvent.AgeRestricted &&
+                        it.track.id == "1" &&
+                        it.skippedToNext
                 },
             )
             assertTrue(events.any { it is PlaybackEvent.TrackStarted && it.track.id == "2" })
+            collector.cancel()
+        }
+
+    @Test
+    fun `single age-restricted track parks playback and emits AgeRestricted without skipping`() =
+        runTest {
+            coEvery { getStreamUseCase(match { it.id == "1" }) } throws AgeRestrictedException("1")
+            val scope = managerScope()
+            val manager = createManager(scope)
+            val (events, collector) = collectEvents(scope, manager)
+
+            manager.playTrack(fakeTrack("1"))
+            scope.advanceUntilIdle()
+
+            coVerify(exactly = 1) { getStreamUseCase(match { it.id == "1" }) }
+            verify { meloPlayer.setIdleTrack(match { it.id == "1" }, 0L) }
+            assertTrue(
+                events.any {
+                    it is PlaybackEvent.AgeRestricted &&
+                        it.track.id == "1" &&
+                        !it.skippedToNext
+                },
+            )
             collector.cancel()
         }
 

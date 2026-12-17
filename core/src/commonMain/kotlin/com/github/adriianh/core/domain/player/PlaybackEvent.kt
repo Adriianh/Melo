@@ -10,6 +10,12 @@ sealed interface PlaybackEvent {
     /** A track could not be resolved/played and the queue moved on (or stopped). */
     data class Error(val message: String) : PlaybackEvent
 
+    /** A track is age-restricted and requires a signed-in YouTube account to play. */
+    data class AgeRestricted(
+        val track: Track,
+        val skippedToNext: Boolean,
+    ) : PlaybackEvent
+
     /** A track successfully started loading into the player. */
     data class TrackStarted(
         val track: Track,
