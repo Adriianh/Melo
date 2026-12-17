@@ -12,7 +12,7 @@ import tempfile
 
 def _install_popen_shim():
     try:
-        from com.github.adriianh.ytdlpipe import JavaProcRunner
+        from com.github.adriianh.ytdlpipe import AndroidV8JsRunner, JavaProcRunner
         from java.util import ArrayList
         import yt_dlp.utils as _pkg
         import yt_dlp.utils._utils as _u
@@ -57,9 +57,12 @@ def _install_popen_shim():
                 argv = ArrayList()
                 for arg in self._argv:
                     argv.add(arg)
-                result = JavaProcRunner.exec(
-                    argv, stdin_bytes, env_pairs, int(effective_timeout * 1000), None
-                )
+                timeout_ms = int(effective_timeout * 1000)
+                result = AndroidV8JsRunner.tryExec(argv, stdin_bytes, timeout_ms)
+                if result is None:
+                    result = JavaProcRunner.exec(
+                        argv, stdin_bytes, env_pairs, timeout_ms, None
+                    )
                 if result.error:
                     if "No such file" in result.error:
                         raise FileNotFoundError(2, result.error, self._argv[0])

@@ -23,6 +23,7 @@ public final class YtDlpEngine {
 
     public YtDlpEngine(Context context) {
         this.appContext = context.getApplicationContext();
+        AndroidV8JsRunner.init(this.appContext);
     }
 
     /**
