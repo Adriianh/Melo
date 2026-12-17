@@ -140,11 +140,12 @@ class YtDlpAudioProvider(
             }
             if (ageRestricted) {
                 // Age-gated videos need yt-dlp's EJS challenge solver, which only
-                // works with a JavaScript runtime. Enabling it for regular tracks
-                // is not needed and makes resolutions significantly slower.
+                // works with a JavaScript runtime. Restricting player clients avoids
+                // wasting time probing unrelated clients before tv/web.
+                args += listOf("--extractor-args", "youtube:player-client=tv,web,android")
                 quickJsPath?.let { args += listOf("--js-runtimes", "quickjs:$it") }
             } else {
-                args += listOf("--extractor-args", "youtube:player-client=ios,web,android")
+                args += listOf("--extractor-args", "youtube:player-client=tv,ios,web,android")
             }
             args +=
                 listOf(
@@ -360,7 +361,8 @@ class YtDlpAudioProvider(
                 val stepMs = minOf(PROCESS_POLL_INTERVAL_MS, remainingMs)
                 if (withContext(Dispatchers.IO) {
                         process.waitFor(stepMs, TimeUnit.MILLISECONDS)
-                    }) {
+                    }
+                ) {
                     withContext(Dispatchers.IO) {
                         drain.join(2_000)
                     }
@@ -372,7 +374,8 @@ class YtDlpAudioProvider(
                 process.destroy()
                 if (!withContext(Dispatchers.IO) {
                         process.waitFor(2, TimeUnit.SECONDS)
-                    }) {
+                    }
+                ) {
                     process.destroyForcibly()
                 }
                 withContext(Dispatchers.IO) {
