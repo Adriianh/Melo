@@ -134,7 +134,12 @@ def get_audio_url(video_id, cookie_file, age_restricted, quickjs_path):
         tempfile.tempdir = qjs_tmp
 
         opts["js_runtimes"] = {"quickjs": {}}
-        opts["extractor_args"] = {"youtube": {"js_use_po_token": True}}
+        opts["extractor_args"] = {
+            "youtube": {
+                "js_use_po_token": True,
+                "player_client": ["tv", "web"],
+            }
+        }
         opts["cachedir"] = os.path.join(os.path.dirname(cookie_file), "ytdlp_cache")
 
     url = ""

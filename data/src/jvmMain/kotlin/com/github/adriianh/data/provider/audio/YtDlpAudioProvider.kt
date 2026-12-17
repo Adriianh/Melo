@@ -50,7 +50,7 @@ class YtDlpAudioProvider(
     }
 
     private val ytDlpBin: String by lazy { YtDlpBootstrap.resolve() }
-    private val quickJsPath: String? by lazy { QuickJsBootstrap.resolve() }
+    private val jsRuntime: Pair<String, String>? by lazy { QuickJsBootstrap.resolvePreferredRuntime() }
     private val streamUrlCache = ConcurrentHashMap<String, String>()
     private val sourceIdCache = ConcurrentHashMap<String, String>()
     private val processMutex = Mutex()
@@ -120,6 +120,11 @@ class YtDlpAudioProvider(
             resolveStreamUrl(sourceId, ageRestricted = true)
         }
 
+    override suspend fun invalidateStreamUrl(sourceId: String) {
+        streamUrlCache.remove(sourceId)
+        fallback?.invalidateStreamUrl(sourceId)
+    }
+
     private suspend fun resolveStreamUrl(
         sourceId: String,
         ageRestricted: Boolean,
@@ -140,10 +145,11 @@ class YtDlpAudioProvider(
             }
             if (ageRestricted) {
                 // Age-gated videos need yt-dlp's EJS challenge solver, which only
-                // works with a JavaScript runtime. Restricting player clients avoids
-                // wasting time probing unrelated clients before tv/web.
+                // works with a JavaScript runtime. Prefer JIT runtimes (deno/node/bun)
+                // over QuickJS and persist the solver cache across invocations.
                 args += listOf("--extractor-args", "youtube:player-client=tv,web,android")
-                quickJsPath?.let { args += listOf("--js-runtimes", "quickjs:$it") }
+                args += listOf("--cache-dir", QuickJsBootstrap.ytDlpCacheDir.absolutePath)
+                jsRuntime?.let { (name, path) -> args += listOf("--js-runtimes", "$name:$path") }
             } else {
                 args += listOf("--extractor-args", "youtube:player-client=tv,ios,web,android")
             }
@@ -237,7 +243,7 @@ class YtDlpAudioProvider(
                     if (cookieFile != null) {
                         args.addAll(0, listOf("--cookies", cookieFile.absolutePath))
                     }
-                    quickJsPath?.let { args.addAll(0, listOf("--js-runtimes", "quickjs:$it")) }
+                    jsRuntime?.let { (name, path) -> args.addAll(0, listOf("--js-runtimes", "$name:$path")) }
                     runYtDlp(DOWNLOAD_TIMEOUT_MS, args)
                 } finally {
                     cookieFile?.delete()
