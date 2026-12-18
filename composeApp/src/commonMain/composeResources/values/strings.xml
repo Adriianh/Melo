@@ -474,6 +474,10 @@
     <string name="library_playlist_delete_warning">Acción permanente</string>
     <string name="library_playlist_delete_confirm">¿Estás seguro de que deseas eliminar \"%1$s\"?</string>
     <string name="library_playlist_delete_message">Esta lista se borrará de tu biblioteca. Las canciones guardadas o descargadas en tu dispositivo no se verán afectadas.</string>
+    <string name="library_playlist_delete_remote_failed_title">No se pudo eliminar en YouTube</string>
+    <string name="library_playlist_delete_remote_failed_warning">Solo borrado local</string>
+    <string name="library_playlist_delete_remote_failed_message">Solo se borrará de forma local, permanecerá en tu cuenta de YouTube.</string>
+    <string name="library_playlist_delete_local_confirm">Confirmar</string>
     <string name="library_playlist_create_title">Crear playlist</string>
     <string name="library_playlist_custom_subtitle">Lista personalizada</string>
     <string name="library_playlist_create_hint">Crea una lista personalizada con tus canciones favoritas</string>

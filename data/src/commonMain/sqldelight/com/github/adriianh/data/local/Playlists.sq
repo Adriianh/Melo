@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS playlists (
     icon_type    TEXT,
     icon_value   TEXT,
     pinned       INTEGER NOT NULL DEFAULT 0,
-    pin_order    INTEGER NOT NULL DEFAULT 0
+    pin_order    INTEGER NOT NULL DEFAULT 0,
+    remote_id    TEXT
 );
 
 CREATE TABLE IF NOT EXISTS playlist_identities (
@@ -41,9 +42,10 @@ INSERT INTO playlists (
     icon_type,
     icon_value,
     pinned,
-    pin_order
+    pin_order,
+    remote_id
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 renamePlaylist:
 UPDATE playlists SET name = ? WHERE id = ?;
@@ -82,6 +84,7 @@ SELECT
     p.icon_value,
     p.pinned,
     p.pin_order,
+    p.remote_id,
     COUNT(pt.track_id) AS track_count,
     (
         SELECT GROUP_CONCAT(ordered.artwork_url)
@@ -130,6 +133,12 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteRemoteIdentity:
 DELETE FROM playlist_identities WHERE playlist_id = ?;
+
+selectPlaylistRemoteId:
+SELECT remote_id FROM playlists WHERE id = ?;
+
+updatePlaylistRemoteId:
+UPDATE playlists SET remote_id = ? WHERE id = ?;
 
 lastInsertId:
 SELECT last_insert_rowid();

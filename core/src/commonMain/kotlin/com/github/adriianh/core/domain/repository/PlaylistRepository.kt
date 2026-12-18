@@ -38,6 +38,13 @@ interface PlaylistRepository {
 
     suspend fun deletePlaylist(id: Long)
 
+    suspend fun getPlaylistRemoteId(id: Long): String? = null
+
+    suspend fun updatePlaylistRemoteId(
+        id: Long,
+        remoteId: String?,
+    ) = Unit
+
     suspend fun addTrackToPlaylist(
         playlistId: Long,
         track: Track,

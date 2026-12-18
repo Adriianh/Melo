@@ -87,6 +87,14 @@ fun LibraryTabContent(
         onClearSelection = onClearSelection,
     )
 
+    state.pendingLocalOnlyDelete?.let { target ->
+        PlaylistLocalOnlyDeleteDialog(
+            playlistName = target.name,
+            onConfirm = viewModel::confirmLocalOnlyDelete,
+            onDismiss = viewModel::dismissLocalOnlyDelete,
+        )
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         Crossfade(
             targetState = tab,

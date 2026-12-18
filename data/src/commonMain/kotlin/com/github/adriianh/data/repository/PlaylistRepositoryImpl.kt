@@ -64,6 +64,7 @@ class PlaylistRepositoryImpl(
                         icon = identity.icon,
                         pinned = identity.pinned,
                         pinOrder = identity.pinOrder,
+                        remoteId = row.remote_id,
                     )
                 }
             }
@@ -102,6 +103,7 @@ class PlaylistRepositoryImpl(
                     icon_value = encoded.iconValue,
                     pinned = encoded.pinned,
                     pin_order = encoded.pinOrder,
+                    remote_id = null,
                 )
                 playlistsQueries.lastInsertId().executeAsOne()
             }
@@ -129,6 +131,7 @@ class PlaylistRepositoryImpl(
                     icon_value = encoded.iconValue,
                     pinned = encoded.pinned,
                     pin_order = encoded.pinOrder,
+                    remote_id = null,
                 )
                 val newId = playlistsQueries.lastInsertId().executeAsOne()
                 tracks.forEachIndexed { index, track ->
@@ -188,6 +191,20 @@ class PlaylistRepositoryImpl(
             dismissedQueries.deleteDismissedForPlaylist("local:$id")
             dismissedQueries.deleteDismissedForPlaylist(id.toString())
             playlistsQueries.deletePlaylist(id)
+        }
+    }
+
+    override suspend fun getPlaylistRemoteId(id: Long): String? =
+        withContext(MeloDispatchers.IO) {
+            playlistsQueries.selectPlaylistRemoteId(id).executeAsOneOrNull()?.remote_id
+        }
+
+    override suspend fun updatePlaylistRemoteId(
+        id: Long,
+        remoteId: String?,
+    ) {
+        withContext(MeloDispatchers.IO) {
+            playlistsQueries.updatePlaylistRemoteId(remote_id = remoteId, id = id)
         }
     }
 

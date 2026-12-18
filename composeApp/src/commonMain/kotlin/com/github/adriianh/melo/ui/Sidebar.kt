@@ -41,6 +41,7 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.sidebar_liked_music
 import com.github.adriianh.melo.resources.sidebar_nav_landmark
 import com.github.adriianh.melo.ui.library.components.PlaylistDeleteDialog
+import com.github.adriianh.melo.ui.library.components.PlaylistLocalOnlyDeleteDialog
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
@@ -160,6 +161,14 @@ internal fun MainSidebar(
                 playlistPendingDelete = null
             },
             onDismiss = { playlistPendingDelete = null },
+        )
+    }
+
+    state.pendingLocalOnlyDelete?.let { target ->
+        PlaylistLocalOnlyDeleteDialog(
+            playlistName = target.title,
+            onConfirm = viewModel::confirmLocalOnlyDelete,
+            onDismiss = viewModel::dismissLocalOnlyDelete,
         )
     }
 

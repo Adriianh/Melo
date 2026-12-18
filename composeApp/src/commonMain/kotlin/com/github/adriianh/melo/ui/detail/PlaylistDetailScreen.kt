@@ -99,6 +99,7 @@ import com.github.adriianh.melo.ui.detail.components.ReorderablePlaylistTrackIte
 import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.library.LibraryViewModel
+import com.github.adriianh.melo.ui.library.components.PlaylistLocalOnlyDeleteDialog
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
@@ -358,6 +359,14 @@ fun PlaylistDetailScreen(
                 showDeleteDialog = false
                 viewModel.deleteLocalPlaylist(onBack)
             },
+        )
+    }
+
+    if (uiState.showLocalOnlyDeleteConfirm) {
+        PlaylistLocalOnlyDeleteDialog(
+            playlistName = effectiveTitle,
+            onDismiss = viewModel::dismissLocalOnlyDelete,
+            onConfirm = { viewModel.confirmLocalOnlyDelete(onBack) },
         )
     }
 

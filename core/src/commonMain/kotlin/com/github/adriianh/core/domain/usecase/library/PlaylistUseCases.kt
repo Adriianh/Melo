@@ -4,6 +4,7 @@ import com.github.adriianh.core.domain.model.Playlist
 import com.github.adriianh.core.domain.model.PlaylistIdentity
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.repository.PlaylistRepository
+import com.github.adriianh.core.domain.repository.RemoteLibraryRepository
 import kotlinx.coroutines.flow.Flow
 
 class GetPlaylistsUseCase(
@@ -24,7 +25,14 @@ class CreatePlaylistUseCase(
     suspend operator fun invoke(
         name: String,
         identity: PlaylistIdentity = PlaylistIdentity(),
-    ): Long = repository.createPlaylist(name.trim(), identity)
+        remoteId: String? = null,
+    ): Long {
+        val localId = repository.createPlaylist(name.trim(), identity)
+        if (!remoteId.isNullOrBlank()) {
+            repository.updatePlaylistRemoteId(localId, remoteId)
+        }
+        return localId
+    }
 }
 
 class RenamePlaylistUseCase(
@@ -71,6 +79,43 @@ class DeletePlaylistUseCase(
     private val repository: PlaylistRepository,
 ) {
     suspend operator fun invoke(id: Long) = repository.deletePlaylist(id)
+}
+
+sealed interface DeleteLocalPlaylistResult {
+    data object Deleted : DeleteLocalPlaylistResult
+
+    data class RemoteDeleteFailed(
+        val localPlaylistId: Long,
+        val remotePlaylistId: String,
+        val error: Throwable,
+    ) : DeleteLocalPlaylistResult
+}
+
+class DeleteSyncedPlaylistUseCase(
+    private val playlistRepository: PlaylistRepository,
+    private val remoteLibraryRepository: RemoteLibraryRepository? = null,
+) {
+    suspend operator fun invoke(
+        id: Long,
+        forceLocalOnly: Boolean = false,
+    ): DeleteLocalPlaylistResult {
+        if (!forceLocalOnly) {
+            val remoteId = playlistRepository.getPlaylistRemoteId(id)
+            if (!remoteId.isNullOrBlank() && remoteLibraryRepository != null) {
+                val remoteResult = remoteLibraryRepository.deleteRemotePlaylist(remoteId)
+                if (remoteResult.isFailure) {
+                    return DeleteLocalPlaylistResult.RemoteDeleteFailed(
+                        localPlaylistId = id,
+                        remotePlaylistId = remoteId,
+                        error = remoteResult.exceptionOrNull() ?: IllegalStateException("Remote delete failed"),
+                    )
+                }
+                playlistRepository.deleteRemotePlaylistIdentity(remoteId)
+            }
+        }
+        playlistRepository.deletePlaylist(id)
+        return DeleteLocalPlaylistResult.Deleted
+    }
 }
 
 class AddTrackToPlaylistUseCase(

@@ -20,7 +20,9 @@ import com.github.adriianh.core.domain.repository.LibraryUpdateEvent
 import com.github.adriianh.core.domain.usecase.library.AddTrackToPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTracksToPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.CreatePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteLocalPlaylistResult
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteSyncedPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.GetAccountProfileUseCase
 import com.github.adriianh.core.domain.usecase.library.GetLikedSongsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistIdsForTrackUseCase
@@ -149,6 +151,7 @@ data class LibraryUiState(
     val offlineArtistIds: Set<String> = emptySet(),
     val offlineRemotePlaylistIds: Set<String> = emptySet(),
     val offlineCustomPlaylistIds: Set<Long> = emptySet(),
+    val pendingLocalOnlyDelete: Playlist? = null,
 )
 
 class LibraryViewModel(
@@ -160,6 +163,7 @@ class LibraryViewModel(
     private val createPlaylistUseCase: CreatePlaylistUseCase,
     private val renamePlaylistUseCase: RenamePlaylistUseCase,
     private val deletePlaylistUseCase: DeletePlaylistUseCase,
+    private val deleteSyncedPlaylistUseCase: DeleteSyncedPlaylistUseCase? = null,
     private val addTrackToPlaylistUseCase: AddTrackToPlaylistUseCase,
     private val addTracksToPlaylistUseCase: AddTracksToPlaylistUseCase,
     private val getPlaylistIdsForTrackUseCase: GetPlaylistIdsForTrackUseCase,
@@ -694,7 +698,34 @@ class LibraryViewModel(
 
     fun deletePlaylist(id: Long) {
         viewModelScope.launch(ioDispatcher) {
-            deletePlaylistUseCase(id)
+            val result =
+                deleteSyncedPlaylistUseCase?.invoke(id)
+                    ?: run {
+                        deletePlaylistUseCase(id)
+                        DeleteLocalPlaylistResult.Deleted
+                    }
+            if (result is DeleteLocalPlaylistResult.RemoteDeleteFailed) {
+                val target = _uiState.value.customPlaylists.firstOrNull { it.id == id }
+                if (target != null) {
+                    _uiState.update { it.copy(pendingLocalOnlyDelete = target) }
+                }
+            }
+        }
+    }
+
+    fun dismissLocalOnlyDelete() {
+        _uiState.update { it.copy(pendingLocalOnlyDelete = null) }
+    }
+
+    fun confirmLocalOnlyDelete() {
+        val target = _uiState.value.pendingLocalOnlyDelete ?: return
+        _uiState.update { it.copy(pendingLocalOnlyDelete = null) }
+        viewModelScope.launch(ioDispatcher) {
+            if (deleteSyncedPlaylistUseCase != null) {
+                deleteSyncedPlaylistUseCase.invoke(target.id, forceLocalOnly = true)
+            } else {
+                deletePlaylistUseCase(target.id)
+            }
         }
     }
 

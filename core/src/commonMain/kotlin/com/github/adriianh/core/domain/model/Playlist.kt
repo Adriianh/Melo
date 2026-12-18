@@ -105,6 +105,7 @@ data class Playlist(
     val icon: PlaylistIcon? = null,
     val pinned: Boolean = false,
     val pinOrder: Int = 0,
+    val remoteId: String? = null,
 ) {
     val identity: PlaylistIdentity
         get() =

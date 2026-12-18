@@ -12,7 +12,9 @@ import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.model.search.entityId
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.repository.OfflineRepository
+import com.github.adriianh.core.domain.usecase.library.DeleteLocalPlaylistResult
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteSyncedPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserAlbumsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserArtistsUseCase
@@ -53,8 +55,10 @@ data class EntityDetailUiState(
     val activeDownloadsMap: Map<String, Float> = emptyMap(),
     val downloadedArtistTracks: List<Track> = emptyList(),
     val isOffline: Boolean = false,
+    val showLocalOnlyDeleteConfirm: Boolean = false,
 )
 
+@Suppress("LargeClass")
 class EntityDetailViewModel(
     private val getEntityDetailsUseCase: GetEntityDetailsUseCase,
     private val toggleLikeAlbumUseCase: ToggleLikeAlbumUseCase,
@@ -72,6 +76,7 @@ class EntityDetailViewModel(
     private val getPlaylistTracksUseCase: GetPlaylistTracksUseCase? = null,
     private val removeTrackFromPlaylistUseCase: RemoveTrackFromPlaylistUseCase? = null,
     private val deletePlaylistUseCase: DeletePlaylistUseCase? = null,
+    private val deleteSyncedPlaylistUseCase: DeleteSyncedPlaylistUseCase? = null,
     private val renamePlaylistUseCase: RenamePlaylistUseCase? = null,
     private val reorderPlaylistTracksUseCase: ReorderPlaylistTracksUseCase? = null,
     private val ioDispatcher: CoroutineDispatcher = MeloDispatchers.IO,
@@ -369,7 +374,38 @@ class EntityDetailViewModel(
                 .removePrefix("custom:")
                 .toLongOrNull() ?: return
         viewModelScope.launch {
-            deletePlaylistUseCase?.invoke(localPlaylistId)
+            val result =
+                deleteSyncedPlaylistUseCase?.invoke(localPlaylistId)
+                    ?: run {
+                        deletePlaylistUseCase?.invoke(localPlaylistId)
+                        DeleteLocalPlaylistResult.Deleted
+                    }
+            when (result) {
+                DeleteLocalPlaylistResult.Deleted -> onDeleted()
+                is DeleteLocalPlaylistResult.RemoteDeleteFailed ->
+                    _uiState.update { it.copy(showLocalOnlyDeleteConfirm = true) }
+            }
+        }
+    }
+
+    fun dismissLocalOnlyDelete() {
+        _uiState.update { it.copy(showLocalOnlyDeleteConfirm = false) }
+    }
+
+    fun confirmLocalOnlyDelete(onDeleted: () -> Unit) {
+        val entity = _uiState.value.entity as? SearchResult.Playlist ?: return
+        val localPlaylistId =
+            entity.id
+                .removePrefix("local:")
+                .removePrefix("custom:")
+                .toLongOrNull() ?: return
+        _uiState.update { it.copy(showLocalOnlyDeleteConfirm = false) }
+        viewModelScope.launch {
+            if (deleteSyncedPlaylistUseCase != null) {
+                deleteSyncedPlaylistUseCase.invoke(localPlaylistId, forceLocalOnly = true)
+            } else {
+                deletePlaylistUseCase?.invoke(localPlaylistId)
+            }
             onDeleted()
         }
     }

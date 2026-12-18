@@ -479,7 +479,7 @@ class InnerTube(
         setBody(
             PlaylistDeleteBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                playlistId = playlistId
+                playlistId = playlistId.removePrefix("VL"),
             )
         )
     }

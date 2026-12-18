@@ -17,9 +17,11 @@ import com.github.adriianh.core.domain.repository.LibraryUpdateEvent
 import com.github.adriianh.core.domain.usecase.library.AddFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTrackToRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTracksToPlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteLocalPlaylistResult
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteSyncedPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.GetAccountProfileUseCase
 import com.github.adriianh.core.domain.usecase.library.GetFavoritesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetLikedSongsUseCase
@@ -84,6 +86,7 @@ data class SidebarUiState(
     val sort: SidebarPlaylistSort = SidebarPlaylistSort.RECENT,
     val customOrderIds: List<String> = emptyList(),
     val filterQuery: String = "",
+    val pendingLocalOnlyDelete: SidebarPlaylistEntry? = null,
 ) {
     val allExistingPlaylistNames: List<String>
         get() = localPlaylists.map { it.name } + playlists.map { it.title }
@@ -111,6 +114,7 @@ class SidebarViewModel(
     private val deletePlaylistUseCase: DeletePlaylistUseCase? = null,
     private val deleteRemotePlaylistUseCase: DeleteRemotePlaylistUseCase? = null,
     private val deleteRemotePlaylistIdentityUseCase: DeleteRemotePlaylistIdentityUseCase? = null,
+    private val deleteSyncedPlaylistUseCase: DeleteSyncedPlaylistUseCase? = null,
     private val addTracksToPlaylistUseCase: AddTracksToPlaylistUseCase? = null,
     private val removeTrackFromPlaylistUseCase: RemoveTrackFromPlaylistUseCase? = null,
     private val addFavoriteUseCase: AddFavoriteUseCase? = null,
@@ -353,13 +357,42 @@ class SidebarViewModel(
         if (entry.isLikedMusic || !entry.isEditable) return
         viewModelScope.launch(ioDispatcher) {
             if (entry.isLocal && entry.localId != null) {
-                deletePlaylistUseCase?.invoke(entry.localId)
-                deletePlaylistCoverFile(entry.coverUri)
+                val result =
+                    deleteSyncedPlaylistUseCase?.invoke(entry.localId)
+                        ?: run {
+                            deletePlaylistUseCase?.invoke(entry.localId)
+                            DeleteLocalPlaylistResult.Deleted
+                        }
+                when (result) {
+                    DeleteLocalPlaylistResult.Deleted -> deletePlaylistCoverFile(entry.coverUri)
+                    is DeleteLocalPlaylistResult.RemoteDeleteFailed ->
+                        _uiState.update { it.copy(pendingLocalOnlyDelete = entry) }
+                }
             } else {
-                deleteRemotePlaylistUseCase?.invoke(entry.id)
-                deleteRemotePlaylistIdentityUseCase?.invoke(entry.id)
-                deletePlaylistCoverFile(entry.coverUri)
+                val remoteResult = deleteRemotePlaylistUseCase?.invoke(entry.id)
+                if (remoteResult?.isSuccess == true) {
+                    deleteRemotePlaylistIdentityUseCase?.invoke(entry.id)
+                    deletePlaylistCoverFile(entry.coverUri)
+                }
             }
+        }
+    }
+
+    fun dismissLocalOnlyDelete() {
+        _uiState.update { it.copy(pendingLocalOnlyDelete = null) }
+    }
+
+    fun confirmLocalOnlyDelete() {
+        val entry = _uiState.value.pendingLocalOnlyDelete ?: return
+        val localId = entry.localId ?: return
+        _uiState.update { it.copy(pendingLocalOnlyDelete = null) }
+        viewModelScope.launch(ioDispatcher) {
+            if (deleteSyncedPlaylistUseCase != null) {
+                deleteSyncedPlaylistUseCase.invoke(localId, forceLocalOnly = true)
+            } else {
+                deletePlaylistUseCase?.invoke(localId)
+            }
+            deletePlaylistCoverFile(entry.coverUri)
         }
     }
 
