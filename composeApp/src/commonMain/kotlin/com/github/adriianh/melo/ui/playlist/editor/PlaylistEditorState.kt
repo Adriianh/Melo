@@ -78,6 +78,7 @@ data class PlaylistEditorState(
     val isSaving: Boolean = false,
     val showDiscardConfirm: Boolean = false,
     val showDeleteConfirm: Boolean = false,
+    val showLocalOnlyDeleteConfirm: Boolean = false,
 ) {
     val isEditMode: Boolean get() = target !is PlaylistEditorTarget.Create
 

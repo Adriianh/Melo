@@ -30,6 +30,7 @@ import com.github.adriianh.core.domain.usecase.library.CreateRemotePlaylistUseCa
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteSyncedPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.GetAccountProfileUseCase
 import com.github.adriianh.core.domain.usecase.library.GetFavoriteEntitiesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetFavoritesUseCase
@@ -360,6 +361,12 @@ val sharedModule: Module =
         singleOf(::RenamePlaylistUseCase)
         singleOf(::UpdatePlaylistIdentityUseCase)
         singleOf(::DeletePlaylistUseCase)
+        single {
+            DeleteSyncedPlaylistUseCase(
+                playlistRepository = get(),
+                remoteLibraryRepository = getOrNull(),
+            )
+        }
         singleOf(::GetRemotePlaylistIdentitiesUseCase)
         singleOf(::UpsertRemotePlaylistIdentityUseCase)
         singleOf(::DeleteRemotePlaylistIdentityUseCase)

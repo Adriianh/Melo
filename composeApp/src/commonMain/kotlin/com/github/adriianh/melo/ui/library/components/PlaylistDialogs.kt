@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library.components
 
 import androidx.compose.foundation.background
@@ -59,7 +61,11 @@ import com.github.adriianh.melo.resources.a11y_dynamic_inspiration
 import com.github.adriianh.melo.resources.common_action_cancel
 import com.github.adriianh.melo.resources.common_action_delete
 import com.github.adriianh.melo.resources.library_playlist_delete_confirm
+import com.github.adriianh.melo.resources.library_playlist_delete_local_confirm
 import com.github.adriianh.melo.resources.library_playlist_delete_message
+import com.github.adriianh.melo.resources.library_playlist_delete_remote_failed_message
+import com.github.adriianh.melo.resources.library_playlist_delete_remote_failed_title
+import com.github.adriianh.melo.resources.library_playlist_delete_remote_failed_warning
 import com.github.adriianh.melo.resources.library_playlist_delete_title
 import com.github.adriianh.melo.resources.library_playlist_delete_warning
 import com.github.adriianh.melo.resources.library_playlist_dialog_create_subtitle
@@ -344,6 +350,45 @@ fun PlaylistDeleteDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    PlaylistDestructiveConfirmDialog(
+        title = stringResource(Res.string.library_playlist_delete_title),
+        warning = stringResource(Res.string.library_playlist_delete_warning),
+        headline = stringResource(Res.string.library_playlist_delete_confirm, playlistName),
+        message = stringResource(Res.string.library_playlist_delete_message),
+        confirmText = stringResource(Res.string.common_action_delete),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+fun PlaylistLocalOnlyDeleteDialog(
+    playlistName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlaylistDestructiveConfirmDialog(
+        title = stringResource(Res.string.library_playlist_delete_remote_failed_title),
+        warning = stringResource(Res.string.library_playlist_delete_remote_failed_warning),
+        headline = playlistName,
+        message = stringResource(Res.string.library_playlist_delete_remote_failed_message),
+        confirmText = stringResource(Res.string.library_playlist_delete_local_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+@Suppress("LongParameterList", "LongMethod")
+@Composable
+private fun PlaylistDestructiveConfirmDialog(
+    title: String,
+    warning: String,
+    headline: String,
+    message: String,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
@@ -371,13 +416,13 @@ fun PlaylistDeleteDialog(
 
                 Column {
                     Text(
-                        text = stringResource(Res.string.library_playlist_delete_title),
+                        text = title,
                         style = MeloType.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MeloColors.textPrimary,
                     )
                     Text(
-                        text = stringResource(Res.string.library_playlist_delete_warning),
+                        text = warning,
                         style = MeloType.labelSmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -387,13 +432,13 @@ fun PlaylistDeleteDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = stringResource(Res.string.library_playlist_delete_confirm, playlistName),
+                    text = headline,
                     style = MeloType.body,
                     color = MeloColors.textPrimary,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
-                    text = stringResource(Res.string.library_playlist_delete_message),
+                    text = message,
                     style = MeloType.labelSmall,
                     color = MeloColors.textSecondary,
                 )
@@ -416,7 +461,7 @@ fun PlaylistDeleteDialog(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = stringResource(Res.string.common_action_delete),
+                    text = confirmText,
                     style = MeloType.labelMedium,
                     fontWeight = FontWeight.Bold,
                 )

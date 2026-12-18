@@ -115,6 +115,15 @@ internal class YouTubePlaylistApi(
                         ?.runs
                         ?.joinToString("") { it.text }
 
+            val playlistShelf =
+                response.contents
+                    ?.twoColumnBrowseResultsRenderer
+                    ?.secondaryContents
+                    ?.sectionListRenderer
+                    ?.contents
+                    ?.firstOrNull()
+                    ?.musicPlaylistShelfRenderer
+
             PlaylistPage(
                 playlist =
                     PlaylistItem(
@@ -159,28 +168,15 @@ internal class YouTubePlaylistApi(
                         description = playlistDescription,
                     ),
                 songs =
-                    response.contents
-                        ?.twoColumnBrowseResultsRenderer
-                        ?.secondaryContents
-                        ?.sectionListRenderer
-                        ?.contents
-                        ?.firstOrNull()
-                        ?.musicPlaylistShelfRenderer
+                    playlistShelf
                         ?.contents
                         ?.getItems()
                         ?.mapNotNull {
                             PlaylistPage.fromMusicResponsiveListItemRenderer(it)
                         } ?: emptyList(),
                 songsContinuation =
-                    response.contents
-                        ?.twoColumnBrowseResultsRenderer
-                        ?.secondaryContents
-                        ?.sectionListRenderer
-                        ?.contents
-                        ?.firstOrNull()
-                        ?.musicPlaylistShelfRenderer
-                        ?.contents
-                        ?.getContinuation(),
+                    playlistShelf?.contents?.getContinuation()
+                        ?: playlistShelf?.continuations?.getContinuation(),
                 continuation =
                     response.contents
                         ?.twoColumnBrowseResultsRenderer
@@ -210,6 +206,18 @@ internal class YouTubePlaylistApi(
                     ?.flatten()
                     ?: emptyList()
 
+            val playlistShelfContinuationContents: List<MusicShelfRenderer.Content> =
+                response.continuationContents
+                    ?.musicPlaylistShelfContinuation
+                    ?.contents
+                    .orEmpty()
+
+            val musicShelfContinuationContents: List<MusicShelfRenderer.Content> =
+                response.continuationContents
+                    ?.musicShelfContinuation
+                    ?.contents
+                    .orEmpty()
+
             val appendedContents: List<MusicShelfRenderer.Content> =
                 response.onResponseReceivedActions
                     ?.firstOrNull()
@@ -217,7 +225,11 @@ internal class YouTubePlaylistApi(
                     ?.continuationItems
                     .orEmpty()
 
-            val allContents = mainContents + appendedContents
+            val allContents =
+                mainContents +
+                    playlistShelfContinuationContents +
+                    musicShelfContinuationContents +
+                    appendedContents
 
             val songs =
                 allContents
@@ -245,6 +257,7 @@ internal class YouTubePlaylistApi(
                             ?.appendContinuationItemsAction
                             ?.continuationItems
                             ?.getContinuation()
+                        ?: allContents.getContinuation()
                 }
 
             PlaylistContinuationPage(

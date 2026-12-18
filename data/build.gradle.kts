@@ -59,7 +59,7 @@ sqldelight {
     databases {
         create("MeloDatabase") {
             packageName.set("com.github.adriianh.data.local")
-            version = 11
+            version = 12
             verifyMigrations = true
         }
     }

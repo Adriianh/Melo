@@ -7,9 +7,11 @@ import com.github.adriianh.core.domain.model.PlaylistIcon
 import com.github.adriianh.core.domain.model.PlaylistIdentity
 import com.github.adriianh.core.domain.usecase.library.CreatePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.CreateRemotePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteLocalPlaylistResult
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteSyncedPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.RenameRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.UpdatePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.UpsertRemotePlaylistIdentityUseCase
@@ -37,6 +39,7 @@ internal class PlaylistEditorController(
     private val createRemotePlaylistUseCase: CreateRemotePlaylistUseCase? = null,
     private val renameRemotePlaylistUseCase: RenameRemotePlaylistUseCase? = null,
     private val deleteRemotePlaylistUseCase: DeleteRemotePlaylistUseCase? = null,
+    private val deleteSyncedPlaylistUseCase: DeleteSyncedPlaylistUseCase? = null,
     private val saveCover: suspend (String, CoverCropTransform) -> Result<String> = { ref, transform ->
         cropAndSavePlaylistCover(ref, transform)
     },
@@ -158,17 +161,56 @@ internal class PlaylistEditorController(
 
     fun cancelDelete() = _state.update { it.copy(showDeleteConfirm = false) }
 
+    fun cancelLocalOnlyDelete() = _state.update { it.copy(showLocalOnlyDeleteConfirm = false) }
+
+    fun confirmLocalOnlyDelete() {
+        val current = _state.value
+        val target = current.target as? PlaylistEditorTarget.EditLocal ?: return
+        if (current.isSaving) return
+        _state.update { it.copy(isSaving = true, showLocalOnlyDeleteConfirm = false, saveError = null) }
+        scope.launch {
+            val result =
+                runCatching {
+                    if (deleteSyncedPlaylistUseCase != null) {
+                        deleteSyncedPlaylistUseCase(target.playlist.id, forceLocalOnly = true)
+                    } else {
+                        deletePlaylistUseCase(target.playlist.id)
+                    }
+                    deleteCover(target.playlist.coverUri)
+                }
+            result
+                .onSuccess {
+                    cleanupSessionCovers(keepUri = null)
+                    _state.update { it.copy(isSaving = false) }
+                    onDeleted()
+                }.onFailure { err ->
+                    _state.update {
+                        it.copy(isSaving = false, saveError = err.message ?: "Delete failed")
+                    }
+                }
+        }
+    }
+
     fun confirmDelete() {
         val current = _state.value
         if (!current.canDelete || current.isSaving) return
         _state.update { it.copy(isSaving = true, showDeleteConfirm = false, saveError = null) }
         scope.launch {
+            var remoteFailed = false
             val result =
                 runCatching {
                     when (val target = current.target) {
                         is PlaylistEditorTarget.EditLocal -> {
-                            deletePlaylistUseCase(target.playlist.id)
-                            deleteCover(target.playlist.coverUri)
+                            val deleteResult =
+                                deleteSyncedPlaylistUseCase?.invoke(target.playlist.id)
+                                    ?: run {
+                                        deletePlaylistUseCase(target.playlist.id)
+                                        DeleteLocalPlaylistResult.Deleted
+                                    }
+                            when (deleteResult) {
+                                DeleteLocalPlaylistResult.Deleted -> deleteCover(target.playlist.coverUri)
+                                is DeleteLocalPlaylistResult.RemoteDeleteFailed -> remoteFailed = true
+                            }
                         }
 
                         is PlaylistEditorTarget.EditRemote -> {
@@ -182,9 +224,13 @@ internal class PlaylistEditorController(
                 }
             result
                 .onSuccess {
-                    cleanupSessionCovers(keepUri = null)
-                    _state.update { it.copy(isSaving = false) }
-                    onDeleted()
+                    if (remoteFailed) {
+                        _state.update { it.copy(isSaving = false, showLocalOnlyDeleteConfirm = true) }
+                    } else {
+                        cleanupSessionCovers(keepUri = null)
+                        _state.update { it.copy(isSaving = false) }
+                        onDeleted()
+                    }
                 }.onFailure { err ->
                     _state.update {
                         it.copy(isSaving = false, saveError = err.message ?: "Delete failed")
@@ -234,14 +280,18 @@ internal class PlaylistEditorController(
     ) {
         when (val target = current.target) {
             is PlaylistEditorTarget.Create -> {
-                if (PlaylistDestination.LOCAL in current.destinations) {
-                    createPlaylistUseCase(finalName, identity)
-                }
-                if (PlaylistDestination.YOUTUBE_MUSIC in current.destinations) {
-                    val remoteId = createRemotePlaylistUseCase?.invoke(finalName)?.getOrThrow()
-                    if (remoteId != null && identity != PlaylistIdentity()) {
-                        upsertRemoteIdentityUseCase(remoteId, identity)
+                val remoteId =
+                    if (PlaylistDestination.YOUTUBE_MUSIC in current.destinations) {
+                        val createdId = createRemotePlaylistUseCase?.invoke(finalName)?.getOrThrow()
+                        if (createdId != null && identity != PlaylistIdentity()) {
+                            upsertRemoteIdentityUseCase(createdId, identity)
+                        }
+                        createdId
+                    } else {
+                        null
                     }
+                if (PlaylistDestination.LOCAL in current.destinations) {
+                    createPlaylistUseCase(finalName, identity, remoteId = remoteId)
                 }
             }
 

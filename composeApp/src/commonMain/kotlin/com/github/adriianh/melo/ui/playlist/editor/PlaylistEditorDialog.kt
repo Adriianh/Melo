@@ -76,6 +76,7 @@ import com.github.adriianh.core.domain.usecase.library.CreateRemotePlaylistUseCa
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.DeleteSyncedPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.RenameRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.UpdatePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.UpsertRemotePlaylistIdentityUseCase
@@ -93,6 +94,7 @@ import com.github.adriianh.melo.resources.playlist_editor_discard_title
 import com.github.adriianh.melo.resources.playlist_editor_edit_title
 import com.github.adriianh.melo.resources.playlist_editor_tags_label
 import com.github.adriianh.melo.ui.library.components.PlaylistDeleteDialog
+import com.github.adriianh.melo.ui.library.components.PlaylistLocalOnlyDeleteDialog
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -125,6 +127,7 @@ internal fun PlaylistEditorDialog(
     val createRemotePlaylistUseCase: CreateRemotePlaylistUseCase = koinInject()
     val renameRemotePlaylistUseCase: RenameRemotePlaylistUseCase = koinInject()
     val deleteRemotePlaylistUseCase: DeleteRemotePlaylistUseCase = koinInject()
+    val deleteSyncedPlaylistUseCase: DeleteSyncedPlaylistUseCase = koinInject()
 
     val controller =
         remember(target) {
@@ -145,6 +148,7 @@ internal fun PlaylistEditorDialog(
                 createRemotePlaylistUseCase = createRemotePlaylistUseCase,
                 renameRemotePlaylistUseCase = renameRemotePlaylistUseCase,
                 deleteRemotePlaylistUseCase = deleteRemotePlaylistUseCase,
+                deleteSyncedPlaylistUseCase = deleteSyncedPlaylistUseCase,
                 onSaved = onSaved,
                 onDeleted = onDeleted,
                 onDismissed = onDismiss,
@@ -284,6 +288,14 @@ internal fun PlaylistEditorDialog(
             playlistName = state.trimmedName.ifBlank { state.initialName },
             onConfirm = controller::confirmDelete,
             onDismiss = controller::cancelDelete,
+        )
+    }
+
+    if (state.showLocalOnlyDeleteConfirm) {
+        PlaylistLocalOnlyDeleteDialog(
+            playlistName = state.trimmedName.ifBlank { state.initialName },
+            onConfirm = controller::confirmLocalOnlyDelete,
+            onDismiss = controller::cancelLocalOnlyDelete,
         )
     }
 }

@@ -377,6 +377,7 @@ class StatsRankingsRepositoryTest {
                 icon_value = null,
                 pinned = 0L,
                 pin_order = 0L,
+                remote_id = null,
             )
             val insertedId =
                 f.db.playlistsQueries

@@ -86,6 +86,18 @@ class PlaylistRepositoryTest {
         }
 
     @Test
+    fun `updatePlaylistRemoteId persists and exposes remoteId`() =
+        runTest {
+            val id = repo.createPlaylist("Synced Playlist")
+
+            repo.updatePlaylistRemoteId(id, "PL_REMOTE_123")
+
+            assertEquals("PL_REMOTE_123", repo.getPlaylistRemoteId(id))
+            val playlists = repo.getPlaylists().first()
+            assertEquals("PL_REMOTE_123", playlists.first { it.id == id }.remoteId)
+        }
+
+    @Test
     fun `addTrackToPlaylist adds track`() =
         runTest {
             val playlistId = repo.createPlaylist("My Playlist")
@@ -341,6 +353,7 @@ class PlaylistRepositoryTest {
             driver.execute(null, "INSERT INTO playlists (name, created_at) VALUES ('Legacy', 1000)", 0)
 
             MeloDatabase.Schema.migrate(driver, 7, 8)
+            MeloDatabase.Schema.migrate(driver, 11, 12)
 
             val migratedRepo = PlaylistRepositoryImpl(MeloDatabase(driver))
             val playlists = migratedRepo.getPlaylists().first()
@@ -355,6 +368,7 @@ class PlaylistRepositoryTest {
             assertNull(legacy.icon)
             assertFalse(legacy.pinned)
             assertEquals(0, legacy.pinOrder)
+            assertNull(legacy.remoteId)
             driver.close()
         }
 }

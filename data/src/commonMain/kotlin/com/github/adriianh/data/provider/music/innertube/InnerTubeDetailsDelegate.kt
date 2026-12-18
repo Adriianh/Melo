@@ -12,6 +12,7 @@ import com.github.adriianh.innertube.models.PlaylistItem
 import com.github.adriianh.innertube.models.SongItem
 import com.github.adriianh.innertube.models.WatchEndpoint
 import com.github.adriianh.innertube.models.YouTubeClient
+import com.github.adriianh.innertube.utils.completed
 import kotlin.time.ComparableTimeMark
 import kotlin.time.TimeSource
 
@@ -296,7 +297,7 @@ internal class InnerTubeDetailsDelegate(
     }
 
     suspend fun getPlaylistDetails(id: String): SearchResult.Playlist? {
-        val result = YouTube.playlist(id).getOrNull() ?: return fallback?.getPlaylistDetails(id)
+        val result = YouTube.playlist(id).completed().getOrNull() ?: return fallback?.getPlaylistDetails(id)
 
         val tracks =
             result.songs.map { song ->
