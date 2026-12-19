@@ -6,6 +6,7 @@ import com.github.adriianh.core.domain.player.MediaSessionManager
 import com.github.adriianh.core.domain.player.MeloPlayer
 import com.github.adriianh.core.platform.AndroidAppContext
 import com.github.adriianh.data.local.ContextHolder
+import com.github.adriianh.data.provider.audio.StreamSolverLifecycle
 import com.github.adriianh.melo.di.initKoin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ class MeloApp : Application() {
 
         ContextHolder.context = this
         AndroidAppContext.application = this
+        StreamSolverLifecycle.register(this)
 
         val koinApp =
             initKoin {
@@ -28,6 +30,9 @@ class MeloApp : Application() {
             koinApp.koin.getOrNull<MeloPlayer>()
             koinApp.koin.getOrNull<MediaSessionManager>()
             koinApp.koin.getOrNull<DiscordRpcManager>()
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            StreamSolverLifecycle.prewarm()
         }
     }
 }

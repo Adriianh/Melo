@@ -18,6 +18,7 @@ import com.github.adriianh.core.domain.player.InstanceIdentity
 import com.github.adriianh.core.domain.player.MediaSessionManager
 import com.github.adriianh.core.domain.player.MeloPlayer
 import com.github.adriianh.core.domain.player.PlaybackManager
+import com.github.adriianh.data.provider.audio.StreamSolverLifecycle
 import com.github.adriianh.melo.di.initKoin
 import com.github.adriianh.melo.ui.LocalInstanceLabel
 import com.github.adriianh.melo.ui.titlebar.DesktopWindowManager
@@ -66,6 +67,9 @@ fun main() {
         koinApp.koin.getOrNull<MediaSessionManager>()
         koinApp.koin.getOrNull<DiscordRpcManager>()
     }
+    warmupScope.launch {
+        StreamSolverLifecycle.prewarm()
+    }
 
     application {
         val activeWindowRef = remember { AtomicReference<AwtWindow?>(null) }
@@ -75,6 +79,7 @@ fun main() {
                     cleanupTasks =
                         listOf(
                             { warmupScope.cancel() },
+                            { StreamSolverLifecycle.shutdown() },
                             { koinApp.koin.getOrNull<PlaybackManager>()?.flushActivePlayEvent() },
                             { koinApp.koin.getOrNull<PlaybackManager>()?.release() },
                             { koinApp.koin.getOrNull<MediaSessionManager>()?.release() },
