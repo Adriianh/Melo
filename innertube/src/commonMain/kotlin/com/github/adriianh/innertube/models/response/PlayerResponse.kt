@@ -40,6 +40,7 @@ data class PlayerResponse(
         val formats: List<Format>? = null,
         val adaptiveFormats: List<Format>? = null,
         val expiresInSeconds: Int? = null,
+        val hlsManifestUrl: String? = null,
     ) {
         @Serializable
         data class Format(
@@ -61,7 +62,7 @@ data class PlayerResponse(
             val loudnessDb: Double? = null,
             val lastModified: Long? = null,
             val signatureCipher: String? = null,
-            val audioTrack: AudioTrack? = null
+            val audioTrack: AudioTrack? = null,
         ) {
             val isAudio: Boolean
                 get() = width == null
@@ -103,11 +104,13 @@ data class PlayerResponse(
             @SerialName("baseUrl")
             val baseUrl: String? = null,
         )
+
         @Serializable
         data class VideostatsWatchtimeUrl(
             @SerialName("baseUrl")
             val baseUrl: String? = null,
         )
+
         @Serializable
         data class AtrUrl(
             @SerialName("baseUrl")

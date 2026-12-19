@@ -147,10 +147,10 @@ class YtDlpAudioProvider(
             if (cookieFile != null) {
                 args += listOf("--cookies", cookieFile.absolutePath)
             }
-            // Use mweb/web clients with yt-dlp's EJS challenge solver and persistent cache.
-            // Avoids YouTube's tv DRM experiment (yt-dlp#12563) and android SABR-only streams
-            // (yt-dlp#12482) that break playback when tv/android are prioritized.
-            val playerClients = if (ageRestricted) "mweb,web,tv" else "mweb,web"
+            // Use mweb client with yt-dlp's EJS challenge solver and persistent cache.
+            // Avoids YouTube's tv DRM experiment (yt-dlp#12563) and web/android SABR-only
+            // streams (yt-dlp#12482) that add ~3-4 s of wasted attempts before falling back.
+            val playerClients = if (ageRestricted) "mweb,web,tv" else "mweb"
             args += listOf("--extractor-args", "youtube:player-client=$playerClients")
             args += listOf("--cache-dir", QuickJsBootstrap.ytDlpCacheDir.absolutePath)
             args += listOf("--remote-components", "ejs:github")

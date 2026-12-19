@@ -50,10 +50,11 @@ class InnerTube(
 ) {
     private var httpClient = createClient(engineOverride)
 
-    var locale = YouTubeLocale(
-        gl = defaultCountryCode(),
-        hl = defaultLanguageTag()
-    )
+    var locale =
+        YouTubeLocale(
+            gl = defaultCountryCode(),
+            hl = defaultLanguageTag(),
+        )
     var visitorData: String? = null
     var dataSyncId: String? = null
     var pageId: String? = null
@@ -86,11 +87,13 @@ class InnerTube(
             expectSuccess = true
 
             install(ContentNegotiation) {
-                json(Json {
-                    ignoreUnknownKeys = true
-                    explicitNulls = false
-                    encodeDefaults = true
-                })
+                json(
+                    Json {
+                        ignoreUnknownKeys = true
+                        explicitNulls = false
+                        encodeDefaults = true
+                    },
+                )
             }
 
             install(ContentEncoding) {
@@ -106,7 +109,7 @@ class InnerTube(
 
     private fun HttpRequestBuilder.ytClient(
         client: YouTubeClient,
-        setLogin: Boolean = false
+        setLogin: Boolean = false,
     ) {
         contentType(ContentType.Application.Json)
         headers {
@@ -116,6 +119,9 @@ class InnerTube(
             append("X-Origin", client.origin)
             append("Origin", client.origin)
             append("Referer", "${client.origin}/")
+            visitorData?.takeIf { it.isNotBlank() }?.let { vd ->
+                append("X-Goog-Visitor-Id", vd)
+            }
             if (setLogin && client.loginSupported) {
                 cookie?.let { cookie ->
                     append("cookie", cookie)
@@ -123,15 +129,16 @@ class InnerTube(
                     pageId?.takeIf { it.isNotBlank() }?.let { activePageId ->
                         append("X-Goog-PageId", activePageId)
                     }
-                    val sapisid = cookieMap["SAPISID"]
-                        ?: cookieMap["__Secure-3PAPISID"]
-                        ?: cookieMap["__Secure-1PAPISID"]
-                        ?: cookieMap["APISID"]
+                    val sapisid =
+                        cookieMap["SAPISID"]
+                            ?: cookieMap["__Secure-3PAPISID"]
+                            ?: cookieMap["__Secure-1PAPISID"]
+                            ?: cookieMap["APISID"]
                     if (sapisid != null) {
                         val currentTime = currentTimeSeconds()
                         val sapisidHash =
                             sha1("$currentTime $sapisid ${client.origin}")
-                        append("Authorization", "SAPISIDHASH ${currentTime}_${sapisidHash}")
+                        append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
                     }
                 }
             }
@@ -148,8 +155,8 @@ class InnerTube(
         setBody(
             LikeBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                target = LikeBody.Target(videoId = videoId)
-            )
+                target = LikeBody.Target(videoId = videoId),
+            ),
         )
     }
 
@@ -161,8 +168,8 @@ class InnerTube(
         setBody(
             LikeBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                target = LikeBody.Target(videoId = videoId)
-            )
+                target = LikeBody.Target(videoId = videoId),
+            ),
         )
     }
 
@@ -174,8 +181,8 @@ class InnerTube(
         setBody(
             LikeBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                target = LikeBody.Target(playlistId = playlistId)
-            )
+                target = LikeBody.Target(playlistId = playlistId),
+            ),
         )
     }
 
@@ -187,8 +194,8 @@ class InnerTube(
         setBody(
             LikeBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                target = LikeBody.Target(playlistId = playlistId)
-            )
+                target = LikeBody.Target(playlistId = playlistId),
+            ),
         )
     }
 
@@ -200,8 +207,8 @@ class InnerTube(
         setBody(
             LikeBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                target = LikeBody.Target(playlistId = browseId)
-            )
+                target = LikeBody.Target(playlistId = browseId),
+            ),
         )
     }
 
@@ -213,8 +220,8 @@ class InnerTube(
         setBody(
             LikeBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                target = LikeBody.Target(playlistId = browseId)
-            )
+                target = LikeBody.Target(playlistId = browseId),
+            ),
         )
     }
 
@@ -226,8 +233,8 @@ class InnerTube(
         setBody(
             CreatePlaylistBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                title = title
-            )
+                title = title,
+            ),
         )
     }
 
@@ -241,10 +248,11 @@ class InnerTube(
             EditPlaylistBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
                 playlistId = playlistId.removePrefix("VL"),
-                actions = listOf(
-                    Action.AddPlaylistAction(addedFullListId = addPlaylistId)
-                )
-            )
+                actions =
+                    listOf(
+                        Action.AddPlaylistAction(addedFullListId = addPlaylistId),
+                    ),
+            ),
         )
     }
 
@@ -256,8 +264,8 @@ class InnerTube(
         setBody(
             SubscribeBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                channelIds = listOf(channelId)
-            )
+                channelIds = listOf(channelId),
+            ),
         )
     }
 
@@ -269,8 +277,8 @@ class InnerTube(
         setBody(
             SubscribeBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                channelIds = listOf(channelId)
-            )
+                channelIds = listOf(channelId),
+            ),
         )
     }
 
@@ -307,23 +315,30 @@ class InnerTube(
         ytClient(client, setLogin = client.loginSupported && cookie != null)
         setBody(
             PlayerBody(
-                context = client.toContext(locale, visitorData, dataSyncId).let {
-                    if (client.isEmbedded) {
-                        it.copy(
-                            thirdParty = Context.ThirdParty(
-                                embedUrl = "https://www.youtube.com/watch?v=${videoId}"
+                context =
+                    client.toContext(locale, visitorData, dataSyncId).let {
+                        if (client.isEmbedded) {
+                            it.copy(
+                                thirdParty =
+                                    Context.ThirdParty(
+                                        embedUrl = "https://www.youtube.com/watch?v=$videoId",
+                                    ),
                             )
-                        )
-                    } else it
-                },
+                        } else {
+                            it
+                        }
+                    },
                 videoId = videoId,
                 playlistId = playlistId,
-                playbackContext = if (client.useSignatureTimestamp && signatureTimestamp != null) {
-                    PlayerBody.PlaybackContext(
-                        PlayerBody.PlaybackContext.ContentPlaybackContext(signatureTimestamp)
-                    )
-                } else null,
-            )
+                playbackContext =
+                    if (client.useSignatureTimestamp && signatureTimestamp != null) {
+                        PlayerBody.PlaybackContext(
+                            PlayerBody.PlaybackContext.ContentPlaybackContext(signatureTimestamp),
+                        )
+                    } else {
+                        null
+                    },
+            ),
         )
     }
 
@@ -380,8 +395,8 @@ class InnerTube(
                 context = client.toContext(locale, visitorData, dataSyncId),
                 browseId = browseId,
                 params = params,
-                continuation = continuation
-            )
+                continuation = continuation,
+            ),
         )
     }
 
@@ -403,8 +418,8 @@ class InnerTube(
                 playlistSetVideoId = playlistSetVideoId,
                 index = index,
                 params = params,
-                continuation = continuation
-            )
+                continuation = continuation,
+            ),
         )
     }
 
@@ -416,8 +431,8 @@ class InnerTube(
         setBody(
             GetSearchSuggestionsBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                input = input
-            )
+                input = input,
+            ),
         )
     }
 
@@ -431,8 +446,8 @@ class InnerTube(
             GetQueueBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
                 videoIds = videoIds,
-                playlistId = playlistId
-            )
+                playlistId = playlistId,
+            ),
         )
     }
 
@@ -447,8 +462,8 @@ class InnerTube(
         setBody(
             GetTranscriptBody(
                 context = client.toContext(locale, null, dataSyncId),
-                params = Base64.encode("\n${11.toChar()}$videoId".encodeToByteArray())
-            )
+                params = Base64.encode("\n${11.toChar()}$videoId".encodeToByteArray()),
+            ),
         )
     }
 
@@ -462,12 +477,13 @@ class InnerTube(
             EditPlaylistBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
                 playlistId = playlistId,
-                actions = listOf(
-                    Action.RenamePlaylistAction(
-                        playlistName = name
-                    )
-                )
-            )
+                actions =
+                    listOf(
+                        Action.RenamePlaylistAction(
+                            playlistName = name,
+                        ),
+                    ),
+            ),
         )
     }
 
@@ -480,7 +496,7 @@ class InnerTube(
             PlaylistDeleteBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
                 playlistId = playlistId.removePrefix("VL"),
-            )
+            ),
         )
     }
 
@@ -494,10 +510,11 @@ class InnerTube(
             EditPlaylistBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
                 playlistId = playlistId.removePrefix("VL"),
-                actions = listOf(
-                    Action.AddVideoAction(addedVideoId = videoId)
-                )
-            )
+                actions =
+                    listOf(
+                        Action.AddVideoAction(addedVideoId = videoId),
+                    ),
+            ),
         )
     }
 
@@ -512,14 +529,15 @@ class InnerTube(
             EditPlaylistBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
                 playlistId = playlistId.removePrefix("VL"),
-                actions = listOf(
-                    Action.RemoveVideoAction(
-                        removedVideoId = videoId,
-                        setVideoId = setVideoId,
-                        params = "Pw%3D%3D"
-                    )
-                )
-            )
+                actions =
+                    listOf(
+                        Action.RemoveVideoAction(
+                            removedVideoId = videoId,
+                            setVideoId = setVideoId,
+                            params = "Pw%3D%3D",
+                        ),
+                    ),
+            ),
         )
     }
 
@@ -534,36 +552,44 @@ class InnerTube(
             EditPlaylistBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
                 playlistId = playlistId,
-                actions = listOf(
-                    Action.MoveVideoAction(
-                        movedSetVideoIdSuccessor = successorSetVideoId,
-                        setVideoId = setVideoId,
-                    )
-                )
-
-            )
+                actions =
+                    listOf(
+                        Action.MoveVideoAction(
+                            movedSetVideoIdSuccessor = successorSetVideoId,
+                            setVideoId = setVideoId,
+                        ),
+                    ),
+            ),
         )
     }
 
     suspend fun feedback(
         client: YouTubeClient,
-        tokens: List<String>
+        tokens: List<String>,
     ) = httpClient.post("feedback") {
         ytClient(client, setLogin = true)
         setBody(
             FeedbackBody(
                 context = client.toContext(locale, visitorData, dataSyncId),
-                feedbackTokens = tokens
-            )
+                feedbackTokens = tokens,
+            ),
         )
     }
 
     suspend fun getSwJsData() = httpClient.get("https://music.youtube.com/sw.js_data")
 
-    suspend fun accountMenu(client: YouTubeClient) = httpClient.post("account/account_menu") {
-        ytClient(client, setLogin = true)
-        setBody(AccountMenuBody(client.toContext(locale, visitorData, dataSyncId)))
+    suspend fun getHlsManifest(
+        url: String,
+        client: YouTubeClient,
+    ) = httpClient.get(url) {
+        userAgent(client.userAgent)
     }
+
+    suspend fun accountMenu(client: YouTubeClient) =
+        httpClient.post("account/account_menu") {
+            ytClient(client, setLogin = true)
+            setBody(AccountMenuBody(client.toContext(locale, visitorData, dataSyncId)))
+        }
 
     /** Account switcher page; the body starts with `)]}'` and is not plain JSON. */
     suspend fun accountSwitcher(client: YouTubeClient) =
