@@ -1,6 +1,7 @@
 package com.github.adriianh.data.player
 
 import com.github.adriianh.core.domain.manager.DownloadManager
+import com.github.adriianh.core.domain.model.DownloadType
 import com.github.adriianh.core.domain.model.PlaySource
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.network.NetworkMonitor
@@ -110,6 +111,10 @@ class PlaybackManagerImpl(
             streamCacheRepository = streamCacheRepository,
             downloadManager = downloadManager,
             currentDurationMs = { meloPlayer.state.value.durationMs },
+            isActivelyPlayingTrack = { trackId ->
+                val active = meloPlayer.state.value
+                active.isPlaying && active.currentTrack?.id == trackId
+            },
         )
 
     private val sessionPersistence =
@@ -170,7 +175,10 @@ class PlaybackManagerImpl(
                 val loadError = state.error
                 when {
                     loadError != null -> {
-                        state.currentTrack?.let { streamResolver.invalidate(it) }
+                        state.currentTrack?.let { failedTrack ->
+                            streamResolver.invalidate(failedTrack)
+                            evictCorruptAutoCache(failedTrack)
+                        }
                         recovery.handlePlayerError(trackId, state.progressMs, loadError, recoveryCallbacks)
                     }
 
@@ -492,6 +500,14 @@ class PlaybackManagerImpl(
             }
         }
         schedulePrefetch()
+    }
+
+    private suspend fun evictCorruptAutoCache(track: Track) {
+        val repo = offlineRepository ?: return
+        val cached = repo.getOfflineTrack(track.id) ?: return
+        if (cached.downloadType == DownloadType.CACHE) {
+            repo.removeOfflineTrack(track.id)
+        }
     }
 
     private fun isActivelyDownloading(track: Track): Boolean =
