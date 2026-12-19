@@ -234,6 +234,8 @@ data class YouTubeClient(
                 friendlyName = "visionOS",
                 loginSupported = false,
                 useSignatureTimestamp = false,
+                apiUrl = API_URL_YOUTUBE,
+                origin = ORIGIN_YOUTUBE,
             )
 
         val IPADOS =

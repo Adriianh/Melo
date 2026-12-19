@@ -9,6 +9,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -202,13 +203,17 @@ class AndroidMeloPlayer(
                 .setArtworkUri(track.artworkUrl?.let { Uri.parse(it) })
                 .build()
 
-        val mediaItem =
+        val isHls = url.contains("hls_playlist") || url.contains(".m3u8")
+        val mediaItemBuilder =
             MediaItem
                 .Builder()
                 .setUri(url)
                 .setMediaId(track.id)
                 .setMediaMetadata(metadata)
-                .build()
+        if (isHls) {
+            mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        }
+        val mediaItem = mediaItemBuilder.build()
 
         hasStartedPlayingCurrentTrack = false
         _state.update {
@@ -346,10 +351,20 @@ private fun resolveGoogleVideoHeaders(dataSpec: DataSpec): DataSpec {
     val uri = dataSpec.uri
     val host = uri.host ?: return dataSpec
     if (!host.contains("googlevideo.com")) return dataSpec
-    val client = uri.getQueryParameter("c").orEmpty()
+    val rawClient = uri.getQueryParameter("c").orEmpty()
+    val client =
+        if (rawClient.isEmpty() && (uri.toString().contains("hls_playlist") || uri.toString().contains(".m3u8"))) {
+            "VISIONOS"
+        } else {
+            rawClient
+        }
     val ua = androidYouTubeUserAgent(client)
     val origin =
-        if (client == "ANDROID_MUSIC") "https://music.youtube.com" else "https://www.youtube.com"
+        if (client == "ANDROID_MUSIC" || client == "WEB_REMIX") {
+            "https://music.youtube.com"
+        } else {
+            "https://www.youtube.com"
+        }
     val headers =
         mapOf(
             "User-Agent" to ua,

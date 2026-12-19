@@ -498,6 +498,34 @@ class PlaybackManagerTest {
     fun `auto-caching invokes downloadManager cacheTrack`() =
         runTest {
             coEvery { getStreamUseCase(any()) } returns "http://stream.url"
+            val track = fakeTrack("1")
+            every { meloPlayer.load(any(), any(), any()) } answers {
+                meloPlayerState.value = PlaybackState(currentTrack = secondArg(), isPlaying = true)
+            }
+            val downloadManager =
+                mockk<com.github.adriianh.core.domain.manager.DownloadManager>(relaxed = true)
+            every { downloadManager.activeDownloads } returns MutableStateFlow(emptyMap())
+            coEvery { downloadManager.cacheTrack(any()) } returns true
+
+            val scope = managerScope()
+            val manager =
+                PlaybackManagerImpl(
+                    meloPlayer = meloPlayer,
+                    getStreamUseCase = getStreamUseCase,
+                    scope = scope,
+                    downloadManager = downloadManager,
+                )
+
+            manager.playTrack(track)
+            scope.advanceUntilIdle()
+
+            coVerify { downloadManager.cacheTrack(match { it.id == "1" }) }
+        }
+
+    @Test
+    fun `auto-caching skips downloadManager when track never starts playing`() =
+        runTest {
+            coEvery { getStreamUseCase(any()) } returns "http://stream.url"
             val downloadManager =
                 mockk<com.github.adriianh.core.domain.manager.DownloadManager>(relaxed = true)
             every { downloadManager.activeDownloads } returns MutableStateFlow(emptyMap())
@@ -515,7 +543,7 @@ class PlaybackManagerTest {
             manager.playTrack(fakeTrack("1"))
             scope.advanceUntilIdle()
 
-            coVerify { downloadManager.cacheTrack(match { it.id == "1" }) }
+            coVerify(exactly = 0) { downloadManager.cacheTrack(any()) }
         }
 
     @Test

@@ -22,9 +22,11 @@ import com.github.adriianh.innertube.pages.NextPage
 import com.github.adriianh.innertube.pages.NextResult
 import com.github.adriianh.innertube.pages.RelatedPage
 import io.ktor.client.call.body
+import io.ktor.client.statement.bodyAsText
 import kotlin.random.Random
 
 private const val MAX_GET_QUEUE_SIZE = 1000
+private val HLS_URI_REGEX = Regex("""URI="([^"]+)"""")
 
 internal class YouTubePlaybackApi(
     private val innerTube: InnerTube,
@@ -37,6 +39,23 @@ internal class YouTubePlaybackApi(
     ): Result<PlayerResponse> =
         runCatching {
             innerTube.player(client, videoId, playlistId, signatureTimestamp).body<PlayerResponse>()
+        }
+
+    suspend fun hlsAudioPlaylistUrl(
+        manifestUrl: String,
+        client: YouTubeClient,
+    ): Result<String?> =
+        runCatching {
+            val manifest = innerTube.getHlsManifest(manifestUrl, client).bodyAsText()
+            val audioLines =
+                manifest
+                    .lineSequence()
+                    .filter { it.startsWith("#EXT-X-MEDIA:") && it.contains("TYPE=AUDIO") }
+                    .toList()
+            val preferred =
+                audioLines.firstOrNull { it.contains("/itag/234/") || it.contains("GROUP-ID=\"234\"") }
+                    ?: audioLines.lastOrNull()
+            preferred?.let { line -> HLS_URI_REGEX.find(line)?.groupValues?.get(1) }
         }
 
     suspend fun registerPlayback(

@@ -467,10 +467,20 @@ class JvmMeloPlayer : MeloPlayer {
                     ":user-agent=$BROWSER_UA",
                 )
         }
-        val client = extractQueryParam(url, "c") ?: ""
+        val rawClient = extractQueryParam(url, "c") ?: ""
+        val client =
+            if (rawClient.isEmpty() && (url.contains("hls_playlist") || url.contains(".m3u8"))) {
+                "VISIONOS"
+            } else {
+                rawClient
+            }
         val userAgent = youTubeUserAgent(client)
         val origin =
-            if (client == "ANDROID_MUSIC") "https://music.youtube.com" else "https://www.youtube.com"
+            if (client == "ANDROID_MUSIC" || client == "WEB_REMIX") {
+                "https://music.youtube.com"
+            } else {
+                "https://www.youtube.com"
+            }
         return baseOptions +
             arrayOf(
                 ":http-user-agent=$userAgent",
@@ -505,6 +515,9 @@ class JvmMeloPlayer : MeloPlayer {
             "TVHTML5_SIMPLY_EMBEDDED_PLAYER" ->
                 "Mozilla/5.0 (PlayStation; PlayStation 4/12.02) " +
                     "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15"
+            "VISIONOS" ->
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
+                    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
             else -> BROWSER_UA
         }
 

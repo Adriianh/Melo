@@ -226,7 +226,7 @@ class DownloadManagerImpl(
     ): Boolean =
         try {
             val streamUrl = getStreamUseCase(track)
-            if (streamUrl == null) {
+            if (streamUrl == null || streamUrl.contains("hls_playlist") || streamUrl.contains(".m3u8")) {
                 false
             } else {
                 val totalBytes = streamToFile(streamUrl, tempFilePath)

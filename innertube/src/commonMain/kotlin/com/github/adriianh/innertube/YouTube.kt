@@ -183,6 +183,11 @@ object YouTube {
         signatureTimestamp: Int? = null,
     ): Result<PlayerResponse> = playbackApi.player(videoId, playlistId, client, signatureTimestamp)
 
+    suspend fun hlsAudioPlaylistUrl(
+        manifestUrl: String,
+        client: YouTubeClient,
+    ): Result<String?> = playbackApi.hlsAudioPlaylistUrl(manifestUrl, client)
+
     suspend fun registerPlayback(
         playbackTracking: String,
         watchtimeTracking: String? = null,

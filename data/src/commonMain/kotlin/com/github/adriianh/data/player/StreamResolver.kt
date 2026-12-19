@@ -26,6 +26,7 @@ internal class StreamResolver(
     private val streamCacheRepository: StreamCacheRepository?,
     private val downloadManager: DownloadManager?,
     private val currentDurationMs: () -> Long,
+    private val isActivelyPlayingTrack: (String) -> Boolean = { true },
 ) {
     private val prefetchCache = mutableMapOf<String, String>()
     private val cacheMutex = Mutex()
@@ -66,8 +67,9 @@ internal class StreamResolver(
     private suspend fun prefetchSingleTrack(nextTrack: Track) {
         val alreadyCached = cacheMutex.withLock { nextTrack.id in prefetchCache }
         if (alreadyCached) return
-        val url = getStreamUseCase(nextTrack) ?: return
-        if (!url.startsWith("file:")) {
+        val dbUrl = streamCacheRepository?.getCachedUrl(nextTrack.id, STREAM_URL_TTL_MS)
+        val url = dbUrl ?: getStreamUseCase(nextTrack) ?: return
+        if (dbUrl == null && !url.startsWith("file:")) {
             streamCacheRepository?.cacheUrl(nextTrack.id, url)
         }
         cacheMutex.withLock { prefetchCache[nextTrack.id] = url }
@@ -77,9 +79,10 @@ internal class StreamResolver(
         track: Track,
         url: String,
     ) {
-        if (track.id.startsWith("local:") || url.startsWith("file:")) return
+        if (isLocalStream(track, url) || isHlsStream(url)) return
         scope.launch(dispatcher) {
             delay(AUTO_CACHE_DELAY_MS.milliseconds)
+            if (!isActivelyPlayingTrack(track.id)) return@launch
             val effectiveDuration =
                 if (track.durationMs > 0) track.durationMs else currentDurationMs()
             if (effectiveDuration in 1..DownloadManager.MAX_AUTO_CACHE_DURATION_MS) {
@@ -89,6 +92,13 @@ internal class StreamResolver(
             }
         }
     }
+
+    private fun isLocalStream(
+        track: Track,
+        url: String,
+    ): Boolean = track.id.startsWith("local:") || url.startsWith("file:")
+
+    private fun isHlsStream(url: String): Boolean = url.contains("hls_playlist") || url.contains(".m3u8")
 
     @Suppress("TooGenericExceptionCaught")
     fun resolveSourceIdAsync(
