@@ -48,6 +48,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.ShareCardLinkOverlay
 import com.github.adriianh.core.domain.model.ShareCardStyle
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.share_a11y_close
@@ -68,6 +69,8 @@ internal fun DesktopShareDialog(
     onToggleRankingUsername: () -> Unit,
     onSelectFormat: (ShareCardFormat) -> Unit,
     onSelectStyle: (ShareCardStyle) -> Unit,
+    onSelectCustomColor: (Long) -> Unit,
+    onSelectLinkOverlay: (ShareCardLinkOverlay) -> Unit,
     onExport: (ShareExportAction) -> Unit,
     linkTabContent: (@Composable () -> Unit)? = null,
     qrTabContent: (@Composable () -> Unit)? = null,
@@ -149,6 +152,8 @@ internal fun DesktopShareDialog(
                                         onToggleRankingUsername = onToggleRankingUsername,
                                         onSelectFormat = onSelectFormat,
                                         onSelectStyle = onSelectStyle,
+                                        onSelectCustomColor = onSelectCustomColor,
+                                        onSelectLinkOverlay = onSelectLinkOverlay,
                                         entityOptionsContent = entityOptionsContent,
                                     )
                                 }
@@ -263,6 +268,8 @@ internal fun CompactShareSheet(
     onToggleRankingUsername: () -> Unit,
     onSelectFormat: (ShareCardFormat) -> Unit,
     onSelectStyle: (ShareCardStyle) -> Unit,
+    onSelectCustomColor: (Long) -> Unit,
+    onSelectLinkOverlay: (ShareCardLinkOverlay) -> Unit,
     onExport: (ShareExportAction) -> Unit,
     linkTabContent: (@Composable () -> Unit)? = null,
     qrTabContent: (@Composable () -> Unit)? = null,
@@ -341,6 +348,8 @@ internal fun CompactShareSheet(
                             onToggleRankingUsername = onToggleRankingUsername,
                             onSelectFormat = onSelectFormat,
                             onSelectStyle = onSelectStyle,
+                            onSelectCustomColor = onSelectCustomColor,
+                            onSelectLinkOverlay = onSelectLinkOverlay,
                             entityOptionsContent = entityOptionsContent,
                         )
                     }

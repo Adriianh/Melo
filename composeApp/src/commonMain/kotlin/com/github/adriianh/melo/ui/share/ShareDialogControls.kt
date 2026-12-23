@@ -50,15 +50,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.ShareCardLinkOverlay
 import com.github.adriianh.core.domain.model.ShareCardStyle
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.share_format_16_9
 import com.github.adriianh.melo.resources.share_format_1_1
 import com.github.adriianh.melo.resources.share_format_9_16
+import com.github.adriianh.melo.resources.share_link_overlay_none
+import com.github.adriianh.melo.resources.share_link_overlay_qr
+import com.github.adriianh.melo.resources.share_link_overlay_url
 import com.github.adriianh.melo.resources.share_personal_count
 import com.github.adriianh.melo.resources.share_section_personal_title
 import com.github.adriianh.melo.resources.share_style_cover
+import com.github.adriianh.melo.resources.share_style_custom
 import com.github.adriianh.melo.resources.share_style_dark
 import com.github.adriianh.melo.resources.share_style_minimal
 import com.github.adriianh.melo.resources.stats_period_4w_long
@@ -403,6 +408,31 @@ internal fun ShareStyleSelector(
             ShareSegmentOption(ShareCardStyle.COVER, stringResource(Res.string.share_style_cover)),
             ShareSegmentOption(ShareCardStyle.DARK, stringResource(Res.string.share_style_dark)),
             ShareSegmentOption(ShareCardStyle.MINIMAL, stringResource(Res.string.share_style_minimal)),
+            ShareSegmentOption(ShareCardStyle.CUSTOM, stringResource(Res.string.share_style_custom)),
+        )
+    ShareSegmentedControl(
+        options = options,
+        selected = selected,
+        onSelect = onSelect,
+        modifier = modifier,
+        minHeight = minHeight,
+        fillWidth = true,
+        showCheckmark = false,
+    )
+}
+
+@Composable
+internal fun ShareLinkOverlaySelector(
+    selected: ShareCardLinkOverlay,
+    onSelect: (ShareCardLinkOverlay) -> Unit,
+    modifier: Modifier = Modifier,
+    minHeight: Dp = 44.dp,
+) {
+    val options =
+        listOf(
+            ShareSegmentOption(ShareCardLinkOverlay.NONE, stringResource(Res.string.share_link_overlay_none)),
+            ShareSegmentOption(ShareCardLinkOverlay.URL, stringResource(Res.string.share_link_overlay_url)),
+            ShareSegmentOption(ShareCardLinkOverlay.QR, stringResource(Res.string.share_link_overlay_qr)),
         )
     ShareSegmentedControl(
         options = options,

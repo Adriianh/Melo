@@ -72,6 +72,8 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
             theme = resolvedCardTheme,
             artworks = state.preloadedArtworks,
             accountHandle = state.accountHandle,
+            publicUrl = state.publicUrl,
+            linkOverlay = state.effectiveLinkOverlay,
         )
     }
 
@@ -142,6 +144,8 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
                 onToggleRankingUsername = viewModel::toggleRankingUsername,
                 onSelectFormat = viewModel::selectFormat,
                 onSelectStyle = viewModel::selectStyle,
+                onSelectCustomColor = viewModel::selectCustomColor,
+                onSelectLinkOverlay = viewModel::selectLinkOverlay,
                 onExport = viewModel::requestExport,
                 linkTabContent = linkContent,
                 qrTabContent = qrContent,
@@ -160,6 +164,8 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
                 onToggleRankingUsername = viewModel::toggleRankingUsername,
                 onSelectFormat = viewModel::selectFormat,
                 onSelectStyle = viewModel::selectStyle,
+                onSelectCustomColor = viewModel::selectCustomColor,
+                onSelectLinkOverlay = viewModel::selectLinkOverlay,
                 onExport = viewModel::requestExport,
                 linkTabContent = linkContent,
                 qrTabContent = qrContent,

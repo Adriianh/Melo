@@ -44,11 +44,21 @@ enum class ShareCardFormat(
     LANDSCAPE_16_9(widthPx = 1920, heightPx = 1080, widthDp = 640, heightDp = 360, slug = "16x9"),
 }
 
+const val DEFAULT_SHARE_CUSTOM_COLOR_ARGB: Long = 0xFF6C4DFFL
+
 @Serializable
 enum class ShareCardStyle {
     COVER,
     DARK,
     MINIMAL,
+    CUSTOM,
+}
+
+@Serializable
+enum class ShareCardLinkOverlay {
+    NONE,
+    URL,
+    QR,
 }
 
 @Serializable
@@ -238,6 +248,8 @@ enum class ShareEntityField(
 data class SharePreferences(
     val cardFormat: ShareCardFormat = ShareCardFormat.STORY_9_16,
     val cardStyle: ShareCardStyle = ShareCardStyle.COVER,
+    val customColorArgb: Long = DEFAULT_SHARE_CUSTOM_COLOR_ARGB,
+    val linkOverlay: ShareCardLinkOverlay = ShareCardLinkOverlay.NONE,
     val rankingTopCount: Int = 5,
     val rankingSort: RankingSort = RankingSort.MINUTES,
     val rankingShowUsername: Boolean = false,

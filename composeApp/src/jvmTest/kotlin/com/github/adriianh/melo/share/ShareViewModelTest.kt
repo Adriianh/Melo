@@ -1,5 +1,6 @@
 package com.github.adriianh.melo.share
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import com.github.adriianh.core.domain.model.AlbumStatsDetail
 import com.github.adriianh.core.domain.model.ArtistStatsDetail
@@ -12,6 +13,8 @@ import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.RecordDayStat
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.ShareCardLinkOverlay
+import com.github.adriianh.core.domain.model.ShareCardStyle
 import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.core.domain.model.SongStatsDetail
 import com.github.adriianh.core.domain.model.StatsPeriod
@@ -28,13 +31,17 @@ import com.github.adriianh.core.domain.usecase.stats.GetPlaylistStatsDetailUseCa
 import com.github.adriianh.core.domain.usecase.stats.GetRankingUseCase
 import com.github.adriianh.core.domain.usecase.stats.GetSongStatsDetailUseCase
 import com.github.adriianh.melo.ui.share.ShareCardMode
+import com.github.adriianh.melo.ui.share.ShareCardPalette
 import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.share.ShareTab
 import com.github.adriianh.melo.ui.share.ShareViewModel
 import com.github.adriianh.melo.ui.share.formatShareExactDate
+import com.github.adriianh.melo.ui.share.formatShareHexColor
 import com.github.adriianh.melo.ui.share.formatShareRecordDayDate
 import com.github.adriianh.melo.ui.share.formatShareSinceMonth
+import com.github.adriianh.melo.ui.share.parseShareHexColor
 import com.github.adriianh.melo.util.AccentColorExtractor
+import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.encodeToPng
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -357,6 +364,70 @@ class ShareViewModelTest {
             assertTrue(ShareEntityField.RECORD_DAY in vm.uiState.value.effectiveSelectedFields)
             assertTrue(vm.uiState.value.canExport)
         }
+
+    @Test
+    fun persistsCustomColorAndLinkOverlayWithPublicUrlGuard() =
+        runTest(testDispatcher) {
+            val settingsRepo = FakeSettingsRepository()
+            val vm = createViewModel(settingsRepo = settingsRepo)
+
+            vm.open(
+                ShareDialogRequest.Entity(
+                    tab = RankingTab.SONGS,
+                    entityId = "yt:abc",
+                    title = "Camino de vuelta",
+                    period = StatsPeriod.Year(2026),
+                    publicUrl = "https://music.youtube.com/watch?v=abc",
+                ),
+            )
+            advanceUntilIdle()
+
+            vm.selectCustomColor(0xFFE11D48L)
+            vm.selectLinkOverlay(ShareCardLinkOverlay.QR)
+            advanceUntilIdle()
+
+            assertEquals(ShareCardStyle.CUSTOM, vm.uiState.value.style)
+            assertEquals(0xFFE11D48L, vm.uiState.value.customColorArgb)
+            assertEquals(ShareCardLinkOverlay.QR, vm.uiState.value.effectiveLinkOverlay)
+
+            // Re-open with a private entity (no publicUrl): stored preference persists, effective overlay is NONE
+            vm.open(
+                ShareDialogRequest.Entity(
+                    tab = RankingTab.SONGS,
+                    entityId = "local:1",
+                    title = "Local demo",
+                    period = StatsPeriod.Year(2026),
+                    publicUrl = null,
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(ShareCardStyle.CUSTOM, vm.uiState.value.style)
+            assertEquals(0xFFE11D48L, vm.uiState.value.customColorArgb)
+            assertEquals(ShareCardLinkOverlay.QR, vm.uiState.value.linkOverlay)
+            assertEquals(ShareCardLinkOverlay.NONE, vm.uiState.value.effectiveLinkOverlay)
+        }
+
+    @Test
+    fun parsesHexColorsAndMaintainsAccessibleContrastForExtremeCustomColors() {
+        assertEquals(0xFFE11D48L, parseShareHexColor("#e11d48"))
+        assertEquals(0xFF00FFAA, parseShareHexColor("00ffaa"))
+        assertEquals(null, parseShareHexColor("#12345"))
+        assertEquals("#E11D48", formatShareHexColor(0xFFE11D48L))
+
+        val extremes = listOf(Color.White, Color.Black, Color(0xFFFFFF00), Color(0xFF6C4DFF))
+        for (seed in extremes) {
+            val theme =
+                ShareCardPalette.resolve(
+                    style = ShareCardStyle.CUSTOM,
+                    coverPalette = AccentColorExtractor.fallback,
+                    customColor = seed,
+                )
+            val topContrast = ColorUtils.contrastRatio(theme.onSurface, theme.gradientTop)
+            val bottomContrast = ColorUtils.contrastRatio(theme.onSurface, theme.gradientBottom)
+            assertTrue(topContrast >= 4.5f, "Low top contrast ($topContrast) for $seed")
+            assertTrue(bottomContrast >= 4.5f, "Low bottom contrast ($bottomContrast) for $seed")
+        }
+    }
 
     @Test
     fun encodedPngContainsNoExifOrTextMetadataChunks() {

@@ -1658,4 +1658,14 @@
     <string name="share_card_artist_share_of_total">%1$s of total</string>
     <string name="share_ranking_totals_summary">%1$s · %2$s plays</string>
     <string name="share_ranking_delta_new">NEW</string>
+    <string name="share_style_custom">Color</string>
+    <string name="share_custom_color_section">Custom color</string>
+    <string name="share_custom_color_hex_placeholder">#6C4DFF</string>
+    <string name="share_custom_color_tone_dark">Dark</string>
+    <string name="share_custom_color_tone_vibrant">Vibrant</string>
+    <string name="share_section_link_overlay">On the card</string>
+    <string name="share_link_overlay_none">None</string>
+    <string name="share_link_overlay_url">Link</string>
+    <string name="share_link_overlay_qr">QR</string>
+    <string name="share_card_qr_caption">Scan</string>
 </resources>

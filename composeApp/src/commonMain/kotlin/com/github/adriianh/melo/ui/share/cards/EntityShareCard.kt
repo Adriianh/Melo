@@ -50,6 +50,7 @@ import com.github.adriianh.core.domain.model.CurrentStatsDate
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.RecordDayStat
 import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.ShareCardLinkOverlay
 import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.StreakStat
@@ -99,10 +100,18 @@ internal fun EntityShareCard(
     theme: ShareCardTheme,
     artworks: Map<String, ImageBitmap>,
     accountHandle: String?,
+    publicUrl: String? = null,
+    linkOverlay: ShareCardLinkOverlay = ShareCardLinkOverlay.NONE,
     modifier: Modifier = Modifier,
 ) {
     val username = if (ShareEntityField.USERNAME in fields) accountHandle else null
     val isSong = detail is ShareEntityDetail.Song
+    val linkBadge =
+        if (!publicUrl.isNullOrBlank() && linkOverlay != ShareCardLinkOverlay.NONE) {
+            ShareCardLinkBadge(url = publicUrl, mode = linkOverlay)
+        } else {
+            null
+        }
 
     ShareCardAtmosphereBackground(
         theme = theme,
@@ -115,6 +124,7 @@ internal fun EntityShareCard(
                 title = detail?.title ?: fallbackTitle,
                 theme = theme,
                 username = username,
+                linkBadge = linkBadge,
             )
         } else {
             EntityShareCardBody(
@@ -128,6 +138,7 @@ internal fun EntityShareCard(
                 theme = theme,
                 artwork = detail.artworkUrl?.let { artworks[it] },
                 username = username,
+                linkBadge = linkBadge,
             )
         }
     }
@@ -145,6 +156,7 @@ private fun EntityShareCardBody(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge?,
 ) {
     when (detail) {
         is ShareEntityDetail.Artist ->
@@ -159,6 +171,7 @@ private fun EntityShareCardBody(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
 
         is ShareEntityDetail.Album ->
@@ -172,6 +185,7 @@ private fun EntityShareCardBody(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
 
         is ShareEntityDetail.Song ->
@@ -186,6 +200,7 @@ private fun EntityShareCardBody(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
 
         is ShareEntityDetail.Playlist ->
@@ -199,6 +214,7 @@ private fun EntityShareCardBody(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
     }
 }
@@ -208,6 +224,7 @@ private fun EntityCardEmptyState(
     title: String,
     theme: ShareCardTheme,
     username: String?,
+    linkBadge: ShareCardLinkBadge? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -228,7 +245,7 @@ private fun EntityCardEmptyState(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        ShareCardMeloFooter(theme = theme, username = username)
+        ShareCardMeloFooter(theme = theme, username = username, linkBadge = linkBadge)
     }
 }
 

@@ -10,6 +10,7 @@ import com.github.adriianh.core.domain.model.RankingPageData
 import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.ShareCardLinkOverlay
 import com.github.adriianh.core.domain.model.ShareCardStyle
 import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.core.domain.model.SharePreferences
@@ -164,6 +165,20 @@ class ShareViewModel(
         persistPreferences { it.copy(cardStyle = style) }
     }
 
+    fun selectCustomColor(argb: Long) {
+        val opaque = 0xFF000000L or (argb and 0xFFFFFFL)
+        val current = _uiState.value
+        if (current.customColorArgb == opaque && current.style == ShareCardStyle.CUSTOM) return
+        _uiState.update { it.copy(customColorArgb = opaque, style = ShareCardStyle.CUSTOM) }
+        persistPreferences { it.copy(customColorArgb = opaque, cardStyle = ShareCardStyle.CUSTOM) }
+    }
+
+    fun selectLinkOverlay(overlay: ShareCardLinkOverlay) {
+        if (_uiState.value.linkOverlay == overlay) return
+        _uiState.update { it.copy(linkOverlay = overlay) }
+        persistPreferences { it.copy(linkOverlay = overlay) }
+    }
+
     fun toggleEntityField(field: ShareEntityField) {
         val current = _uiState.value
         if (field in current.disabledEntityFields) return
@@ -285,6 +300,8 @@ class ShareViewModel(
             useUtcDates = useUtcDates,
             format = prefs.cardFormat,
             style = prefs.cardStyle,
+            customColorArgb = prefs.customColorArgb,
+            linkOverlay = prefs.linkOverlay,
             rankingTopCount = if (prefs.rankingTopCount <= 3) 3 else 5,
             rankingSort = initialSort,
             rankingShowUsername = prefs.rankingShowUsername,

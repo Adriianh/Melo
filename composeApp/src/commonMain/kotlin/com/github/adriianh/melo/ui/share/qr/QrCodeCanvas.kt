@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.RankingTab
@@ -66,6 +67,7 @@ internal fun QrCodeCanvas(
     url: String,
     title: String,
     includeLogo: Boolean,
+    cornerRadius: Dp = 20.dp,
     modifier: Modifier = Modifier,
 ) {
     val ecc = if (includeLogo) QrEcc.HIGH else QrEcc.QUARTILE
@@ -75,7 +77,7 @@ internal fun QrCodeCanvas(
     BoxWithConstraints(
         modifier =
             modifier
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(cornerRadius))
                 .background(QrLightBg)
                 .semantics(mergeDescendants = true) {
                     contentDescription = description

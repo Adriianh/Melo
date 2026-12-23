@@ -70,6 +70,7 @@ internal fun PlaylistShareCard(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge? = null,
 ) {
     val eyebrow = stringResource(Res.string.share_card_playlist_eyebrow).uppercase()
     val periodLabel = sharePeriodDisplayLabel(period)
@@ -88,6 +89,7 @@ internal fun PlaylistShareCard(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
 
         ShareCardFormat.SQUARE_1_1 ->
@@ -101,6 +103,7 @@ internal fun PlaylistShareCard(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
 
         ShareCardFormat.LANDSCAPE_16_9 ->
@@ -114,6 +117,7 @@ internal fun PlaylistShareCard(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
     }
 }
@@ -130,6 +134,7 @@ private fun PlaylistCardStory(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge?,
 ) {
     val showHours = ShareEntityField.HOURS in fields
     val showShare = ShareEntityField.PLAYLIST_SHARE_PERCENT in fields
@@ -248,7 +253,13 @@ private fun PlaylistCardStory(
             if (showRank) {
                 EntityRankPill(tab = RankingTab.PLAYLISTS, rank = rank, theme = theme)
             }
-            ShareCardMeloFooter(theme = theme, username = username, periodBadge = periodLabel)
+            ShareCardMeloFooter(
+                theme = theme,
+                username = username,
+                periodBadge = periodLabel,
+                linkBadge = linkBadge,
+                qrSize = 58.dp,
+            )
         }
     }
 }
@@ -264,6 +275,7 @@ private fun PlaylistCardSquare(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge?,
 ) {
     val showHours = ShareEntityField.HOURS in fields
     val showShare = ShareEntityField.PLAYLIST_SHARE_PERCENT in fields
@@ -360,6 +372,8 @@ private fun PlaylistCardSquare(
         ShareCardMeloFooter(
             theme = theme,
             username = username,
+            linkBadge = linkBadge,
+            qrSize = 50.dp,
             trailing =
                 if (showRank) {
                     { EntityRankPill(tab = RankingTab.PLAYLISTS, rank = rank, theme = theme) }
@@ -382,6 +396,7 @@ private fun PlaylistCardLandscape(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge?,
 ) {
     val showHours = ShareEntityField.HOURS in fields
     val showShare = ShareEntityField.PLAYLIST_SHARE_PERCENT in fields
@@ -413,7 +428,12 @@ private fun PlaylistCardLandscape(
                 shape = RoundedCornerShape(18.dp),
                 showGlow = true,
             )
-            ShareCardMeloFooter(theme = theme, username = username)
+            ShareCardMeloFooter(
+                theme = theme,
+                username = username,
+                linkBadge = linkBadge,
+                qrSize = 50.dp,
+            )
         }
 
         Column(

@@ -70,6 +70,7 @@ internal fun ArtistShareCard(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge? = null,
 ) {
     val eyebrow =
         if (period is StatsPeriod.Year) {
@@ -91,6 +92,7 @@ internal fun ArtistShareCard(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
 
         ShareCardFormat.SQUARE_1_1 ->
@@ -105,6 +107,7 @@ internal fun ArtistShareCard(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
 
         ShareCardFormat.LANDSCAPE_16_9 ->
@@ -119,6 +122,7 @@ internal fun ArtistShareCard(
                 theme = theme,
                 artwork = artwork,
                 username = username,
+                linkBadge = linkBadge,
             )
     }
 }
@@ -135,6 +139,7 @@ private fun ArtistCardStory(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge?,
 ) {
     val showTopTracks = ShareEntityField.TOP_TRACKS in fields && detail.topTracks.isNotEmpty()
     val showMonthly = ShareEntityField.MONTHLY_CHART in fields && detail.timeByMonth.any { it.totalMs > 0L }
@@ -174,6 +179,8 @@ private fun ArtistCardStory(
             theme = theme,
             username = username,
             periodBadge = sharePeriodDisplayLabel(period),
+            linkBadge = linkBadge,
+            qrSize = 58.dp,
         )
     }
 }
@@ -367,6 +374,7 @@ private fun ArtistCardSquare(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge?,
 ) {
     val showPlays = ShareEntityField.PLAYS in fields
     val showHours = ShareEntityField.HOURS in fields
@@ -453,6 +461,8 @@ private fun ArtistCardSquare(
         ShareCardMeloFooter(
             theme = theme,
             username = username,
+            linkBadge = linkBadge,
+            qrSize = 50.dp,
             trailing =
                 if (showRank) {
                     { EntityRankPill(tab = RankingTab.ARTISTS, rank = rank, theme = theme) }
@@ -476,6 +486,7 @@ private fun ArtistCardLandscape(
     theme: ShareCardTheme,
     artwork: ImageBitmap?,
     username: String?,
+    linkBadge: ShareCardLinkBadge?,
 ) {
     val showPlays = ShareEntityField.PLAYS in fields
     val showHours = ShareEntityField.HOURS in fields
@@ -506,7 +517,12 @@ private fun ArtistCardLandscape(
                 shape = CircleShape,
                 showGlow = true,
             )
-            ShareCardMeloFooter(theme = theme, username = username)
+            ShareCardMeloFooter(
+                theme = theme,
+                username = username,
+                linkBadge = linkBadge,
+                qrSize = 50.dp,
+            )
         }
 
         Column(

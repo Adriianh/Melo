@@ -1658,4 +1658,14 @@
     <string name="share_card_artist_share_of_total">%1$s del total</string>
     <string name="share_ranking_totals_summary">%1$s · %2$s reproducciones</string>
     <string name="share_ranking_delta_new">NUEVO</string>
+    <string name="share_style_custom">Color</string>
+    <string name="share_custom_color_section">Color personalizado</string>
+    <string name="share_custom_color_hex_placeholder">#6C4DFF</string>
+    <string name="share_custom_color_tone_dark">Oscuro</string>
+    <string name="share_custom_color_tone_vibrant">Vibrante</string>
+    <string name="share_section_link_overlay">En la tarjeta</string>
+    <string name="share_link_overlay_none">Ninguno</string>
+    <string name="share_link_overlay_url">Enlace</string>
+    <string name="share_link_overlay_qr">QR</string>
+    <string name="share_card_qr_caption">Escanea</string>
 </resources>

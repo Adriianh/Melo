@@ -2,6 +2,7 @@
     "FunctionNaming",
     "LongMethod",
     "LongParameterList",
+    "TooManyFunctions",
     "ktlint:standard:function-naming",
 )
 
@@ -14,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,11 +50,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.ShareCardLinkOverlay
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.ic_melo_mark
+import com.github.adriianh.melo.resources.share_card_qr_caption
 import com.github.adriianh.melo.ui.share.ShareCardTheme
+import com.github.adriianh.melo.ui.share.qr.QrCodeCanvas
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Shared 3-stop gradient backdrop with an atmospheric radial glow and a subtle collectible inner
@@ -207,12 +214,72 @@ internal fun ShareCardArtworkTile(
     }
 }
 
+internal data class ShareCardLinkBadge(
+    val url: String,
+    val mode: ShareCardLinkOverlay,
+)
+
+internal fun formatCompactShareUrl(url: String): String =
+    url
+        .trim()
+        .removePrefix("https://")
+        .removePrefix("http://")
+        .removePrefix("www.")
+        .trimEnd('/')
+
 @Composable
 internal fun ShareCardMeloFooter(
     theme: ShareCardTheme,
     username: String? = null,
     periodBadge: String? = null,
+    linkBadge: ShareCardLinkBadge? = null,
+    qrSize: Dp = 56.dp,
     trailing: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    when (linkBadge?.mode) {
+        ShareCardLinkOverlay.QR ->
+            ShareCardQrFooter(
+                theme = theme,
+                username = username,
+                periodBadge = periodBadge,
+                url = linkBadge.url,
+                qrSize = qrSize,
+                trailing = trailing,
+                modifier = modifier,
+            )
+
+        ShareCardLinkOverlay.URL ->
+            Column(
+                modifier = modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                ShareCardUrlStrip(url = linkBadge.url, theme = theme)
+                ShareCardStandardFooterRow(
+                    theme = theme,
+                    username = username,
+                    periodBadge = periodBadge,
+                    trailing = trailing,
+                )
+            }
+
+        else ->
+            ShareCardStandardFooterRow(
+                theme = theme,
+                username = username,
+                periodBadge = periodBadge,
+                trailing = trailing,
+                modifier = modifier,
+            )
+    }
+}
+
+@Composable
+private fun ShareCardStandardFooterRow(
+    theme: ShareCardTheme,
+    username: String?,
+    periodBadge: String?,
+    trailing: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -220,43 +287,11 @@ internal fun ShareCardMeloFooter(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ShareCardMeloIdentity(
+            theme = theme,
+            username = username,
             modifier = Modifier.weight(1f, fill = false),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(theme.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_melo_mark),
-                    contentDescription = null,
-                    tint = theme.onAccent,
-                    modifier = Modifier.size(13.dp),
-                )
-            }
-            Text(
-                text = "Melo",
-                style = MeloType.labelMedium.copy(fontSize = 13.sp),
-                fontWeight = FontWeight.Bold,
-                color = theme.onSurface,
-                maxLines = 1,
-            )
-            if (!username.isNullOrBlank()) {
-                Text(
-                    text = "· $username",
-                    style = MeloType.labelMedium.copy(fontSize = 11.sp),
-                    color = theme.onSurfaceSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        )
         when {
             trailing != null -> {
                 Spacer(modifier = Modifier.size(8.dp))
@@ -265,24 +300,163 @@ internal fun ShareCardMeloFooter(
 
             !periodBadge.isNullOrBlank() -> {
                 Spacer(modifier = Modifier.size(8.dp))
-                Box(
-                    modifier =
-                        Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(theme.cardSurface)
-                            .border(1.dp, theme.border, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 9.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = periodBadge,
-                        style = MeloType.labelSmall.copy(fontSize = 10.sp),
-                        fontWeight = FontWeight.SemiBold,
-                        color = theme.onSurfaceSecondary,
-                        maxLines = 1,
-                    )
-                }
+                ShareCardPeriodPill(text = periodBadge, theme = theme)
             }
         }
+    }
+}
+
+@Composable
+private fun ShareCardQrFooter(
+    theme: ShareCardTheme,
+    username: String?,
+    periodBadge: String?,
+    url: String,
+    qrSize: Dp,
+    trailing: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val scanCaption = stringResource(Res.string.share_card_qr_caption)
+    val subLine =
+        if (!periodBadge.isNullOrBlank()) {
+            "$periodBadge · $scanCaption"
+        } else {
+            scanCaption
+        }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (trailing != null) {
+                trailing()
+            }
+            ShareCardMeloIdentity(theme = theme, username = username)
+            Text(
+                text = subLine,
+                style = MeloType.labelSmall.copy(fontSize = 9.5.sp),
+                color = theme.onSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.size(10.dp))
+        QrCodeCanvas(
+            url = url,
+            title = "",
+            includeLogo = false,
+            cornerRadius = 8.dp,
+            modifier =
+                Modifier
+                    .size(qrSize)
+                    .border(1.dp, theme.border, RoundedCornerShape(8.dp)),
+        )
+    }
+}
+
+@Composable
+private fun ShareCardUrlStrip(
+    url: String,
+    theme: ShareCardTheme,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(theme.cardSurface)
+                .border(1.dp, theme.border, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Default.Link,
+            contentDescription = null,
+            tint = theme.accent,
+            modifier = Modifier.size(12.dp),
+        )
+        Text(
+            text = formatCompactShareUrl(url),
+            style = MeloType.labelSmall.copy(fontSize = 9.5.sp),
+            fontWeight = FontWeight.Medium,
+            color = theme.onSurfaceSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun ShareCardMeloIdentity(
+    theme: ShareCardTheme,
+    username: String?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(theme.accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_melo_mark),
+                contentDescription = null,
+                tint = theme.onAccent,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+        Text(
+            text = "Melo",
+            style = MeloType.labelMedium.copy(fontSize = 13.sp),
+            fontWeight = FontWeight.Bold,
+            color = theme.onSurface,
+            maxLines = 1,
+        )
+        if (!username.isNullOrBlank()) {
+            Text(
+                text = "· $username",
+                style = MeloType.labelMedium.copy(fontSize = 11.sp),
+                color = theme.onSurfaceSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShareCardPeriodPill(
+    text: String,
+    theme: ShareCardTheme,
+) {
+    Box(
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(theme.cardSurface)
+                .border(1.dp, theme.border, RoundedCornerShape(999.dp))
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            style = MeloType.labelSmall.copy(fontSize = 10.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = theme.onSurfaceSecondary,
+            maxLines = 1,
+        )
     }
 }
 

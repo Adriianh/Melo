@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.ShareCardLinkOverlay
 import com.github.adriianh.core.domain.model.ShareCardStyle
 import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.melo.resources.Res
@@ -73,6 +74,7 @@ import com.github.adriianh.melo.resources.share_ranking_cat_playlists
 import com.github.adriianh.melo.resources.share_ranking_cat_songs
 import com.github.adriianh.melo.resources.share_section_category
 import com.github.adriianh.melo.resources.share_section_format
+import com.github.adriianh.melo.resources.share_section_link_overlay
 import com.github.adriianh.melo.resources.share_section_metric
 import com.github.adriianh.melo.resources.share_section_personal_desktop
 import com.github.adriianh.melo.resources.share_section_style
@@ -97,6 +99,8 @@ internal fun ShareCardOptionsPanel(
     onToggleRankingUsername: () -> Unit,
     onSelectFormat: (ShareCardFormat) -> Unit,
     onSelectStyle: (ShareCardStyle) -> Unit,
+    onSelectCustomColor: (Long) -> Unit,
+    onSelectLinkOverlay: (ShareCardLinkOverlay) -> Unit,
     entityOptionsContent: (@Composable () -> Unit)? = null,
 ) {
     val minTouch = if (compact) 48.dp else 44.dp
@@ -142,6 +146,25 @@ internal fun ShareCardOptionsPanel(
         onSelectFormat = onSelectFormat,
         onSelectStyle = onSelectStyle,
     )
+
+    if (state.style == ShareCardStyle.CUSTOM) {
+        ShareCustomColorPicker(
+            selectedArgb = state.customColorArgb,
+            onSelectColor = onSelectCustomColor,
+        )
+    }
+
+    if (state.cardMode == ShareCardMode.ENTITY && !state.publicUrl.isNullOrBlank()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ShareSectionLabel(text = stringResource(Res.string.share_section_link_overlay))
+            ShareLinkOverlaySelector(
+                selected = state.linkOverlay,
+                onSelect = onSelectLinkOverlay,
+                modifier = Modifier.fillMaxWidth(),
+                minHeight = minTouch,
+            )
+        }
+    }
 }
 
 @Composable
@@ -177,10 +200,10 @@ private fun ShareFormatAndStyleRow(
     } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(
-                modifier = Modifier.weight(0.42f),
+                modifier = Modifier.weight(0.36f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ShareSectionLabel(text = stringResource(Res.string.share_section_format))
@@ -192,7 +215,7 @@ private fun ShareFormatAndStyleRow(
                 )
             }
             Column(
-                modifier = Modifier.weight(0.58f),
+                modifier = Modifier.weight(0.64f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ShareSectionLabel(text = stringResource(Res.string.share_section_style))

@@ -7,12 +7,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.github.adriianh.core.domain.model.AlbumStatsDetail
 import com.github.adriianh.core.domain.model.ArtistStatsDetail
 import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.DEFAULT_SHARE_CUSTOM_COLOR_ARGB
 import com.github.adriianh.core.domain.model.PlaylistStatsDetail
 import com.github.adriianh.core.domain.model.RankingPageData
 import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.RecordDayStat
 import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.ShareCardLinkOverlay
 import com.github.adriianh.core.domain.model.ShareCardStyle
 import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.core.domain.model.SongStatsDetail
@@ -163,6 +165,8 @@ data class ShareUiState(
     val useUtcDates: Boolean = false,
     val format: ShareCardFormat = ShareCardFormat.STORY_9_16,
     val style: ShareCardStyle = ShareCardStyle.COVER,
+    val customColorArgb: Long = DEFAULT_SHARE_CUSTOM_COLOR_ARGB,
+    val linkOverlay: ShareCardLinkOverlay = ShareCardLinkOverlay.NONE,
     val rankingTopCount: Int = 5,
     val rankingSort: RankingSort = RankingSort.MINUTES,
     val rankingShowUsername: Boolean = false,
@@ -237,14 +241,28 @@ data class ShareUiState(
                     entityDetail != null && effectiveSelectedFields.isNotEmpty()
             }
 
+    val effectiveLinkOverlay: ShareCardLinkOverlay
+        get() =
+            if (cardMode == ShareCardMode.ENTITY && !publicUrl.isNullOrBlank()) {
+                linkOverlay
+            } else {
+                ShareCardLinkOverlay.NONE
+            }
+
     val cardTheme: ShareCardTheme
-        get() = ShareCardPalette.resolve(style = style, coverPalette = coverPalette)
+        get() =
+            ShareCardPalette.resolve(
+                style = style,
+                coverPalette = coverPalette,
+                customColor = Color(customColorArgb),
+            )
 
     fun cardThemeWithAccent(dynamicAccent: Color): ShareCardTheme =
         ShareCardPalette.resolve(
             style = style,
             coverPalette = coverPalette,
             dynamicAccent = dynamicAccent,
+            customColor = Color(customColorArgb),
         )
 
     private fun computeDisabledFields(): Set<ShareEntityField> {
