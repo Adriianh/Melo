@@ -4,9 +4,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M29,40V68" android:strokeColor="#14121F" android:strokeWidth="8" android:strokeLineCap="round"/>
-    <path android:pathData="M41.5,30V78" android:strokeColor="#14121F" android:strokeWidth="8" android:strokeLineCap="round"/>
-    <path android:pathData="M54,46V62" android:strokeColor="#14121F" android:strokeWidth="8" android:strokeLineCap="round"/>
-    <path android:pathData="M66.5,30V78" android:strokeColor="#14121F" android:strokeWidth="8" android:strokeLineCap="round"/>
-    <path android:pathData="M79,40V68" android:strokeColor="#14121F" android:strokeWidth="8" android:strokeLineCap="round"/>
+    <path android:pathData="M29,40V68" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round"/>
+    <path android:pathData="M41.5,30V78" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round"/>
+    <path android:pathData="M54,46V62" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round"/>
+    <path android:pathData="M66.5,30V78" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round"/>
+    <path android:pathData="M79,40V68" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round"/>
 </vector>
