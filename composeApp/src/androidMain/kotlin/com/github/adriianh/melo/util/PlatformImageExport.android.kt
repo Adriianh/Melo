@@ -1,6 +1,8 @@
 package com.github.adriianh.melo.util
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -42,7 +44,7 @@ private class AndroidPlatformImageExporter(
         runCatching {
             val uri =
                 withContext(Dispatchers.IO) {
-                    val dir = File(context.cacheDir, "wrapped").apply { mkdirs() }
+                    val dir = File(context.cacheDir, "share").apply { mkdirs() }
                     val file = File(dir, fileName)
                     file.writeBytes(pngBytes)
                     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -78,6 +80,28 @@ private class AndroidPlatformImageExporter(
                 }
             }.getOrElse { ImageExportOutcome.FAILED }
         }
+
+    override suspend fun copyImageToClipboard(
+        pngBytes: ByteArray,
+        fileName: String,
+    ): ImageExportOutcome =
+        runCatching {
+            val uri =
+                withContext(Dispatchers.IO) {
+                    val dir = File(context.cacheDir, "share").apply { mkdirs() }
+                    val file = File(dir, fileName)
+                    file.writeBytes(pngBytes)
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                }
+            withContext(Dispatchers.Main) {
+                val clipboard =
+                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        ?: return@withContext ImageExportOutcome.FAILED
+                val clip = ClipData.newUri(context.contentResolver, "Melo", uri)
+                clipboard.setPrimaryClip(clip)
+                ImageExportOutcome.COPIED_TO_CLIPBOARD
+            }
+        }.getOrElse { ImageExportOutcome.FAILED }
 
     private fun saveWithMediaStore(
         pngBytes: ByteArray,

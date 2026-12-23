@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,7 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
@@ -56,6 +59,7 @@ import com.github.adriianh.melo.resources.detail_show_less
 import com.github.adriianh.melo.resources.player_artist_biography
 import com.github.adriianh.melo.resources.player_artist_popular_songs
 import com.github.adriianh.melo.resources.search_type_artist
+import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
@@ -72,9 +76,12 @@ import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.buildArtistShareUrl
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
@@ -165,6 +172,34 @@ fun ArtistDetailScreen(
                     }
                 },
                 actions = {
+                    val onOpenShare = LocalOnOpenShare.current
+                    if (onOpenShare != null && effectiveName.isNotBlank()) {
+                        IconButton(
+                            onClick = {
+                                val art =
+                                    artist?.artworkUrl?.takeIf { it.isNotBlank() }
+                                        ?: initialArtwork?.takeIf { it.isNotBlank() }
+                                onOpenShare(
+                                    ShareDialogRequest.Entity(
+                                        tab = RankingTab.ARTISTS,
+                                        entityId = effectiveName.trim().lowercase(),
+                                        title = effectiveName,
+                                        subtitle = "",
+                                        artworkUrl = art,
+                                        period = StatsPeriod.Year(currentStatsDate().year),
+                                        publicUrl = buildArtistShareUrl(artist?.id ?: artistId),
+                                        preferLinkTab = true,
+                                    ),
+                                )
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = stringResource(Res.string.share_action_share),
+                                tint = MeloColors.textPrimary,
+                            )
+                        }
+                    }
                     if (onViewStats != null && effectiveName.isNotBlank()) {
                         IconButton(
                             onClick = {

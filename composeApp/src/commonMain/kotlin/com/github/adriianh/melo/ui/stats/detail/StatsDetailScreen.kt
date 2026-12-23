@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,6 +68,7 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.resources.rankings_deleted_playlist
+import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.stats_detail_action_open_album
 import com.github.adriianh.melo.resources.stats_detail_action_open_playlist
 import com.github.adriianh.melo.resources.stats_detail_action_play
@@ -84,9 +86,12 @@ import com.github.adriianh.melo.resources.stats_detail_playlist_created_in
 import com.github.adriianh.melo.resources.stats_detail_playlist_scope_a11y
 import com.github.adriianh.melo.resources.stats_detail_playlist_scope_note
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.CompactPeriodMenuChip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.buildStatsEntityShareUrl
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -174,6 +179,7 @@ fun StatsDetailScreen(
                         .padding(horizontal = horizontalPad, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                val onOpenShare = LocalOnOpenShare.current
                 val localPlaylist = playlistContent?.localPlaylist
                 StatsDetailHeader(
                     type = state.type,
@@ -186,19 +192,64 @@ fun StatsDetailScreen(
                     onBack = onBack,
                     eyebrow = eyebrow,
                     topBarTrailing = {
-                        CompactPeriodMenuChip(
-                            periods = state.availablePeriods,
-                            selected = state.selectedPeriod,
-                            displayedRange = state.displayedDateRange,
-                            todayIso = state.currentDateIso,
-                            canStepBackward = state.canStepBackward,
-                            canStepForward = state.canStepForward,
-                            onSelectPeriod = viewModel::selectPeriod,
-                            onStepPeriod = viewModel::stepPeriod,
-                            onSelectCustomRange = viewModel::selectCustomDateRange,
-                            onResetPeriod = viewModel::resetPeriod,
-                            accentColor = accent,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (onOpenShare != null) {
+                                IconButton(
+                                    onClick = {
+                                        val albumTotal =
+                                            (state.content as? StatsDetailContent.Album)?.detail?.totalAlbumTracks
+                                        val playlistTotal =
+                                            playlistContent
+                                                ?.detail
+                                                ?.totalPlaylistTracks
+                                                ?.takeIf { it > 0 }
+                                        onOpenShare(
+                                            ShareDialogRequest.Entity(
+                                                tab = state.type,
+                                                entityId = state.entityId,
+                                                title = resolvedTitle,
+                                                subtitle = resolvedSubtitle,
+                                                artworkUrl = state.fallbackArtworkUrl,
+                                                period = state.selectedPeriod,
+                                                rank = null,
+                                                totalAlbumTracks = albumTotal,
+                                                totalPlaylistTracks = playlistTotal,
+                                                publicUrl =
+                                                    buildStatsEntityShareUrl(
+                                                        tab = state.type,
+                                                        entityId = state.entityId,
+                                                        remotePlaylistId = localPlaylist?.remoteId,
+                                                    ),
+                                                preferLinkTab = false,
+                                            ),
+                                        )
+                                    },
+                                    modifier = Modifier.size(44.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Share,
+                                        contentDescription = stringResource(Res.string.share_action_share),
+                                        tint = MeloColors.textPrimary,
+                                    )
+                                }
+                            }
+                            CompactPeriodMenuChip(
+                                periods = state.availablePeriods,
+                                selected = state.selectedPeriod,
+                                displayedRange = state.displayedDateRange,
+                                todayIso = state.currentDateIso,
+                                canStepBackward = state.canStepBackward,
+                                canStepForward = state.canStepForward,
+                                onSelectPeriod = viewModel::selectPeriod,
+                                onStepPeriod = viewModel::stepPeriod,
+                                onSelectCustomRange = viewModel::selectCustomDateRange,
+                                onResetPeriod = viewModel::resetPeriod,
+                                accentColor = accent,
+                            )
+                        }
                     },
                     customArtwork =
                         localPlaylist?.let { local ->

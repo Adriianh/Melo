@@ -31,6 +31,11 @@ private class JvmPlatformImageExporter : PlatformImageExporter {
     override suspend fun shareImage(
         pngBytes: ByteArray,
         fileName: String,
+    ): ImageExportOutcome = copyImageToClipboard(pngBytes, fileName)
+
+    override suspend fun copyImageToClipboard(
+        pngBytes: ByteArray,
+        fileName: String,
     ): ImageExportOutcome =
         withContext(Dispatchers.IO) {
             runCatching {

@@ -52,7 +52,10 @@ import com.github.adriianh.core.domain.model.FullscreenIdleHideDelay
 import com.github.adriianh.core.domain.model.NowPlayingBackdropScrim
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.NowPlayingInitialPanel
+import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.track_snackbar_added_to_likes
@@ -76,6 +79,8 @@ import com.github.adriianh.melo.ui.player.components.LocalIdleBypassRegistry
 import com.github.adriianh.melo.ui.player.components.NowPlayingFullscreenContent
 import com.github.adriianh.melo.ui.player.components.NowPlayingLyricsConfig
 import com.github.adriianh.melo.ui.player.components.NowPlayingQueueSection
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.buildTrackShareUrl
 import com.github.adriianh.melo.util.getPlatform
@@ -308,7 +313,23 @@ fun NowPlayingScreen(
                 if (track.album.isNotBlank()) onAlbumWithArtistClick(track.album, track.artist)
             },
             onShare =
-                shareUrl?.let { url ->
+                LocalOnOpenShare.current?.let { openShare ->
+                    {
+                        interaction.dismissContextMenu()
+                        openShare(
+                            ShareDialogRequest.Entity(
+                                tab = RankingTab.SONGS,
+                                entityId = track.id,
+                                title = track.title,
+                                subtitle = track.artist,
+                                artworkUrl = track.artworkUrl,
+                                period = StatsPeriod.Year(currentStatsDate().year),
+                                publicUrl = shareUrl,
+                                preferLinkTab = true,
+                            ),
+                        )
+                    }
+                } ?: shareUrl?.let { url ->
                     {
                         shareHandler(url)
                         interaction.dismissContextMenu()

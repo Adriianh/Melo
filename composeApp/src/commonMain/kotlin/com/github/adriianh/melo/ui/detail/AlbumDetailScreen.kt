@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,7 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.PlaySource
 import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
@@ -64,6 +67,7 @@ import com.github.adriianh.melo.resources.detail_offline_empty_title
 import com.github.adriianh.melo.resources.detail_other_versions
 import com.github.adriianh.melo.resources.detail_type_album
 import com.github.adriianh.melo.resources.selection_count
+import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
@@ -83,9 +87,12 @@ import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.buildAlbumShareUrl
 import com.github.adriianh.melo.util.formatCollectionDuration
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -256,6 +263,39 @@ fun AlbumDetailScreen(
                                     }
                                 },
                             )
+                            val onOpenShare = LocalOnOpenShare.current
+                            if (onOpenShare != null) {
+                                MeloContextMenuItem(
+                                    text = stringResource(Res.string.share_action_share),
+                                    icon = Icons.Default.Share,
+                                    onClick = {
+                                        showTopMenu = false
+                                        val effectiveArtist =
+                                            album?.author?.takeIf { it.isNotBlank() }
+                                                ?: initialAuthor.takeIf { it.isNotBlank() }
+                                                ?: songs.firstOrNull()?.artist.orEmpty()
+                                        val statsKey =
+                                            "${effectiveArtist.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
+                                        val effectiveArt =
+                                            album?.artworkUrl?.takeIf { it.isNotBlank() }
+                                                ?: initialArtwork
+                                                ?: songs.firstOrNull()?.artworkUrl
+                                        onOpenShare(
+                                            ShareDialogRequest.Entity(
+                                                tab = RankingTab.ALBUMS,
+                                                entityId = statsKey,
+                                                title = effectiveTitle,
+                                                subtitle = effectiveArtist,
+                                                artworkUrl = effectiveArt,
+                                                period = StatsPeriod.Year(currentStatsDate().year),
+                                                totalAlbumTracks = songs.size.takeIf { it > 0 },
+                                                publicUrl = buildAlbumShareUrl(album?.id ?: albumId),
+                                                preferLinkTab = true,
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
                             if (onViewStats != null) {
                                 MeloContextMenuItem(
                                     text = stringResource(Res.string.stats_action_view_stats),

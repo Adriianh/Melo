@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,6 +75,9 @@ import com.github.adriianh.melo.resources.rankings_search_clear
 import com.github.adriianh.melo.resources.rankings_search_empty
 import com.github.adriianh.melo.resources.rankings_search_results_count
 import com.github.adriianh.melo.resources.rankings_title
+import com.github.adriianh.melo.resources.share_action_share
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.CompactPeriodMenuChip
 import com.github.adriianh.melo.ui.stats.StatisticsViewModel
 import com.github.adriianh.melo.ui.stats.StatsEmptyPeriodCard
@@ -458,6 +462,7 @@ private fun RankingsHeader(
     onSelectCustomRange: (String, String) -> Unit,
     onResetPeriod: () -> Unit,
 ) {
+    val onOpenShare = LocalOnOpenShare.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -479,6 +484,27 @@ private fun RankingsHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (onOpenShare != null) {
+            IconButton(
+                onClick = {
+                    onOpenShare(
+                        ShareDialogRequest.Ranking(
+                            tab = state.selectedTab,
+                            period = state.selectedPeriod,
+                            sort = state.selectedSort,
+                            allowCategorySwitch = false,
+                        ),
+                    )
+                },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = stringResource(Res.string.share_action_share),
+                    tint = MeloColors.textPrimary,
+                )
+            }
+        }
         CompactPeriodMenuChip(
             periods = state.availablePeriods,
             selected = state.selectedPeriod,

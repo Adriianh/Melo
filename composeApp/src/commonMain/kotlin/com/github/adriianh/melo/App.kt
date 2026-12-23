@@ -78,6 +78,8 @@ import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.settings.hasAvailableUpdate
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareViewModel
 import com.github.adriianh.melo.ui.sidebar.SIDEBAR_LIKED_MUSIC_ID
 import com.github.adriianh.melo.util.LocalAnimationClock
 import com.github.adriianh.melo.util.SharedAnimationClock
@@ -110,6 +112,7 @@ fun App(
     val updateViewModel: UpdateViewModel = koinViewModel()
     val sidebarViewModel: SidebarViewModel = koinViewModel()
     val mergeReviewViewModel: MergeReviewViewModel = koinViewModel()
+    val shareViewModel: ShareViewModel = koinViewModel()
     val getSettingsUseCase: GetSettingsUseCase = koinInject()
     val updateSettingsUseCase: UpdateSettingsUseCase = koinInject()
     val offlineRepository: OfflineRepository = koinInject()
@@ -313,6 +316,7 @@ fun App(
                 LocalDockInsetsHolder provides dockInsetsHolder,
                 LocalDockInsets provides dockInsetsHolder.insets,
                 LocalAppAccent provides themeAccent,
+                LocalOnOpenShare provides shareViewModel::open,
             ) {
                 AmbientCanvas(
                     accentColor = finalAccent,

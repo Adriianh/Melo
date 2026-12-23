@@ -21,6 +21,11 @@ interface PlatformImageExporter {
         pngBytes: ByteArray,
         fileName: String,
     ): ImageExportOutcome
+
+    suspend fun copyImageToClipboard(
+        pngBytes: ByteArray,
+        fileName: String,
+    ): ImageExportOutcome
 }
 
 expect fun ImageBitmap.encodeToPng(): ByteArray
