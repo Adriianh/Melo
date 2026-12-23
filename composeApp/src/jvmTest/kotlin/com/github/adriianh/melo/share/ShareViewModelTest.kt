@@ -221,6 +221,50 @@ class ShareViewModelTest {
     }
 
     @Test
+    fun prefersResolvedArtistAvatarOverAlbumCoverInEntityAndRanking() =
+        runTest(testDispatcher) {
+            val statsRepo = createMockStatsRepository()
+            coEvery { statsRepo.resolveArtistAvatarUrl("Costa Norte") } returns "https://example.com/artist-avatar.jpg"
+            val vm = createViewModel(statsRepo = statsRepo)
+
+            // Artist ficha: must replace album cover from detail/request with resolved artist avatar
+            vm.open(
+                ShareDialogRequest.Entity(
+                    tab = RankingTab.ARTISTS,
+                    entityId = "costa norte",
+                    title = "Costa Norte",
+                    artworkUrl = "https://example.com/album-cover.jpg",
+                    period = StatsPeriod.Year(2026),
+                ),
+            )
+            advanceUntilIdle()
+            val state = vm.uiState.value
+            assertEquals("https://example.com/artist-avatar.jpg", state.entityDetail?.artworkUrl)
+            assertEquals("https://example.com/artist-avatar.jpg", state.heroArtworkUrl)
+            val firstRankingArtwork =
+                vm.uiState.value.rankingPage
+                    ?.entries
+                    ?.firstOrNull()
+                    ?.artworkUrl
+            assertEquals("https://example.com/artist-avatar.jpg", firstRankingArtwork)
+
+            // Artist ranking: must also enrich ranking entries with artist avatar
+            vm.open(
+                ShareDialogRequest.Ranking(
+                    tab = RankingTab.ARTISTS,
+                    period = StatsPeriod.Year(2026),
+                ),
+            )
+            advanceUntilIdle()
+            val rankingOnlyArtwork =
+                vm.uiState.value.rankingPage
+                    ?.entries
+                    ?.firstOrNull()
+                    ?.artworkUrl
+            assertEquals("https://example.com/artist-avatar.jpg", rankingOnlyArtwork)
+        }
+
+    @Test
     fun encodedPngContainsNoExifOrTextMetadataChunks() {
         val bitmap = ImageBitmap(width = 32, height = 32)
         val pngBytes = bitmap.encodeToPng()
@@ -303,7 +347,7 @@ class ShareViewModelTest {
                             entityId = "costa norte",
                             title = "Costa Norte",
                             subtitle = "",
-                            artworkUrl = null,
+                            artworkUrl = "https://example.com/album-cover.jpg",
                             playCount = 3120,
                             totalMs = 142L * 3_600_000L,
                             shareFraction = 0.4f,
@@ -360,7 +404,7 @@ class ShareViewModelTest {
             ArtistStatsDetail(
                 artistId = firstArg(),
                 artistName = "Costa Norte",
-                artworkUrl = null,
+                artworkUrl = "https://example.com/album-cover.jpg",
                 period = secondArg(),
                 playCount = 3120,
                 totalMs = 142L * 3_600_000L,

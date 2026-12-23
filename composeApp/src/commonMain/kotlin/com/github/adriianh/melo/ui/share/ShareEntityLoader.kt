@@ -66,12 +66,15 @@ internal class ShareEntityLoader(
             runCatching { getArtistStatsDetailUseCase(request.entityId, request.period) }
                 .getOrNull()
                 ?: return null
+        val resolvedAvatar =
+            runCatching {
+                getArtistStatsDetailUseCase.resolveArtistAvatar(detail.artistName)
+            }.getOrNull()
+                ?.takeIf { it.isNotBlank() }
         val avatar =
-            detail.artworkUrl?.takeIf { it.isNotBlank() }
+            resolvedAvatar
                 ?: request.artworkUrl?.takeIf { it.isNotBlank() }
-                ?: runCatching {
-                    getArtistStatsDetailUseCase.resolveArtistAvatar(detail.artistName)
-                }.getOrNull()
+                ?: detail.artworkUrl?.takeIf { it.isNotBlank() }
         return ShareEntityDetail.Artist(detail.copy(artworkUrl = avatar))
     }
 

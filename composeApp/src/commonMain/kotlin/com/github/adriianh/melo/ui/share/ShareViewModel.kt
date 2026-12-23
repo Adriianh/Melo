@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.adriianh.core.domain.model.CurrentStatsDate
+import com.github.adriianh.core.domain.model.RankingPageData
 import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.ShareCardFormat
@@ -28,6 +29,7 @@ import com.github.adriianh.melo.util.ImageExportOutcome
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -301,10 +303,11 @@ class ShareViewModel(
         val accountDeferred = async { entityLoader.loadAccountHandle() }
         when (request) {
             is ShareDialogRequest.Ranking -> {
-                val page =
+                val rawPage =
                     runCatching {
                         getRankingUseCase(request.tab, request.period, initialSort)
                     }.getOrNull()
+                val page = enrichArtistRankingAvatars(rawPage)
                 val handle = accountDeferred.await()
                 _uiState.update { state ->
                     state.copy(
@@ -319,9 +322,11 @@ class ShareViewModel(
                 val detailDeferred = async { entityLoader.loadEntityDetail(request) }
                 val rankingDeferred =
                     async {
-                        runCatching {
-                            getRankingUseCase(request.tab, request.period, initialSort)
-                        }.getOrNull()
+                        val rawPage =
+                            runCatching {
+                                getRankingUseCase(request.tab, request.period, initialSort)
+                            }.getOrNull()
+                        enrichArtistRankingAvatars(rawPage)
                     }
                 val detail = detailDeferred.await()
                 val rankingPage = rankingDeferred.await()
@@ -355,7 +360,8 @@ class ShareViewModel(
         loadJob?.cancel()
         loadJob =
             viewModelScope.launch {
-                val page = runCatching { getRankingUseCase(tab, period, sort) }.getOrNull()
+                val rawPage = runCatching { getRankingUseCase(tab, period, sort) }.getOrNull()
+                val page = enrichArtistRankingAvatars(rawPage)
                 _uiState.update { state ->
                     val entityReq = state.entityRequest
                     val resolvedRank =
@@ -377,6 +383,46 @@ class ShareViewModel(
                 }
                 preloadAssetsForCurrentState()
             }
+    }
+
+    private suspend fun enrichArtistRankingAvatars(page: RankingPageData?): RankingPageData? {
+        val topArtists =
+            if (page != null && page.tab == RankingTab.ARTISTS) {
+                page.entries
+                    .take(5)
+                    .map { it.title }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+            } else {
+                emptyList()
+            }
+        if (page == null || topArtists.isEmpty()) return page
+        val resolved =
+            coroutineScope {
+                topArtists
+                    .map { name ->
+                        async {
+                            val url =
+                                runCatching { getRankingUseCase.resolveArtistAvatar(name) }
+                                    .getOrNull()
+                                    ?.takeIf { it.isNotBlank() }
+                            url?.let { name to it }
+                        }
+                    }.awaitAll()
+                    .filterNotNull()
+                    .toMap()
+            }
+        return if (resolved.isEmpty()) {
+            page
+        } else {
+            page.copy(
+                entries =
+                    page.entries.map { entry ->
+                        val avatarUrl = resolved[entry.title]
+                        if (avatarUrl != null) entry.copy(artworkUrl = avatarUrl) else entry
+                    },
+            )
+        }
     }
 
     private fun preloadAssetsForCurrentState() {

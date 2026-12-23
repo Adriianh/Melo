@@ -238,6 +238,13 @@ data class ShareUiState(
     val cardTheme: ShareCardTheme
         get() = ShareCardPalette.resolve(style = style, coverPalette = coverPalette)
 
+    fun cardThemeWithAccent(dynamicAccent: Color): ShareCardTheme =
+        ShareCardPalette.resolve(
+            style = style,
+            coverPalette = coverPalette,
+            dynamicAccent = dynamicAccent,
+        )
+
     private fun computeDisabledFields(): Set<ShareEntityField> {
         val disabled = mutableSetOf<ShareEntityField>()
         if (entityRank == null) disabled += ShareEntityField.RANK_POSITION

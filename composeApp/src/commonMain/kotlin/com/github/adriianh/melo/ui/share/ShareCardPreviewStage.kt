@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -96,7 +97,7 @@ internal fun ShareCardPreviewStage(
                                 topCount = state.rankingTopCount,
                                 sort = state.rankingSort,
                                 format = state.format,
-                                theme = state.cardTheme,
+                                theme = state.cardThemeWithAccent(MaterialTheme.colorScheme.primary),
                                 artworks = state.preloadedArtworks,
                                 username = if (state.rankingShowUsername) state.accountHandle else null,
                             )

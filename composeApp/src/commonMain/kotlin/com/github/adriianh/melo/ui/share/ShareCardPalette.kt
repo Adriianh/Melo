@@ -14,19 +14,43 @@ object ShareCardPalette {
     fun resolve(
         style: ShareCardStyle,
         coverPalette: AccentPalette,
+        dynamicAccent: Color? = null,
     ): ShareCardTheme =
         when (style) {
-            ShareCardStyle.COVER -> buildCoverTheme(coverPalette)
-            ShareCardStyle.DARK -> buildDarkTheme()
+            ShareCardStyle.COVER -> buildCoverTheme(coverPalette, dynamicAccent)
+            ShareCardStyle.DARK -> buildDarkTheme(dynamicAccent)
             ShareCardStyle.MINIMAL -> buildMinimalTheme()
         }
 
-    private fun buildCoverTheme(coverPalette: AccentPalette): ShareCardTheme {
+    private fun resolveCoverSeed(
+        coverPalette: AccentPalette,
+        dynamicAccent: Color?,
+    ): Triple<Float, Float, Boolean> {
         val isFallback = coverPalette == AccentColorExtractor.fallback
         val hsl = ColorUtils.rgbToHsl(coverPalette.rawDominant)
-        val isGrayscale = hsl[1] < 0.12f
-        val baseHue = if (isFallback || isGrayscale) BRAND_FALLBACK_HUE else hsl[0]
-        val bgSaturation = if (isFallback || isGrayscale) 0.42f else hsl[1].coerceIn(0.45f, 0.72f)
+        val isMuted = isFallback || hsl[1] < 0.12f
+        val dynamicHsl = dynamicAccent?.let { ColorUtils.rgbToHsl(it) }
+        val useDynamic = isMuted && dynamicHsl != null && dynamicHsl[1] >= 0.12f
+        val hue =
+            when {
+                useDynamic -> dynamicHsl[0]
+                isMuted -> BRAND_FALLBACK_HUE
+                else -> hsl[0]
+            }
+        val saturation =
+            when {
+                useDynamic -> dynamicHsl[1].coerceIn(0.42f, 0.68f)
+                isMuted -> 0.42f
+                else -> hsl[1].coerceIn(0.45f, 0.72f)
+            }
+        return Triple(hue, saturation, isMuted && !useDynamic)
+    }
+
+    private fun buildCoverTheme(
+        coverPalette: AccentPalette,
+        dynamicAccent: Color?,
+    ): ShareCardTheme {
+        val (baseHue, bgSaturation, useMutedAccentSat) = resolveCoverSeed(coverPalette, dynamicAccent)
 
         val top = ColorUtils.hslToRgb(hue = baseHue, saturation = bgSaturation, lightness = 0.24f)
         val bottom =
@@ -38,7 +62,7 @@ object ShareCardPalette {
         val accentRaw =
             ColorUtils.hslToRgb(
                 hue = baseHue,
-                saturation = if (isFallback || isGrayscale) 0.74f else 0.82f,
+                saturation = if (useMutedAccentSat) 0.74f else 0.82f,
                 lightness = 0.78f,
             )
         val accent = ensureDualContrast(accentRaw, top, bottom)
@@ -62,10 +86,10 @@ object ShareCardPalette {
         )
     }
 
-    private fun buildDarkTheme(): ShareCardTheme {
+    private fun buildDarkTheme(dynamicAccent: Color?): ShareCardTheme {
         val top = Color(0xFF1E1D1A)
         val bottom = Color(0xFF100F0D)
-        val accent = ensureDualContrast(WrappedColors.AccentYellow, top, bottom)
+        val accent = ensureDualContrast(dynamicAccent ?: WrappedColors.AccentYellow, top, bottom)
         val onAccent = pickBestOnColor(accent)
         return ShareCardTheme(
             gradientTop = top,

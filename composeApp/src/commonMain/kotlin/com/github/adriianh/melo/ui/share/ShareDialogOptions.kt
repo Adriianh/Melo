@@ -177,7 +177,7 @@ private fun ShareFormatAndStyleRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.42f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ShareSectionLabel(text = stringResource(Res.string.share_section_format))
@@ -189,7 +189,7 @@ private fun ShareFormatAndStyleRow(
                 )
             }
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.58f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ShareSectionLabel(text = stringResource(Res.string.share_section_style))
@@ -219,66 +219,102 @@ private fun RankingOptionsSection(
     val hasAccount = !state.accountHandle.isNullOrBlank()
 
     if (state.allowCategorySwitch) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ShareSectionLabel(text = stringResource(Res.string.share_section_category))
-            ShareSegmentedControl(
-                options =
-                    listOf(
-                        ShareSegmentOption(RankingTab.SONGS, stringResource(Res.string.share_ranking_cat_songs)),
-                        ShareSegmentOption(RankingTab.ALBUMS, stringResource(Res.string.share_ranking_cat_albums)),
-                        ShareSegmentOption(RankingTab.ARTISTS, stringResource(Res.string.share_ranking_cat_artists)),
-                        ShareSegmentOption(
-                            RankingTab.PLAYLISTS,
-                            stringResource(Res.string.share_ranking_cat_playlists),
-                        ),
-                    ),
-                selected = state.selectedTab,
-                onSelect = onSelectCategory,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = minTouch,
-                showCheckmark = false,
-            )
-        }
+        RankingCategorySelector(
+            selected = state.selectedTab,
+            compact = compact,
+            minTouch = minTouch,
+            onSelectCategory = onSelectCategory,
+        )
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    if (compact) {
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ShareSectionLabel(text = stringResource(Res.string.share_section_top_count))
-            ShareSegmentedControl(
-                options =
-                    listOf(
-                        ShareSegmentOption(3, stringResource(Res.string.share_option_top_3)),
-                        ShareSegmentOption(5, stringResource(Res.string.share_option_top_5)),
-                    ),
-                selected = state.rankingTopCount,
-                onSelect = onSelectTopCount,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = minTouch,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShareSectionLabel(text = stringResource(Res.string.share_section_top_count))
+                ShareSegmentedControl(
+                    options =
+                        listOf(
+                            ShareSegmentOption(3, stringResource(Res.string.share_option_top_3)),
+                            ShareSegmentOption(5, stringResource(Res.string.share_option_top_5)),
+                        ),
+                    selected = state.rankingTopCount,
+                    onSelect = onSelectTopCount,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = minTouch,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShareSectionLabel(text = stringResource(Res.string.share_section_metric))
+                ShareSegmentedControl(
+                    options =
+                        listOf(
+                            ShareSegmentOption(
+                                RankingSort.MINUTES,
+                                stringResource(Res.string.share_option_metric_minutes),
+                            ),
+                            ShareSegmentOption(
+                                RankingSort.PLAYS,
+                                stringResource(Res.string.share_option_metric_plays),
+                            ),
+                        ),
+                    selected = state.rankingSort,
+                    onSelect = onSelectSort,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = minTouch,
+                    showCheckmark = false,
+                )
+            }
         }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ShareSectionLabel(text = stringResource(Res.string.share_section_metric))
-            ShareSegmentedControl(
-                options =
-                    listOf(
-                        ShareSegmentOption(RankingSort.MINUTES, stringResource(Res.string.share_option_metric_minutes)),
-                        ShareSegmentOption(RankingSort.PLAYS, stringResource(Res.string.share_option_metric_plays)),
-                    ),
-                selected = state.rankingSort,
-                onSelect = onSelectSort,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = minTouch,
-                showCheckmark = false,
-            )
+            Column(
+                modifier = Modifier.weight(0.38f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ShareSectionLabel(text = stringResource(Res.string.share_section_top_count))
+                ShareSegmentedControl(
+                    options =
+                        listOf(
+                            ShareSegmentOption(3, stringResource(Res.string.share_option_top_3)),
+                            ShareSegmentOption(5, stringResource(Res.string.share_option_top_5)),
+                        ),
+                    selected = state.rankingTopCount,
+                    onSelect = onSelectTopCount,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = minTouch,
+                    showCheckmark = false,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(0.62f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ShareSectionLabel(text = stringResource(Res.string.share_section_metric))
+                ShareSegmentedControl(
+                    options =
+                        listOf(
+                            ShareSegmentOption(
+                                RankingSort.MINUTES,
+                                stringResource(Res.string.share_option_metric_minutes),
+                            ),
+                            ShareSegmentOption(
+                                RankingSort.PLAYS,
+                                stringResource(Res.string.share_option_metric_plays),
+                            ),
+                        ),
+                    selected = state.rankingSort,
+                    onSelect = onSelectSort,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = minTouch,
+                    showCheckmark = false,
+                )
+            }
         }
     }
 
@@ -314,6 +350,50 @@ private fun RankingOptionsSection(
                     minHeight = minTouch,
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RankingCategorySelector(
+    selected: RankingTab,
+    compact: Boolean,
+    minTouch: Dp,
+    onSelectCategory: (RankingTab) -> Unit,
+) {
+    val options =
+        listOf(
+            ShareSegmentOption(RankingTab.SONGS, stringResource(Res.string.share_ranking_cat_songs)),
+            ShareSegmentOption(RankingTab.ALBUMS, stringResource(Res.string.share_ranking_cat_albums)),
+            ShareSegmentOption(RankingTab.ARTISTS, stringResource(Res.string.share_ranking_cat_artists)),
+            ShareSegmentOption(RankingTab.PLAYLISTS, stringResource(Res.string.share_ranking_cat_playlists)),
+        )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ShareSectionLabel(text = stringResource(Res.string.share_section_category))
+        if (compact) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                options.forEach { option ->
+                    ShareToggleChip(
+                        label = option.label,
+                        checked = option.value == selected,
+                        onToggle = { onSelectCategory(option.value) },
+                        minHeight = minTouch,
+                    )
+                }
+            }
+        } else {
+            ShareSegmentedControl(
+                options = options,
+                selected = selected,
+                onSelect = onSelectCategory,
+                modifier = Modifier.fillMaxWidth(),
+                minHeight = minTouch,
+                showCheckmark = false,
+            )
         }
     }
 }

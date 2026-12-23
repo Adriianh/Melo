@@ -8,6 +8,7 @@ package com.github.adriianh.melo.ui.share
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,6 +57,8 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
         }
     }
 
+    val dynamicAccent = MaterialTheme.colorScheme.primary
+    val resolvedCardTheme = state.cardThemeWithAccent(dynamicAccent)
     val renderEntityCard: @Composable () -> Unit = {
         EntityShareCard(
             detail = state.entityDetail,
@@ -66,7 +69,7 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
             rank = state.entityRank,
             fields = state.effectiveSelectedFields,
             format = state.format,
-            theme = state.cardTheme,
+            theme = resolvedCardTheme,
             artworks = state.preloadedArtworks,
             accountHandle = state.accountHandle,
         )
@@ -80,6 +83,7 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
     ) {
         ShareExportCardContent(
             state = state,
+            cardTheme = resolvedCardTheme,
             entityCardContent = renderEntityCard,
             qrExportContent =
                 state.publicUrl?.let { url ->
@@ -89,7 +93,7 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
                             title = state.displayTitle,
                             subtitle = state.displaySubtitle,
                             includeLogo = state.qrIncludeLogo,
-                            theme = state.cardTheme,
+                            theme = resolvedCardTheme,
                         )
                     }
                 },
@@ -192,6 +196,7 @@ internal fun ShareTabBar(
 @Composable
 internal fun ShareExportCardContent(
     state: ShareUiState,
+    cardTheme: ShareCardTheme = state.cardThemeWithAccent(MaterialTheme.colorScheme.primary),
     entityCardContent: (@Composable () -> Unit)? = null,
     qrExportContent: (@Composable () -> Unit)? = null,
 ) {
@@ -206,7 +211,7 @@ internal fun ShareExportCardContent(
                 topCount = state.rankingTopCount,
                 sort = state.rankingSort,
                 format = state.format,
-                theme = state.cardTheme,
+                theme = cardTheme,
                 artworks = state.preloadedArtworks,
                 username = if (state.rankingShowUsername) state.accountHandle else null,
             )

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,27 +64,56 @@ import com.github.adriianh.melo.resources.share_style_minimal
 import com.github.adriianh.melo.resources.stats_period_4w_long
 import com.github.adriianh.melo.resources.stats_period_6m_long
 import com.github.adriianh.melo.resources.stats_period_all_long
-import com.github.adriianh.melo.ui.wrapped.WrappedColors
+import com.github.adriianh.melo.util.ColorUtils
+import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
 val LocalOnOpenShare = compositionLocalOf<((ShareDialogRequest) -> Unit)?> { null }
 
 internal object ShareDialogColors {
-    val Surface = WrappedColors.SurfaceDialog
-    val SurfaceTrack = Color(0xFF2B2A26)
-    val SurfacePreviewWell = Color(0xFF181715)
-    val SurfaceCard = Color(0xFF2A2925)
-    val Border = WrappedColors.BorderDialog
-    val Accent = WrappedColors.AccentYellow
-    val OnAccent = WrappedColors.OnAccent
-    val ChipSelectedBg = Color(0x26E0C84A)
-    val ChipSelectedBorder = Color(0x8CE0C84A)
-    val ChipSelectedText = Color(0xFFEBE09A)
-    val TextPrimary = WrappedColors.TextPrimary
-    val TextSecondary = WrappedColors.TextSecondary
-    val TextMuted = WrappedColors.TextTertiary
-    val ErrorText = Color(0xFFFF8A80)
+    val Surface: Color
+        @Composable get() = MeloColors.surface1
+    val SurfaceTrack: Color
+        @Composable get() = MeloColors.surface2
+    val SurfacePreviewWell: Color
+        @Composable get() = MeloColors.surface0
+    val SurfaceCard: Color
+        @Composable get() = MeloColors.surface2
+    val Border: Color
+        @Composable get() = MeloColors.borderStrong
+    val Accent: Color
+        @Composable get() = MaterialTheme.colorScheme.primary
+    val OnAccent: Color
+        @Composable get() {
+            val accent = MaterialTheme.colorScheme.primary
+            val dark = Color(0xFF141311)
+            val light = Color(0xFFFAF8F4)
+            return if (ColorUtils.contrastRatio(dark, accent) >= ColorUtils.contrastRatio(light, accent)) {
+                dark
+            } else {
+                light
+            }
+        }
+    val ChipSelectedBg: Color
+        @Composable get() = MaterialTheme.colorScheme.primary.copy(alpha = if (MeloColors.isDark) 0.18f else 0.14f)
+    val ChipSelectedBorder: Color
+        @Composable get() = MaterialTheme.colorScheme.primary.copy(alpha = if (MeloColors.isDark) 0.55f else 0.45f)
+    val ChipSelectedText: Color
+        @Composable get() =
+            ColorUtils.ensureContrast(
+                color = MaterialTheme.colorScheme.primary,
+                background = MeloColors.surface2,
+                minContrast = 4.5f,
+            )
+    val TextPrimary: Color
+        @Composable get() = MeloColors.textPrimary
+    val TextSecondary: Color
+        @Composable get() = MeloColors.textSecondary
+    val TextMuted: Color
+        @Composable get() = MeloColors.textMuted
+    val ErrorText: Color
+        @Composable get() = MaterialTheme.colorScheme.error
 }
 
 internal data class ShareSegmentOption<T>(
@@ -127,18 +157,18 @@ internal fun <T> ShareSegmentedControl(
                                 this.selected = isSelected
                             }.clickable(role = if (useTabRole) Role.Tab else Role.RadioButton) {
                                 onSelect(option.value)
-                            }.padding(horizontal = if (fillWidth) 10.dp else 14.dp, vertical = 8.dp),
+                            }.padding(horizontal = if (fillWidth) 6.dp else 12.dp, vertical = 8.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (isSelected && showCheckmark) {
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = null,
                                 tint = ShareDialogColors.OnAccent,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                         Text(
@@ -178,6 +208,7 @@ private data class ToggleChipVisualColors(
     val content: Color,
 )
 
+@Composable
 private fun resolveToggleChipColors(
     enabled: Boolean,
     checked: Boolean,
@@ -356,6 +387,7 @@ internal fun ShareFormatSelector(
         modifier = modifier,
         minHeight = minHeight,
         fillWidth = true,
+        showCheckmark = false,
     )
 }
 
@@ -379,6 +411,7 @@ internal fun ShareStyleSelector(
         modifier = modifier,
         minHeight = minHeight,
         fillWidth = true,
+        showCheckmark = false,
     )
 }
 
