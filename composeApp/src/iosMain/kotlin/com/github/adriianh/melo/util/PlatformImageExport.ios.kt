@@ -18,6 +18,7 @@ import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageWriteToSavedPhotosAlbum
+import platform.UIKit.UIPasteboard
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
 import platform.UIKit.popoverPresentationController
@@ -59,6 +60,18 @@ private class IosPlatformImageExporter : PlatformImageExporter {
                 val image = pngBytes.toUiImage() ?: return@runCatching ImageExportOutcome.FAILED
                 UIImageWriteToSavedPhotosAlbum(image, null, null, null)
                 ImageExportOutcome.SAVED
+            }.getOrElse { ImageExportOutcome.FAILED }
+        }
+
+    override suspend fun copyImageToClipboard(
+        pngBytes: ByteArray,
+        fileName: String,
+    ): ImageExportOutcome =
+        withContext(Dispatchers.Main) {
+            runCatching {
+                val image = pngBytes.toUiImage() ?: return@runCatching ImageExportOutcome.FAILED
+                UIPasteboard.generalPasteboard.image = image
+                ImageExportOutcome.COPIED_TO_CLIPBOARD
             }.getOrElse { ImageExportOutcome.FAILED }
         }
 

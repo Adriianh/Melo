@@ -260,6 +260,7 @@ data class Settings(
     val statsDefaultPeriod: StatsDefaultPeriod = StatsDefaultPeriod.CURRENT_YEAR,
     val rankingsDefaultSort: RankingSort = RankingSort.MINUTES,
     val rankingsOpenDetailByDefault: Boolean = true,
+    val sharePreferences: SharePreferences = SharePreferences(),
 ) {
     fun resolvedStatsDetailDynamicColor(): Boolean = dynamicColor && statsDetailDynamicColor
 
