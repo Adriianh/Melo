@@ -1,0 +1,542 @@
+@file:Suppress(
+    "FunctionNaming",
+    "LongMethod",
+    "LongParameterList",
+    "TooManyFunctions",
+    "ktlint:standard:function-naming",
+)
+
+package com.github.adriianh.melo.ui.share.cards
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.RankingEntry
+import com.github.adriianh.core.domain.model.RankingPageData
+import com.github.adriianh.core.domain.model.RankingSort
+import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.StatsPeriod
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.share_card_plays_short
+import com.github.adriianh.melo.resources.share_ranking_cat_albums
+import com.github.adriianh.melo.resources.share_ranking_cat_artists
+import com.github.adriianh.melo.resources.share_ranking_cat_playlists
+import com.github.adriianh.melo.resources.share_ranking_cat_songs
+import com.github.adriianh.melo.resources.share_ranking_empty_body
+import com.github.adriianh.melo.resources.share_ranking_empty_title
+import com.github.adriianh.melo.resources.share_ranking_eyebrow
+import com.github.adriianh.melo.resources.share_ranking_number_one
+import com.github.adriianh.melo.ui.share.ShareCardArtworkTile
+import com.github.adriianh.melo.ui.share.ShareCardMeloFooter
+import com.github.adriianh.melo.ui.share.ShareCardTheme
+import com.github.adriianh.melo.ui.share.formatShareHours
+import com.github.adriianh.melo.ui.share.rankingCategoryShape
+import com.github.adriianh.melo.ui.share.sharePeriodDisplayLabel
+import com.github.adriianh.melo.ui.stats.formatGroupedInt
+import com.github.adriianh.melo.ui.wrapped.tabular
+import com.github.adriianh.melo.util.MeloType
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun RankingShareCard(
+    tab: RankingTab,
+    period: StatsPeriod,
+    page: RankingPageData?,
+    topCount: Int,
+    sort: RankingSort,
+    format: ShareCardFormat,
+    theme: ShareCardTheme,
+    artworks: Map<String, ImageBitmap>,
+    username: String?,
+    modifier: Modifier = Modifier,
+) {
+    val entries = page?.entries?.take(topCount).orEmpty()
+    val categoryName = rankingCategoryPlural(tab)
+    val periodLabel = sharePeriodDisplayLabel(period)
+    val eyebrow = stringResource(Res.string.share_ranking_eyebrow, topCount, categoryName, periodLabel).uppercase()
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(theme.gradientTop, theme.gradientBottom),
+                    ),
+                ),
+    ) {
+        if (entries.isEmpty()) {
+            EmptyRankingCardBody(
+                eyebrow = eyebrow,
+                theme = theme,
+                username = username,
+            )
+        } else {
+            when (format) {
+                ShareCardFormat.STORY_9_16 ->
+                    RankingCardStory(
+                        tab = tab,
+                        eyebrow = eyebrow,
+                        entries = entries,
+                        sort = sort,
+                        theme = theme,
+                        artworks = artworks,
+                        username = username,
+                    )
+
+                ShareCardFormat.SQUARE_1_1 ->
+                    RankingCardSquare(
+                        tab = tab,
+                        eyebrow = eyebrow,
+                        entries = entries,
+                        sort = sort,
+                        theme = theme,
+                        artworks = artworks,
+                        username = username,
+                    )
+
+                ShareCardFormat.LANDSCAPE_16_9 ->
+                    RankingCardLandscape(
+                        tab = tab,
+                        eyebrow = eyebrow,
+                        entries = entries,
+                        sort = sort,
+                        theme = theme,
+                        artworks = artworks,
+                        username = username,
+                    )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyRankingCardBody(
+    eyebrow: String,
+    theme: ShareCardTheme,
+    username: String?,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(28.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = eyebrow,
+            style = MeloType.labelSmall.copy(letterSpacing = 1.4.sp, fontSize = 10.sp),
+            fontWeight = FontWeight.Bold,
+            color = theme.onSurfaceSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.share_ranking_empty_title),
+                style = MeloType.titleMedium.copy(fontSize = 18.sp),
+                fontWeight = FontWeight.Bold,
+                color = theme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(Res.string.share_ranking_empty_body),
+                style = MeloType.body.copy(fontSize = 12.sp),
+                color = theme.onSurfaceSecondary,
+                textAlign = TextAlign.Center,
+            )
+        }
+        ShareCardMeloFooter(theme = theme, username = username)
+    }
+}
+
+@Composable
+private fun RankingCardStory(
+    tab: RankingTab,
+    eyebrow: String,
+    entries: List<RankingEntry>,
+    sort: RankingSort,
+    theme: ShareCardTheme,
+    artworks: Map<String, ImageBitmap>,
+    username: String?,
+) {
+    val leader = entries.first()
+    val maxMetric = entryMetricValue(leader, sort).coerceAtLeast(1L)
+    val rest = entries.drop(1)
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                text = eyebrow,
+                style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
+                fontWeight = FontWeight.Bold,
+                color = theme.onSurfaceSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            // #1 Spotlight card
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(theme.cardSurface)
+                        .border(1.dp, theme.border, RoundedCornerShape(18.dp))
+                        .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                ShareCardArtworkTile(
+                    bitmap = leader.artworkUrl?.let { artworks[it] },
+                    title = leader.title,
+                    theme = theme,
+                    size = 76.dp,
+                    shape = rankingCategoryShape(tab),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(theme.accent)
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.share_ranking_number_one),
+                            style = MeloType.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = theme.onAccent,
+                        )
+                    }
+                    Text(
+                        text = leader.title,
+                        style = MeloType.titleLarge.copy(fontSize = 20.sp, lineHeight = 23.sp),
+                        fontWeight = FontWeight.Black,
+                        color = theme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (leader.subtitle.isNotBlank()) {
+                        Text(
+                            text = leader.subtitle,
+                            style = MeloType.body.copy(fontSize = 12.sp),
+                            color = theme.onSurfaceSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = formatRankingMetric(leader, sort),
+                        style = MeloType.labelMedium.tabular().copy(fontSize = 13.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = theme.accent,
+                    )
+                }
+            }
+
+            if (rest.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    rest.forEach { entry ->
+                        RankingRowItem(
+                            tab = tab,
+                            entry = entry,
+                            maxMetric = maxMetric,
+                            sort = sort,
+                            theme = theme,
+                            artwork = entry.artworkUrl?.let { artworks[it] },
+                            compact = false,
+                        )
+                    }
+                }
+            }
+        }
+
+        ShareCardMeloFooter(theme = theme, username = username)
+    }
+}
+
+@Composable
+private fun RankingCardSquare(
+    tab: RankingTab,
+    eyebrow: String,
+    entries: List<RankingEntry>,
+    sort: RankingSort,
+    theme: ShareCardTheme,
+    artworks: Map<String, ImageBitmap>,
+    username: String?,
+) {
+    val maxMetric = entryMetricValue(entries.first(), sort).coerceAtLeast(1L)
+    val compactRows = entries.size >= 5
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = eyebrow,
+            style = MeloType.labelSmall.copy(letterSpacing = 1.2.sp, fontSize = 9.5.sp),
+            fontWeight = FontWeight.Bold,
+            color = theme.onSurfaceSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(if (compactRows) 8.dp else 13.dp)) {
+            entries.forEach { entry ->
+                RankingRowItem(
+                    tab = tab,
+                    entry = entry,
+                    maxMetric = maxMetric,
+                    sort = sort,
+                    theme = theme,
+                    artwork = entry.artworkUrl?.let { artworks[it] },
+                    compact = compactRows,
+                    highlightLeader = entry.rank == 1,
+                )
+            }
+        }
+
+        ShareCardMeloFooter(theme = theme, username = username)
+    }
+}
+
+@Composable
+private fun RankingCardLandscape(
+    tab: RankingTab,
+    eyebrow: String,
+    entries: List<RankingEntry>,
+    sort: RankingSort,
+    theme: ShareCardTheme,
+    artworks: Map<String, ImageBitmap>,
+    username: String?,
+) {
+    val leader = entries.first()
+    val maxMetric = entryMetricValue(leader, sort).coerceAtLeast(1L)
+    val rest = entries.drop(1)
+
+    Row(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(26.dp),
+    ) {
+        // Left column: #1 hero artwork + footer
+        Column(
+            modifier = Modifier.width(210.dp).fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ShareCardArtworkTile(
+                    bitmap = leader.artworkUrl?.let { artworks[it] },
+                    title = leader.title,
+                    theme = theme,
+                    size = 164.dp,
+                    shape = if (tab == RankingTab.ARTISTS) CircleShape else RoundedCornerShape(18.dp),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(theme.accent)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.share_ranking_number_one),
+                        style = MeloType.labelSmall.copy(fontSize = 10.sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = theme.onAccent,
+                    )
+                }
+                Text(
+                    text = leader.title,
+                    style = MeloType.titleMedium.copy(fontSize = 17.sp),
+                    fontWeight = FontWeight.Black,
+                    color = theme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = formatRankingMetric(leader, sort),
+                    style = MeloType.labelMedium.tabular().copy(fontSize = 12.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = theme.accent,
+                )
+            }
+            ShareCardMeloFooter(theme = theme, username = username)
+        }
+
+        // Right column: Eyebrow + ranked list
+        Column(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = eyebrow,
+                style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
+                fontWeight = FontWeight.Bold,
+                color = theme.onSurfaceSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            ) {
+                (if (rest.isNotEmpty()) rest else entries).forEach { entry ->
+                    RankingRowItem(
+                        tab = tab,
+                        entry = entry,
+                        maxMetric = maxMetric,
+                        sort = sort,
+                        theme = theme,
+                        artwork = entry.artworkUrl?.let { artworks[it] },
+                        compact = false,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun RankingRowItem(
+    tab: RankingTab,
+    entry: RankingEntry,
+    maxMetric: Long,
+    sort: RankingSort,
+    theme: ShareCardTheme,
+    artwork: ImageBitmap?,
+    compact: Boolean,
+    highlightLeader: Boolean = false,
+) {
+    val ratio = (entryMetricValue(entry, sort).toFloat() / maxMetric.toFloat()).coerceIn(0.08f, 1f)
+    val tileSize = if (compact) 34.dp else 40.dp
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = entry.rank.toString(),
+            style = MeloType.labelMedium.tabular().copy(fontSize = if (compact) 12.sp else 13.sp),
+            fontWeight = FontWeight.ExtraBold,
+            color = if (highlightLeader) theme.accent else theme.onSurfaceSecondary,
+            modifier = Modifier.width(16.dp),
+            textAlign = TextAlign.Center,
+        )
+        ShareCardArtworkTile(
+            bitmap = artwork,
+            title = entry.title,
+            theme = theme,
+            size = tileSize,
+            shape = rankingCategoryShape(tab),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = entry.title,
+                    style = MeloType.labelMedium.copy(fontSize = if (compact) 12.sp else 13.sp),
+                    fontWeight = if (highlightLeader) FontWeight.Bold else FontWeight.SemiBold,
+                    color = theme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = formatRankingMetric(entry, sort),
+                    style = MeloType.labelSmall.tabular().copy(fontSize = 11.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (highlightLeader) theme.accent else theme.onSurfaceSecondary,
+                    maxLines = 1,
+                )
+            }
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(theme.barTrack),
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(ratio)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (highlightLeader) theme.accent else theme.accent.copy(alpha = 0.78f)),
+                )
+            }
+        }
+    }
+}
+
+private fun entryMetricValue(
+    entry: RankingEntry,
+    sort: RankingSort,
+): Long =
+    when (sort) {
+        RankingSort.MINUTES -> entry.totalMs
+        RankingSort.PLAYS -> entry.playCount.toLong()
+    }
+
+@Composable
+private fun formatRankingMetric(
+    entry: RankingEntry,
+    sort: RankingSort,
+): String =
+    when (sort) {
+        RankingSort.MINUTES -> formatShareHours(entry.totalMs)
+        RankingSort.PLAYS -> stringResource(Res.string.share_card_plays_short, formatGroupedInt(entry.playCount))
+    }
+
+@Composable
+private fun rankingCategoryPlural(tab: RankingTab): String =
+    when (tab) {
+        RankingTab.SONGS -> stringResource(Res.string.share_ranking_cat_songs)
+        RankingTab.ALBUMS -> stringResource(Res.string.share_ranking_cat_albums)
+        RankingTab.ARTISTS -> stringResource(Res.string.share_ranking_cat_artists)
+        RankingTab.PLAYLISTS -> stringResource(Res.string.share_ranking_cat_playlists)
+    }

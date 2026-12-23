@@ -29,6 +29,7 @@ import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewModel
 import com.github.adriianh.melo.ui.search.SearchViewModel
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
+import com.github.adriianh.melo.ui.share.ShareViewModel
 import com.github.adriianh.melo.ui.stats.StatisticsViewModel
 import com.github.adriianh.melo.ui.stats.detail.StatsDetailViewModel
 import com.github.adriianh.melo.ui.stats.rankings.RankingsViewModel
@@ -347,6 +348,20 @@ val viewModelModule =
                 year = year,
                 getWrappedSummaryUseCase = get(),
                 httpClient = get(),
+            )
+        }
+        viewModel {
+            ShareViewModel(
+                getRankingUseCase = get(),
+                getSongStatsDetailUseCase = get(),
+                getAlbumStatsDetailUseCase = get(),
+                getArtistStatsDetailUseCase = get(),
+                getPlaylistStatsDetailUseCase = get(),
+                getSettingsUseCase = get(),
+                updateSettingsUseCase = get(),
+                getAccountProfileUseCase = getOrNull(),
+                playlistRepository = getOrNull(),
+                httpClient = getOrNull(),
             )
         }
     }

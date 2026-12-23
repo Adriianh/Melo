@@ -1,0 +1,144 @@
+package com.github.adriianh.melo.ui.share
+
+import androidx.compose.ui.graphics.Color
+import com.github.adriianh.core.domain.model.ShareCardStyle
+import com.github.adriianh.melo.ui.wrapped.WrappedColors
+import com.github.adriianh.melo.util.AccentColorExtractor
+import com.github.adriianh.melo.util.AccentPalette
+import com.github.adriianh.melo.util.ColorUtils
+
+object ShareCardPalette {
+    private const val MIN_CONTRAST = 4.5f
+    private const val BRAND_FALLBACK_HUE = 46f
+
+    fun resolve(
+        style: ShareCardStyle,
+        coverPalette: AccentPalette,
+    ): ShareCardTheme =
+        when (style) {
+            ShareCardStyle.COVER -> buildCoverTheme(coverPalette)
+            ShareCardStyle.DARK -> buildDarkTheme()
+            ShareCardStyle.MINIMAL -> buildMinimalTheme()
+        }
+
+    private fun buildCoverTheme(coverPalette: AccentPalette): ShareCardTheme {
+        val isFallback = coverPalette == AccentColorExtractor.fallback
+        val hsl = ColorUtils.rgbToHsl(coverPalette.rawDominant)
+        val isGrayscale = hsl[1] < 0.12f
+        val baseHue = if (isFallback || isGrayscale) BRAND_FALLBACK_HUE else hsl[0]
+        val bgSaturation = if (isFallback || isGrayscale) 0.42f else hsl[1].coerceIn(0.45f, 0.72f)
+
+        val top = ColorUtils.hslToRgb(hue = baseHue, saturation = bgSaturation, lightness = 0.24f)
+        val bottom =
+            ColorUtils.hslToRgb(
+                hue = (baseHue + 10f) % 360f,
+                saturation = (bgSaturation + 0.08f).coerceAtMost(0.78f),
+                lightness = 0.09f,
+            )
+        val accentRaw =
+            ColorUtils.hslToRgb(
+                hue = baseHue,
+                saturation = if (isFallback || isGrayscale) 0.74f else 0.82f,
+                lightness = 0.78f,
+            )
+        val accent = ensureDualContrast(accentRaw, top, bottom)
+        val onAccent = pickBestOnColor(accent)
+        val onSurface = ensureDualContrast(Color.White, top, bottom)
+        val onSurfaceSecondary = ensureDualContrast(Color.White.copy(alpha = 0.84f), top, bottom)
+        val onSurfaceMuted = ensureDualContrast(Color(0xFFD0CCE0), top, bottom)
+
+        return ShareCardTheme(
+            gradientTop = top,
+            gradientBottom = bottom,
+            onSurface = onSurface,
+            onSurfaceSecondary = onSurfaceSecondary,
+            onSurfaceMuted = onSurfaceMuted,
+            accent = accent,
+            onAccent = onAccent,
+            cardSurface = Color.White.copy(alpha = 0.10f),
+            barTrack = Color.White.copy(alpha = 0.14f),
+            border = Color.White.copy(alpha = 0.12f),
+            isLight = false,
+        )
+    }
+
+    private fun buildDarkTheme(): ShareCardTheme {
+        val top = Color(0xFF1E1D1A)
+        val bottom = Color(0xFF100F0D)
+        val accent = ensureDualContrast(WrappedColors.AccentYellow, top, bottom)
+        val onAccent = pickBestOnColor(accent)
+        return ShareCardTheme(
+            gradientTop = top,
+            gradientBottom = bottom,
+            onSurface = ensureDualContrast(WrappedColors.TextPrimary, top, bottom),
+            onSurfaceSecondary = ensureDualContrast(WrappedColors.TextSecondary, top, bottom),
+            onSurfaceMuted = ensureDualContrast(WrappedColors.TextTertiary, top, bottom),
+            accent = accent,
+            onAccent = onAccent,
+            cardSurface = Color.White.copy(alpha = 0.07f),
+            barTrack = Color.White.copy(alpha = 0.12f),
+            border = WrappedColors.BorderSubtle,
+            isLight = false,
+        )
+    }
+
+    private fun buildMinimalTheme(): ShareCardTheme {
+        val top = Color(0xFFF6F3EC)
+        val bottom = Color(0xFFEAE3D5)
+        val onSurface = ensureDualContrast(Color(0xFF1A1917), top, bottom)
+        val onSurfaceSecondary = ensureDualContrast(Color(0xFF47433B), top, bottom)
+        val onSurfaceMuted = ensureDualContrast(Color(0xFF666156), top, bottom)
+        val accent = ensureDualContrast(Color(0xFF2B2720), top, bottom)
+        return ShareCardTheme(
+            gradientTop = top,
+            gradientBottom = bottom,
+            onSurface = onSurface,
+            onSurfaceSecondary = onSurfaceSecondary,
+            onSurfaceMuted = onSurfaceMuted,
+            accent = accent,
+            onAccent = Color(0xFFF6F3EC),
+            cardSurface = Color.Black.copy(alpha = 0.06f),
+            barTrack = Color.Black.copy(alpha = 0.10f),
+            border = Color.Black.copy(alpha = 0.12f),
+            isLight = true,
+        )
+    }
+
+    private fun pickBestOnColor(background: Color): Color {
+        val dark = Color(0xFF141311)
+        val light = Color(0xFFFAF8F4)
+        return if (ColorUtils.contrastRatio(dark, background) >= ColorUtils.contrastRatio(light, background)) {
+            dark
+        } else {
+            light
+        }
+    }
+
+    private fun ensureDualContrast(
+        foreground: Color,
+        bgA: Color,
+        bgB: Color,
+    ): Color {
+        val opaque = foreground.copy(alpha = 1f)
+        val first = ColorUtils.ensureContrast(opaque, bgA, minContrast = MIN_CONTRAST)
+        val second = ColorUtils.ensureContrast(first, bgB, minContrast = MIN_CONTRAST)
+        return if (
+            ColorUtils.contrastRatio(second, bgA) >= MIN_CONTRAST &&
+            ColorUtils.contrastRatio(second, bgB) >= MIN_CONTRAST
+        ) {
+            second
+        } else {
+            val darkContrast =
+                minOf(
+                    ColorUtils.contrastRatio(Color.Black, bgA),
+                    ColorUtils.contrastRatio(Color.Black, bgB),
+                )
+            val lightContrast =
+                minOf(
+                    ColorUtils.contrastRatio(Color.White, bgA),
+                    ColorUtils.contrastRatio(Color.White, bgB),
+                )
+            if (darkContrast >= lightContrast) Color.Black else Color.White
+        }
+    }
+}
