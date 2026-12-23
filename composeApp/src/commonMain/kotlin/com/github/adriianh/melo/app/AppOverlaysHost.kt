@@ -68,6 +68,7 @@ import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.SettingsModal
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
 import com.github.adriianh.melo.ui.settings.rememberSettingsActions
+import com.github.adriianh.melo.ui.share.ShareDialogHost
 import com.github.adriianh.melo.ui.wrapped.WrappedScreen
 import com.github.adriianh.melo.util.MeloMotion
 import kotlinx.coroutines.CoroutineScope
@@ -154,6 +155,8 @@ internal fun AppOverlaysHost(
             },
         )
     }
+
+    ShareDialogHost()
 
     PlaybackEventFeedbackEffect(appState = appState)
 

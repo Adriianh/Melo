@@ -1,5 +1,6 @@
 package com.github.adriianh.melo.util
 
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 
@@ -121,6 +122,21 @@ private fun sanitizeRemoteBrowseId(id: String?): String? {
             raw.any(Char::isWhitespace)
     return if (invalid) null else raw.removePrefix("yt:").trim().takeIf { it.isNotBlank() }
 }
+
+/**
+ * Resolves a shareable YouTube Music URL for a statistics/ranking entity, or `null` if local/private.
+ */
+fun buildStatsEntityShareUrl(
+    tab: RankingTab,
+    entityId: String,
+    remotePlaylistId: String? = null,
+): String? =
+    when (tab) {
+        RankingTab.SONGS -> buildSongShareUrl(entityId)
+        RankingTab.ALBUMS -> buildAlbumShareUrl(entityId)
+        RankingTab.ARTISTS -> buildArtistShareUrl(entityId)
+        RankingTab.PLAYLISTS -> buildPlaylistShareUrl(entityId, remoteId = remotePlaylistId)
+    }
 
 private fun String.stripRemoteProviderPrefix(): String =
     removePrefix("yt:")

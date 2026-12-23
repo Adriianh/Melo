@@ -63,7 +63,9 @@ import com.github.adriianh.core.domain.model.PlaylistCoverMode
 import com.github.adriianh.core.domain.model.PlaylistIdentity
 import com.github.adriianh.core.domain.model.PlaylistTrackEntry
 import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
@@ -110,10 +112,13 @@ import com.github.adriianh.melo.ui.playlist.suggestions.EmptyPlaylistSuggestions
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsCollapsibleSection
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsSidePanel
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewModel
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.buildPlaylistShareUrl
 import com.github.adriianh.melo.util.formatCollectionDuration
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -481,6 +486,32 @@ fun PlaylistDetailScreen(
                         showSuggestionsToggle = canEditPlaylist && isExpandedLayout && songs.isNotEmpty(),
                         isSuggestionsOpen = suggestionsState.isSidePanelOpen,
                         onToggleSuggestions = suggestionsViewModel::toggleSidePanel,
+                        onShare =
+                            LocalOnOpenShare.current?.let { openShare ->
+                                {
+                                    val art =
+                                        playlist?.artworkUrl?.takeIf { it.isNotBlank() }
+                                            ?: initialArtwork?.takeIf { it.isNotBlank() }
+                                            ?: songs.firstOrNull()?.artworkUrl
+                                    openShare(
+                                        ShareDialogRequest.Entity(
+                                            tab = RankingTab.PLAYLISTS,
+                                            entityId = canonicalPlaylistId,
+                                            title = effectiveTitle,
+                                            subtitle = "",
+                                            artworkUrl = art,
+                                            period = StatsPeriod.Year(currentStatsDate().year),
+                                            totalPlaylistTracks = songs.size.takeIf { it > 0 },
+                                            publicUrl =
+                                                buildPlaylistShareUrl(
+                                                    id = canonicalPlaylistId,
+                                                    remoteId = localPlaylistMeta?.remoteId,
+                                                ),
+                                            preferLinkTab = true,
+                                        ),
+                                    )
+                                }
+                            },
                         onViewStats =
                             onViewStats?.let { handler ->
                                 {

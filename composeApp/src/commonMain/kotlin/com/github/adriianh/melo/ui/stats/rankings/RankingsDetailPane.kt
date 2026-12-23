@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +63,7 @@ import com.github.adriianh.melo.resources.a11y_close_panel
 import com.github.adriianh.melo.resources.rankings_rank_badge
 import com.github.adriianh.melo.resources.rankings_select_item_hint
 import com.github.adriianh.melo.resources.rankings_view_full_sheet
+import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.stats_detail_album_coverage
 import com.github.adriianh.melo.resources.stats_detail_artist_distinct_tracks
 import com.github.adriianh.melo.resources.stats_detail_by_month
@@ -77,6 +79,8 @@ import com.github.adriianh.melo.resources.stats_detail_typical_hour
 import com.github.adriianh.melo.resources.stats_kpi_streak_days
 import com.github.adriianh.melo.resources.stats_kpi_streak_short
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.StatsTimeUnit
 import com.github.adriianh.melo.ui.stats.detail.DetailKpiTile
 import com.github.adriianh.melo.ui.stats.detail.DetailMonthlyBarCard
@@ -92,6 +96,7 @@ import com.github.adriianh.melo.ui.stats.statsCardContainerColor
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.buildStatsEntityShareUrl
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
@@ -171,15 +176,44 @@ internal fun RankingsDetailPane(
                 .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val onOpenShare = LocalOnOpenShare.current
         val localPlaylist = (detailState.content as? StatsDetailContent.Playlist)?.localPlaylist
+        val resolvedArt = detailState.fallbackArtworkUrl ?: resolvedEntryArtwork
         InlinePaneHeader(
             tab = tab,
             rank = entry.rank,
             title = entry.title,
             subtitle = entry.subtitle,
-            artworkUrl = detailState.fallbackArtworkUrl ?: resolvedEntryArtwork,
+            artworkUrl = resolvedArt,
             localPlaylist = localPlaylist,
             accent = accent,
+            onShare =
+                onOpenShare?.let { openShare ->
+                    {
+                        val albumTotal =
+                            (detailState.content as? StatsDetailContent.Album)?.detail?.totalAlbumTracks
+                        val playlistTotal =
+                            (detailState.content as? StatsDetailContent.Playlist)
+                                ?.detail
+                                ?.totalPlaylistTracks
+                                ?.takeIf { it > 0 }
+                        openShare(
+                            ShareDialogRequest.Entity(
+                                tab = tab,
+                                entityId = entry.entityId,
+                                title = entry.title,
+                                subtitle = entry.subtitle,
+                                artworkUrl = resolvedArt,
+                                period = period,
+                                rank = entry.rank,
+                                totalAlbumTracks = albumTotal,
+                                totalPlaylistTracks = playlistTotal,
+                                publicUrl = buildStatsEntityShareUrl(tab, entry.entityId, localPlaylist?.remoteId),
+                                preferLinkTab = false,
+                            ),
+                        )
+                    }
+                },
             onClose = onClose,
         )
 
@@ -256,6 +290,7 @@ private fun InlinePaneHeader(
     artworkUrl: String?,
     localPlaylist: com.github.adriianh.core.domain.model.Playlist?,
     accent: Color,
+    onShare: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
 ) {
     val artShape = if (tab == RankingTab.ARTISTS) CircleShape else RoundedCornerShape(14.dp)
@@ -326,6 +361,19 @@ private fun InlinePaneHeader(
                     color = MeloColors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (onShare != null) {
+            IconButton(
+                onClick = onShare,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = stringResource(Res.string.share_action_share),
+                    tint = MeloColors.textSecondary,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }

@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.RankingEntry
+import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.StatsDefaultPeriod
 import com.github.adriianh.core.domain.model.StatsPeriod
@@ -50,6 +52,7 @@ import com.github.adriianh.core.domain.model.StatsSnapshot
 import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_back
+import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.stats_card_genres
 import com.github.adriianh.melo.resources.stats_card_heatmap
 import com.github.adriianh.melo.resources.stats_card_monthly_time
@@ -74,6 +77,8 @@ import com.github.adriianh.melo.resources.stats_unit_days
 import com.github.adriianh.melo.resources.stats_unit_hours
 import com.github.adriianh.melo.resources.stats_unit_minutes
 import com.github.adriianh.melo.resources.stats_weekdays_short
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.charts.BarChart
 import com.github.adriianh.melo.ui.stats.charts.BarDatum
 import com.github.adriianh.melo.ui.stats.charts.DonutChart
@@ -208,6 +213,7 @@ internal fun StatisticsHeader(
     onResetPeriod: () -> Unit = {},
     showBackButton: Boolean = true,
 ) {
+    val onOpenShare = LocalOnOpenShare.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -229,6 +235,27 @@ internal fun StatisticsHeader(
             color = MeloColors.textPrimary,
             modifier = Modifier.weight(1f),
         )
+        if (onOpenShare != null) {
+            IconButton(
+                onClick = {
+                    onOpenShare(
+                        ShareDialogRequest.Ranking(
+                            tab = RankingTab.ARTISTS,
+                            period = state.selectedPeriod,
+                            sort = RankingSort.MINUTES,
+                            allowCategorySwitch = true,
+                        ),
+                    )
+                },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = stringResource(Res.string.share_action_share),
+                    tint = MeloColors.textPrimary,
+                )
+            }
+        }
         CompactPeriodMenuChip(
             periods = state.availablePeriods,
             selected = state.selectedPeriod,

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HeartBroken
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +58,7 @@ import com.github.adriianh.melo.resources.library_playlist_delete_title
 import com.github.adriianh.melo.resources.library_playlist_rename_placeholder
 import com.github.adriianh.melo.resources.library_playlist_rename_title
 import com.github.adriianh.melo.resources.merge_review_direct_shortcut
+import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.sidebar_playlist_action_edit
 import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeActions
@@ -187,6 +189,7 @@ fun PlaylistTopBarActions(
     showSuggestionsToggle: Boolean = false,
     isSuggestionsOpen: Boolean = false,
     onToggleSuggestions: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onViewStats: (() -> Unit)? = null,
     onStartSelection: () -> Unit,
 ) {
@@ -272,6 +275,16 @@ fun PlaylistTopBarActions(
                         onStartSelection()
                     },
                 )
+                if (onShare != null) {
+                    MeloContextMenuItem(
+                        text = stringResource(Res.string.share_action_share),
+                        icon = Icons.Default.Share,
+                        onClick = {
+                            showMenu = false
+                            onShare()
+                        },
+                    )
+                }
                 if (onViewStats != null) {
                     MeloContextMenuItem(
                         text = stringResource(Res.string.stats_action_view_stats),

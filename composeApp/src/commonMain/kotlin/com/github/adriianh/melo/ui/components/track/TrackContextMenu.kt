@@ -10,12 +10,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import com.github.adriianh.core.domain.model.DownloadType
 import com.github.adriianh.core.domain.model.Playlist
+import com.github.adriianh.core.domain.model.RankingTab
+import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.track_snackbar_link_copied
 import com.github.adriianh.melo.ui.components.dialogs.AddToPlaylistSheet
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.library.LibraryUiState
+import com.github.adriianh.melo.ui.share.LocalOnOpenShare
+import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.util.buildTrackShareUrl
 import com.github.adriianh.melo.util.rememberPlatformShareHandler
 import kotlinx.coroutines.flow.flowOf
@@ -140,6 +145,8 @@ fun TrackInteractionContextMenu(
 ) {
     val track = interaction.contextMenuTrack
     val effectiveOnViewStats = onViewStats ?: LocalOnOpenTrackStats.current
+    val onOpenShare = LocalOnOpenShare.current
+    val defaultSharePeriod = remember { StatsPeriod.Year(currentStatsDate().year) }
     val shareHandler =
         rememberPlatformShareHandler {
             interaction.snackbar.show(
@@ -203,12 +210,14 @@ fun TrackInteractionContextMenu(
                     }
                 },
             onShare =
-                shareUrl?.let { url ->
-                    {
-                        shareHandler(url)
-                        interaction.dismissContextMenu()
-                    }
-                },
+                resolveTrackShareAction(
+                    track = track,
+                    shareUrl = shareUrl,
+                    defaultSharePeriod = defaultSharePeriod,
+                    onOpenShare = onOpenShare,
+                    shareHandler = shareHandler,
+                    onDismiss = interaction::dismissContextMenu,
+                ),
             onDownload = {
                 interaction.downloadTrack(track, activeAccent)
                 interaction.dismissContextMenu()
@@ -304,3 +313,36 @@ fun TrackInteractionContextMenu(
         )
     }
 }
+
+private fun resolveTrackShareAction(
+    track: Track,
+    shareUrl: String?,
+    defaultSharePeriod: StatsPeriod,
+    onOpenShare: ((ShareDialogRequest) -> Unit)?,
+    shareHandler: (String) -> Unit,
+    onDismiss: () -> Unit,
+): (() -> Unit)? =
+    if (onOpenShare != null) {
+        {
+            onDismiss()
+            onOpenShare(
+                ShareDialogRequest.Entity(
+                    tab = RankingTab.SONGS,
+                    entityId = track.id,
+                    title = track.title,
+                    subtitle = track.artist,
+                    artworkUrl = track.artworkUrl,
+                    period = defaultSharePeriod,
+                    publicUrl = shareUrl,
+                    preferLinkTab = true,
+                ),
+            )
+        }
+    } else {
+        shareUrl?.let { url ->
+            {
+                shareHandler(url)
+                onDismiss()
+            }
+        }
+    }
