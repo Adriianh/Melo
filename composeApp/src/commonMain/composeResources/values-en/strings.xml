@@ -1584,4 +1584,18 @@
     <string name="share_ranking_empty_title">No data in this period</string>
     <string name="share_ranking_empty_body">There are not enough plays yet to generate a ranking.</string>
     <string name="share_card_plays_short">%1$s plays</string>
+    <string name="share_entity_type_song">Song</string>
+    <string name="share_entity_type_album">Album</string>
+    <string name="share_entity_type_artist">Artist</string>
+    <string name="share_entity_type_playlist">Playlist</string>
+    <string name="share_link_action_copy">Copy link</string>
+    <string name="share_link_action_open">Open</string>
+    <string name="share_private_title">This item is private</string>
+    <string name="share_private_body">It only exists in your local library or has no public link. You can still share it as a stats card.</string>
+    <string name="share_private_cta_card">Share as card</string>
+    <string name="share_qr_include_logo">Include Melo logo</string>
+    <string name="share_qr_subtitle">Scan this code with any camera to open the link in YouTube Music.</string>
+    <string name="share_qr_ecc_note">High error correction enabled automatically with the logo</string>
+    <string name="share_qr_scan_caption">Scan to open</string>
+    <string name="share_a11y_qr_code">QR code for %1$s</string>
 </resources>

@@ -118,8 +118,14 @@ import com.github.adriianh.melo.resources.share_tab_link
 import com.github.adriianh.melo.resources.share_tab_qr
 import com.github.adriianh.melo.resources.share_zero_fields_hint
 import com.github.adriianh.melo.ui.share.cards.RankingShareCard
+import com.github.adriianh.melo.ui.share.qr.QrSharePosterCard
+import com.github.adriianh.melo.ui.share.tabs.ShareLinkTab
+import com.github.adriianh.melo.ui.share.tabs.ShareQrTab
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.rememberPlatformImageExporter
+import com.github.adriianh.melo.util.rememberPlatformShareHandler
+import com.github.adriianh.melo.util.rememberPlatformTextClipboard
+import com.github.adriianh.melo.util.rememberPlatformUrlOpener
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -131,6 +137,20 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
     if (state.request == null) return
 
     val imageExporter = rememberPlatformImageExporter()
+    val copyText = rememberPlatformTextClipboard()
+    val openUrl = rememberPlatformUrlOpener()
+    val shareLinkHandler = rememberPlatformShareHandler(onCopiedToClipboard = viewModel::onLinkCopied)
+
+    val handleCopyLink: (String) -> Unit = { url ->
+        if (copyText(url)) {
+            viewModel.onLinkCopied()
+        }
+    }
+    val handleOpenLink: (String) -> Unit = { url ->
+        if (!openUrl(url)) {
+            viewModel.onLinkOpenFailed()
+        }
+    }
 
     ShareCardCaptureHost(
         request = state.pendingExport,
@@ -138,7 +158,21 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
         exporter = imageExporter,
         onCompleted = viewModel::onExportCompleted,
     ) {
-        ShareExportCardContent(state = state)
+        ShareExportCardContent(
+            state = state,
+            qrExportContent =
+                state.publicUrl?.let { url ->
+                    {
+                        QrSharePosterCard(
+                            url = url,
+                            title = state.displayTitle,
+                            subtitle = state.displaySubtitle,
+                            includeLogo = state.qrIncludeLogo,
+                            theme = state.cardTheme,
+                        )
+                    }
+                },
+        )
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -156,6 +190,24 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
                 onSelectFormat = viewModel::selectFormat,
                 onSelectStyle = viewModel::selectStyle,
                 onExport = viewModel::requestExport,
+                linkTabContent = {
+                    ShareLinkTab(
+                        state = state,
+                        compact = true,
+                        onCopyLink = handleCopyLink,
+                        onOpenLink = handleOpenLink,
+                        onShareLink = shareLinkHandler,
+                        onSwitchToCard = { viewModel.selectTab(ShareTab.CARD) },
+                    )
+                },
+                qrTabContent = {
+                    ShareQrTab(
+                        state = state,
+                        compact = true,
+                        onToggleIncludeLogo = viewModel::toggleQrIncludeLogo,
+                        onSwitchToCard = { viewModel.selectTab(ShareTab.CARD) },
+                    )
+                },
             )
         } else {
             DesktopShareDialog(
@@ -170,6 +222,24 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
                 onSelectFormat = viewModel::selectFormat,
                 onSelectStyle = viewModel::selectStyle,
                 onExport = viewModel::requestExport,
+                linkTabContent = {
+                    ShareLinkTab(
+                        state = state,
+                        compact = false,
+                        onCopyLink = handleCopyLink,
+                        onOpenLink = handleOpenLink,
+                        onShareLink = shareLinkHandler,
+                        onSwitchToCard = { viewModel.selectTab(ShareTab.CARD) },
+                    )
+                },
+                qrTabContent = {
+                    ShareQrTab(
+                        state = state,
+                        compact = false,
+                        onToggleIncludeLogo = viewModel::toggleQrIncludeLogo,
+                        onSwitchToCard = { viewModel.selectTab(ShareTab.CARD) },
+                    )
+                },
             )
         }
     }
@@ -340,13 +410,21 @@ internal fun DesktopShareDialog(
                     }
                 }
 
-                // Footer (visible on Card & QR tabs; Link tab handles its own actions)
-                if (state.activeTab != ShareTab.LINK) {
+                // Footer (visible on Card & QR tabs when exportable; Link tab shows feedback if any)
+                val showExportFooter =
+                    state.activeTab == ShareTab.CARD ||
+                        (state.activeTab == ShareTab.QR && !state.publicUrl.isNullOrBlank())
+                if (showExportFooter) {
                     HorizontalDivider(color = ShareDialogColors.Border)
                     DesktopShareFooter(
                         state = state,
                         onExport = onExport,
                     )
+                } else if (state.feedback != null) {
+                    HorizontalDivider(color = ShareDialogColors.Border)
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
+                        ShareFooterStatus(state = state)
+                    }
                 }
             }
         }
@@ -456,12 +534,20 @@ internal fun CompactShareSheet(
             }
 
             // Sticky bottom action bar
-            if (state.activeTab != ShareTab.LINK) {
+            val showCompactExportFooter =
+                state.activeTab == ShareTab.CARD ||
+                    (state.activeTab == ShareTab.QR && !state.publicUrl.isNullOrBlank())
+            if (showCompactExportFooter) {
                 HorizontalDivider(color = ShareDialogColors.Border)
                 CompactShareActionBar(
                     state = state,
                     onExport = onExport,
                 )
+            } else if (state.feedback != null) {
+                HorizontalDivider(color = ShareDialogColors.Border)
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    ShareFooterStatus(state = state)
+                }
             }
         }
     }

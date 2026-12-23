@@ -1584,4 +1584,18 @@
     <string name="share_ranking_empty_title">Sin datos en este periodo</string>
     <string name="share_ranking_empty_body">Aún no hay suficientes escuchas para generar un ranking.</string>
     <string name="share_card_plays_short">%1$s veces</string>
+    <string name="share_entity_type_song">Canción</string>
+    <string name="share_entity_type_album">Álbum</string>
+    <string name="share_entity_type_artist">Artista</string>
+    <string name="share_entity_type_playlist">Playlist</string>
+    <string name="share_link_action_copy">Copiar enlace</string>
+    <string name="share_link_action_open">Abrir</string>
+    <string name="share_private_title">Este elemento es privado</string>
+    <string name="share_private_body">Solo existe en tu biblioteca local o no tiene un enlace público. Puedes compartirlo como una tarjeta de estadísticas.</string>
+    <string name="share_private_cta_card">Compartir como tarjeta</string>
+    <string name="share_qr_include_logo">Incluir logo de Melo</string>
+    <string name="share_qr_subtitle">Escanea este código desde cualquier cámara para abrir el enlace en YouTube Music.</string>
+    <string name="share_qr_ecc_note">Corrección alta automática cuando el logo está activo</string>
+    <string name="share_qr_scan_caption">Escanea para abrir</string>
+    <string name="share_a11y_qr_code">Código QR para %1$s</string>
 </resources>

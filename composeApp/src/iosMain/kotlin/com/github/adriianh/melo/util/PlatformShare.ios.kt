@@ -4,6 +4,7 @@ package com.github.adriianh.melo.util
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import platform.Foundation.NSURL
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIPasteboard
@@ -24,5 +25,28 @@ actual fun rememberPlatformShareHandler(onCopiedToClipboard: () -> Unit): (Strin
                 UIPasteboard.generalPasteboard.string = text
                 onCopiedToClipboard()
             }
+        }
+    }
+
+@Composable
+actual fun rememberPlatformTextClipboard(): (String) -> Boolean =
+    remember {
+        { text ->
+            runCatching {
+                UIPasteboard.generalPasteboard.string = text
+                true
+            }.getOrDefault(false)
+        }
+    }
+
+@Composable
+actual fun rememberPlatformUrlOpener(): (String) -> Boolean =
+    remember {
+        { url ->
+            runCatching {
+                val nsUrl = NSURL(string = url) ?: return@runCatching false
+                UIApplication.sharedApplication.openURL(nsUrl)
+                true
+            }.getOrDefault(false)
         }
     }

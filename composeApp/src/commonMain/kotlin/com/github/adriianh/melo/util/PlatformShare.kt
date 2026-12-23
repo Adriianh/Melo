@@ -10,3 +10,15 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 expect fun rememberPlatformShareHandler(onCopiedToClipboard: () -> Unit = {}): (String) -> Unit
+
+/**
+ * Returns a platform-specific handler that copies plain text to the system clipboard.
+ */
+@Composable
+expect fun rememberPlatformTextClipboard(): (String) -> Boolean
+
+/**
+ * Returns a platform-specific handler that opens a URL in the external browser.
+ */
+@Composable
+expect fun rememberPlatformUrlOpener(): (String) -> Boolean
