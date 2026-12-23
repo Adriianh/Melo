@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -36,9 +38,36 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
+import java.awt.Taskbar
 import java.awt.Toolkit
+import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
+import javax.imageio.ImageIO
 import java.awt.Window as AwtWindow
+
+private const val DESKTOP_ICON_RESOURCE = "icons/icon.png"
+
+private fun loadDesktopAppIcon(): Pair<BufferedImage, BitmapPainter>? =
+    runCatching {
+        val stream =
+            Thread.currentThread().contextClassLoader?.getResourceAsStream(DESKTOP_ICON_RESOURCE)
+                ?: return null
+        stream.use { input ->
+            val buffered = ImageIO.read(input) ?: return null
+            buffered to BitmapPainter(buffered.toComposeImageBitmap())
+        }
+    }.getOrNull()
+
+private fun applyDesktopTaskbarIcon(image: BufferedImage) {
+    runCatching {
+        if (Taskbar.isTaskbarSupported()) {
+            val taskbar = Taskbar.getTaskbar()
+            if (taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) {
+                taskbar.iconImage = image
+            }
+        }
+    }
+}
 
 private fun configureDesktopRenderApi() {
     val isWindows = System.getProperty("os.name")?.contains("win", ignoreCase = true) == true
@@ -138,11 +167,16 @@ fun main() {
 
         var paletteToggleTick by remember { mutableIntStateOf(0) }
         var sidebarToggleTick by remember { mutableIntStateOf(0) }
+        val desktopIcon =
+            remember {
+                loadDesktopAppIcon()?.also { (image, _) -> applyDesktopTaskbarIcon(image) }
+            }
 
         Window(
             onCloseRequest = requestClose,
             state = windowState,
             title = windowTitle,
+            icon = desktopIcon?.second,
             undecorated = true,
             onPreviewKeyEvent = { event ->
                 when {
