@@ -39,11 +39,13 @@ import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.share_field_album_coverage
 import com.github.adriianh.melo.resources.share_field_album_top_tracks
+import com.github.adriianh.melo.resources.share_field_artist_streak
 import com.github.adriianh.melo.resources.share_field_exact_date
 import com.github.adriianh.melo.resources.share_field_hours
 import com.github.adriianh.melo.resources.share_field_monthly_chart
 import com.github.adriianh.melo.resources.share_field_monthly_chart_short
 import com.github.adriianh.melo.resources.share_field_peak_hour
+import com.github.adriianh.melo.resources.share_field_playlist_peak_days
 import com.github.adriianh.melo.resources.share_field_playlist_share
 import com.github.adriianh.melo.resources.share_field_playlist_top_tracks
 import com.github.adriianh.melo.resources.share_field_playlist_tracks
@@ -53,6 +55,7 @@ import com.github.adriianh.melo.resources.share_field_rank_short
 import com.github.adriianh.melo.resources.share_field_record_day
 import com.github.adriianh.melo.resources.share_field_since_month
 import com.github.adriianh.melo.resources.share_field_since_month_short
+import com.github.adriianh.melo.resources.share_field_song_completion
 import com.github.adriianh.melo.resources.share_field_song_plays
 import com.github.adriianh.melo.resources.share_field_top_tracks
 import com.github.adriianh.melo.resources.share_field_top_tracks_short
@@ -558,30 +561,41 @@ private fun shareNormalFieldLabel(
     field: ShareEntityField,
     tab: RankingTab,
     compact: Boolean,
-): String =
+): String {
+    val compactSensitive =
+        when (field) {
+            ShareEntityField.PLAYS ->
+                stringResource(
+                    if (tab == RankingTab.SONGS) Res.string.share_field_song_plays else Res.string.share_field_plays,
+                )
+
+            ShareEntityField.RANK_POSITION ->
+                stringResource(if (compact) Res.string.share_field_rank_short else Res.string.share_field_rank)
+
+            ShareEntityField.TOP_TRACKS -> shareTopTracksFieldLabel(tab, compact)
+            ShareEntityField.MONTHLY_CHART ->
+                stringResource(
+                    if (compact) Res.string.share_field_monthly_chart_short else Res.string.share_field_monthly_chart,
+                )
+
+            ShareEntityField.SINCE_MONTH ->
+                stringResource(
+                    if (compact) Res.string.share_field_since_month_short else Res.string.share_field_since_month,
+                )
+
+            else -> null
+        }
+    return compactSensitive ?: shareStaticNormalFieldLabel(field)
+}
+
+@Composable
+private fun shareStaticNormalFieldLabel(field: ShareEntityField): String =
     when (field) {
-        ShareEntityField.PLAYS ->
-            stringResource(
-                if (tab == RankingTab.SONGS) Res.string.share_field_song_plays else Res.string.share_field_plays,
-            )
-
         ShareEntityField.HOURS -> stringResource(Res.string.share_field_hours)
-        ShareEntityField.RANK_POSITION ->
-            stringResource(if (compact) Res.string.share_field_rank_short else Res.string.share_field_rank)
-
-        ShareEntityField.TOP_TRACKS -> shareTopTracksFieldLabel(tab, compact)
-        ShareEntityField.MONTHLY_CHART ->
-            stringResource(
-                if (compact) Res.string.share_field_monthly_chart_short else Res.string.share_field_monthly_chart,
-            )
-
-        ShareEntityField.SINCE_MONTH ->
-            stringResource(
-                if (compact) Res.string.share_field_since_month_short else Res.string.share_field_since_month,
-            )
-
         ShareEntityField.ALBUM_COVERAGE -> stringResource(Res.string.share_field_album_coverage)
         ShareEntityField.PLAYLIST_TRACK_COUNT -> stringResource(Res.string.share_field_playlist_tracks)
+        ShareEntityField.SONG_COMPLETION -> stringResource(Res.string.share_field_song_completion)
+        ShareEntityField.PLAYLIST_PEAK_DAYS -> stringResource(Res.string.share_field_playlist_peak_days)
         else -> stringResource(Res.string.share_field_playlist_share)
     }
 
@@ -603,5 +617,6 @@ private fun sharePersonalFieldLabel(field: ShareEntityField): String =
         ShareEntityField.EXACT_DATE -> stringResource(Res.string.share_field_exact_date)
         ShareEntityField.RECORD_DAY -> stringResource(Res.string.share_field_record_day)
         ShareEntityField.PEAK_HOUR -> stringResource(Res.string.share_field_peak_hour)
+        ShareEntityField.ARTIST_STREAK -> stringResource(Res.string.share_field_artist_streak)
         else -> stringResource(Res.string.share_option_username)
     }

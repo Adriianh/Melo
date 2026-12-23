@@ -1,20 +1,25 @@
 @file:Suppress(
     "FunctionNaming",
     "LongMethod",
+    "LongParameterList",
     "ktlint:standard:function-naming",
 )
 
 package com.github.adriianh.melo.ui.share.cards
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,9 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +52,75 @@ import com.github.adriianh.melo.ui.share.ShareCardTheme
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.painterResource
 
+/**
+ * Shared 3-stop gradient backdrop with an atmospheric radial glow and a subtle collectible inner
+ * frame (editorial hairline border in light/minimal themes).
+ */
+@Composable
+internal fun ShareCardAtmosphereBackground(
+    theme: ShareCardTheme,
+    glowCenterXFraction: Float = 0.78f,
+    glowCenterYFraction: Float = 0.16f,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to theme.gradientTop,
+                        0.48f to theme.gradientMid,
+                        1.0f to theme.gradientBottom,
+                    ),
+                ),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center =
+                Offset(
+                    x = size.width * glowCenterXFraction,
+                    y = size.height * glowCenterYFraction,
+                )
+            val radius = maxOf(size.width, size.height) * 0.62f
+            drawRect(
+                brush =
+                    Brush.radialGradient(
+                        colors = listOf(theme.glowColor, Color.Transparent),
+                        center = center,
+                        radius = radius,
+                    ),
+            )
+            if (theme.isLight) {
+                val inset = 10.dp.toPx()
+                val frameRadius = 14.dp.toPx()
+                drawRoundRect(
+                    color = theme.border,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                    cornerRadius = CornerRadius(frameRadius, frameRadius),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+internal fun ShareCardHairlineDivider(
+    theme: ShareCardTheme,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(theme.border.copy(alpha = if (theme.isLight) 0.9f else 0.55f)),
+    )
+}
+
 @Composable
 internal fun ShareCardArtworkTile(
     bitmap: ImageBitmap?,
@@ -49,50 +128,68 @@ internal fun ShareCardArtworkTile(
     theme: ShareCardTheme,
     size: Dp,
     shape: Shape = RoundedCornerShape(12.dp),
+    showGlow: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier =
-            modifier
-                .size(size)
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        colors =
-                            listOf(
-                                theme.accent.copy(alpha = 0.72f),
-                                theme.gradientTop.copy(alpha = 0.92f),
-                            ),
-                    ),
-                ).border(1.dp, theme.border, shape),
+        modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            val initial = title.trim().firstOrNull()?.uppercaseChar()
-            if (initial != null && initial.isLetterOrDigit()) {
-                Text(
-                    text = initial.toString(),
-                    style =
-                        MeloType.titleLarge.copy(
-                            fontSize = (size.value * 0.36f).coerceIn(14f, 44f).sp,
+        if (showGlow) {
+            Canvas(modifier = Modifier.size(size * 1.24f)) {
+                drawCircle(
+                    brush =
+                        Brush.radialGradient(
+                            colors = listOf(theme.accent.copy(alpha = 0.34f), Color.Transparent),
+                            center = center,
+                            radius = this.size.minDimension / 2f,
                         ),
-                    fontWeight = FontWeight.Black,
-                    color = theme.onAccent.copy(alpha = 0.85f),
+                )
+            }
+        }
+        Box(
+            modifier =
+                Modifier
+                    .size(size)
+                    .clip(shape)
+                    .background(
+                        Brush.linearGradient(
+                            colors =
+                                listOf(
+                                    theme.accent.copy(alpha = 0.72f),
+                                    theme.gradientTop.copy(alpha = 0.92f),
+                                ),
+                        ),
+                    ).border(1.dp, theme.border, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = theme.onAccent.copy(alpha = 0.85f),
-                    modifier = Modifier.size(size * 0.42f),
-                )
+                val initial = title.trim().firstOrNull()?.uppercaseChar()
+                if (initial != null && initial.isLetterOrDigit()) {
+                    Text(
+                        text = initial.toString(),
+                        style =
+                            MeloType.titleLarge.copy(
+                                fontSize = (size.value * 0.36f).coerceIn(14f, 44f).sp,
+                            ),
+                        fontWeight = FontWeight.Black,
+                        color = theme.onAccent.copy(alpha = 0.85f),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = null,
+                        tint = theme.onAccent.copy(alpha = 0.85f),
+                        modifier = Modifier.size(size * 0.42f),
+                    )
+                }
             }
         }
     }
@@ -102,6 +199,7 @@ internal fun ShareCardArtworkTile(
 internal fun ShareCardMeloFooter(
     theme: ShareCardTheme,
     username: String? = null,
+    periodBadge: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -147,9 +245,31 @@ internal fun ShareCardMeloFooter(
                 )
             }
         }
-        if (trailing != null) {
-            Spacer(modifier = Modifier.size(8.dp))
-            trailing()
+        when {
+            trailing != null -> {
+                Spacer(modifier = Modifier.size(8.dp))
+                trailing()
+            }
+
+            !periodBadge.isNullOrBlank() -> {
+                Spacer(modifier = Modifier.size(8.dp))
+                Box(
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(theme.cardSurface)
+                            .border(1.dp, theme.border, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = periodBadge,
+                        style = MeloType.labelSmall.copy(fontSize = 10.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = theme.onSurfaceSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

@@ -9,6 +9,8 @@ package com.github.adriianh.melo.ui.share.cards
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,15 +41,19 @@ import com.github.adriianh.core.domain.model.ShareCardFormat
 import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.share_card_artist_distinct_tracks
 import com.github.adriianh.melo.resources.share_card_artist_eyebrow_period
 import com.github.adriianh.melo.resources.share_card_artist_eyebrow_year
+import com.github.adriianh.melo.resources.share_card_artist_share_of_total
 import com.github.adriianh.melo.resources.share_card_hours_listened_suffix
 import com.github.adriianh.melo.resources.share_card_plays_unit
+import com.github.adriianh.melo.resources.share_card_streak_chip
 import com.github.adriianh.melo.resources.share_card_top_tracks_heading
 import com.github.adriianh.melo.ui.share.ShareCardTheme
 import com.github.adriianh.melo.ui.share.formatShareHours
 import com.github.adriianh.melo.ui.share.sharePeriodDisplayLabel
 import com.github.adriianh.melo.ui.stats.formatGroupedInt
+import com.github.adriianh.melo.ui.wrapped.formatPercentSpaced
 import com.github.adriianh.melo.ui.wrapped.tabular
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -158,7 +166,11 @@ private fun ArtistCardStory(
             theme = theme,
         )
 
-        ShareCardMeloFooter(theme = theme, username = username)
+        ShareCardMeloFooter(
+            theme = theme,
+            username = username,
+            periodBadge = sharePeriodDisplayLabel(period),
+        )
     }
 }
 
@@ -168,7 +180,8 @@ private fun hasArtistPersonalDetails(
 ): Boolean =
     (ShareEntityField.RECORD_DAY in fields && detail.recordDay != null) ||
         (ShareEntityField.PEAK_HOUR in fields && detail.peakHour != null) ||
-        (ShareEntityField.EXACT_DATE in fields && detail.discoveryDateUtc != null)
+        (ShareEntityField.EXACT_DATE in fields && detail.discoveryDateUtc != null) ||
+        (ShareEntityField.ARTIST_STREAK in fields && detail.longestStreak.days >= 2)
 
 @Composable
 private fun ArtistStoryHeader(
@@ -209,6 +222,7 @@ private fun ArtistStoryHeader(
             theme = theme,
             size = 54.dp,
             shape = CircleShape,
+            showGlow = true,
         )
     }
 }
@@ -230,21 +244,26 @@ private fun ArtistStoryBody(
     val showPlays = ShareEntityField.PLAYS in fields
     val showHours = ShareEntityField.HOURS in fields
     val showRank = ShareEntityField.RANK_POSITION in fields && rank != null
+    val contextCaption = buildArtistContextCaption(detail)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (hasPersonalDetails) 11.dp else 13.dp),
+        verticalArrangement = Arrangement.spacedBy(if (hasPersonalDetails) 10.dp else 12.dp),
     ) {
         ArtistHeroMetrics(
             playCount = detail.playCount,
             totalMs = detail.totalMs,
             showPlays = showPlays,
             showHours = showHours,
+            contextCaption = contextCaption.takeIf { showPlays || showHours },
             theme = theme,
             oversized = isMinimal,
         )
         if (showRank) {
             EntityRankPill(tab = RankingTab.ARTISTS, rank = rank, theme = theme)
+        }
+        if (theme.isLight && (showTopTracks || showMonthly)) {
+            ShareCardHairlineDivider(theme = theme)
         }
         if (showTopTracks) {
             EntityTopTracksBlock(
@@ -261,18 +280,38 @@ private fun ArtistStoryBody(
                 timeByMonth = detail.timeByMonth,
                 currentDate = currentDate,
                 theme = theme,
-                barHeight = if (hasPersonalDetails) 36.dp else 44.dp,
+                barHeight = if (hasPersonalDetails) 34.dp else 42.dp,
             )
         }
         EntityPersonalLines(
             sinceEpochMs = detail.discoveryDateUtc,
             recordDay = detail.recordDay,
             peakHour = detail.peakHour,
+            streak = detail.longestStreak,
             fields = fields,
             useUtcDates = useUtcDates,
             theme = theme,
         )
     }
+}
+
+@Composable
+private fun buildArtistContextCaption(detail: ArtistStatsDetail): String? {
+    val parts =
+        buildList {
+            if (detail.distinctTracksPlayed > 0) {
+                add(stringResource(Res.string.share_card_artist_distinct_tracks, detail.distinctTracksPlayed))
+            }
+            if (detail.shareOfTotalTime >= 0.01f) {
+                add(
+                    stringResource(
+                        Res.string.share_card_artist_share_of_total,
+                        formatPercentSpaced(detail.shareOfTotalTime),
+                    ),
+                )
+            }
+        }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 @Composable
@@ -361,6 +400,7 @@ private fun ArtistCardSquare(
                     sinceEpochMs = detail.discoveryDateUtc,
                     recordDay = detail.recordDay,
                     peakHour = detail.peakHour,
+                    streak = detail.longestStreak,
                     fields = fields,
                     useUtcDates = useUtcDates,
                     theme = theme,
@@ -381,6 +421,7 @@ private fun ArtistCardSquare(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ArtistCardLandscape(
     detail: ArtistStatsDetail,
@@ -400,6 +441,12 @@ private fun ArtistCardLandscape(
     val showTopTracks = ShareEntityField.TOP_TRACKS in fields && detail.topTracks.isNotEmpty()
     val showMonthly = ShareEntityField.MONTHLY_CHART in fields && detail.timeByMonth.any { it.totalMs > 0L }
     val sincePill = resolveSinceDateLabel(detail.discoveryDateUtc, fields, useUtcDates)
+    val streakLabel =
+        if (ShareEntityField.ARTIST_STREAK in fields && detail.longestStreak.days >= 2) {
+            stringResource(Res.string.share_card_streak_chip, detail.longestStreak.days)
+        } else {
+            null
+        }
 
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp),
@@ -413,8 +460,9 @@ private fun ArtistCardLandscape(
                 bitmap = artwork,
                 title = detail.artistName,
                 theme = theme,
-                size = 186.dp,
+                size = 180.dp,
                 shape = CircleShape,
+                showGlow = true,
             )
             ShareCardMeloFooter(theme = theme, username = username)
         }
@@ -472,15 +520,22 @@ private fun ArtistCardLandscape(
                 else -> Spacer(modifier = Modifier.height(4.dp))
             }
 
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (showRank) {
                     EntityRankPill(tab = RankingTab.ARTISTS, rank = rank, theme = theme)
                 }
                 if (sincePill != null) {
                     EntityMutedPill(text = sincePill, theme = theme)
+                }
+                if (streakLabel != null) {
+                    EntityMutedPill(
+                        text = streakLabel,
+                        theme = theme,
+                        icon = Icons.Default.LocalFireDepartment,
+                    )
                 }
             }
         }
@@ -493,6 +548,7 @@ private fun ArtistHeroMetrics(
     totalMs: Long,
     showPlays: Boolean,
     showHours: Boolean,
+    contextCaption: String?,
     theme: ShareCardTheme,
     oversized: Boolean,
 ) {
@@ -517,7 +573,7 @@ private fun ArtistHeroMetrics(
         }
         if (showHours) {
             if (showPlays) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text =
                         buildAnnotatedString {
@@ -548,6 +604,15 @@ private fun ArtistHeroMetrics(
                     color = theme.onSurfaceSecondary,
                 )
             }
+        }
+        if (!contextCaption.isNullOrBlank()) {
+            Text(
+                text = contextCaption,
+                style = MeloType.labelSmall.tabular().copy(fontSize = 11.sp),
+                color = theme.onSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

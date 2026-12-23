@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,6 +45,7 @@ import com.github.adriianh.core.domain.model.ShareCardFormat
 import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.share_card_album_complete_badge
 import com.github.adriianh.melo.resources.share_card_album_coverage_fraction
 import com.github.adriianh.melo.resources.share_card_album_coverage_listened_only
 import com.github.adriianh.melo.resources.share_card_album_coverage_short
@@ -81,6 +85,7 @@ internal fun AlbumShareCard(
             AlbumCardStory(
                 detail = detail,
                 eyebrow = eyebrow,
+                periodLabel = sharePeriodDisplayLabel(period),
                 useUtcDates = useUtcDates,
                 rank = rank,
                 fields = fields,
@@ -118,6 +123,7 @@ internal fun AlbumShareCard(
 private fun AlbumCardStory(
     detail: AlbumStatsDetail,
     eyebrow: String,
+    periodLabel: String,
     useUtcDates: Boolean,
     rank: Int?,
     fields: Set<ShareEntityField>,
@@ -135,7 +141,7 @@ private fun AlbumCardStory(
         modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
             Text(
                 text = eyebrow,
                 style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
@@ -153,8 +159,9 @@ private fun AlbumCardStory(
                     bitmap = artwork,
                     title = detail.title,
                     theme = theme,
-                    size = 92.dp,
+                    size = 90.dp,
                     shape = RoundedCornerShape(16.dp),
+                    showGlow = true,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -191,6 +198,10 @@ private fun AlbumCardStory(
                 )
             }
 
+            if (theme.isLight && showTopTracks) {
+                ShareCardHairlineDivider(theme = theme)
+            }
+
             if (showTopTracks) {
                 EntityTopTracksBlock(
                     heading = stringResource(Res.string.share_card_album_top_tracks_heading),
@@ -214,7 +225,7 @@ private fun AlbumCardStory(
             if (showRank) {
                 EntityRankPill(tab = RankingTab.ALBUMS, rank = rank, theme = theme)
             }
-            ShareCardMeloFooter(theme = theme, username = username)
+            ShareCardMeloFooter(theme = theme, username = username, periodBadge = periodLabel)
         }
     }
 }
@@ -344,8 +355,9 @@ private fun AlbumCardLandscape(
                 bitmap = artwork,
                 title = detail.title,
                 theme = theme,
-                size = 186.dp,
+                size = 180.dp,
                 shape = RoundedCornerShape(18.dp),
+                showGlow = true,
             )
             ShareCardMeloFooter(theme = theme, username = username)
         }
@@ -425,14 +437,8 @@ private fun AlbumCoverageSummaryCard(
     theme: ShareCardTheme,
 ) {
     val totalTracks = detail.totalAlbumTracks?.takeIf { it > 0 }
-    val playsPart =
-        if (showPlays) {
-            "${formatGroupedInt(detail.playCount)} ${stringResource(Res.string.share_card_plays_unit)}"
-        } else {
-            null
-        }
-    val hoursPart = if (showHours) formatShareHours(detail.totalMs) else null
-    val secondaryLine = listOfNotNull(playsPart, hoursPart).joinToString(" · ")
+    val isAlbumComplete = showCoverage && totalTracks != null && detail.listenedTrackCount >= totalTracks
+    val secondaryLine = buildAlbumSecondaryLine(detail, showPlays, showHours)
 
     Row(
         modifier =
@@ -480,7 +486,53 @@ private fun AlbumCoverageSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (isAlbumComplete) {
+                AlbumCompleteBadge(theme = theme)
+            }
         }
+    }
+}
+
+@Composable
+private fun buildAlbumSecondaryLine(
+    detail: AlbumStatsDetail,
+    showPlays: Boolean,
+    showHours: Boolean,
+): String {
+    val playsPart =
+        if (showPlays) {
+            "${formatGroupedInt(detail.playCount)} ${stringResource(Res.string.share_card_plays_unit)}"
+        } else {
+            null
+        }
+    val hoursPart = if (showHours) formatShareHours(detail.totalMs) else null
+    return listOfNotNull(playsPart, hoursPart).joinToString(" · ")
+}
+
+@Composable
+private fun AlbumCompleteBadge(theme: ShareCardTheme) {
+    Row(
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(theme.accent.copy(alpha = 0.16f))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Default.CheckCircle,
+            contentDescription = null,
+            tint = theme.accent,
+            modifier = Modifier.size(11.dp),
+        )
+        Text(
+            text = stringResource(Res.string.share_card_album_complete_badge),
+            style = MeloType.labelSmall.copy(fontSize = 9.5.sp),
+            fontWeight = FontWeight.Bold,
+            color = theme.accent,
+            maxLines = 1,
+        )
     }
 }
 

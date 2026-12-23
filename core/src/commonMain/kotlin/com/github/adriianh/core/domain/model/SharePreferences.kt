@@ -64,9 +64,12 @@ enum class ShareEntityField(
     ALBUM_COVERAGE(false),
     PLAYLIST_TRACK_COUNT(false),
     PLAYLIST_SHARE_PERCENT(false),
+    SONG_COMPLETION(false),
+    PLAYLIST_PEAK_DAYS(false),
     EXACT_DATE(true),
     RECORD_DAY(true),
     PEAK_HOUR(true),
+    ARTIST_STREAK(true),
     USERNAME(true),
     ;
 
@@ -84,6 +87,7 @@ enum class ShareEntityField(
                         EXACT_DATE,
                         RECORD_DAY,
                         PEAK_HOUR,
+                        ARTIST_STREAK,
                         USERNAME,
                     )
 
@@ -105,6 +109,7 @@ enum class ShareEntityField(
                         PLAYS,
                         HOURS,
                         RANK_POSITION,
+                        SONG_COMPLETION,
                         MONTHLY_CHART,
                         SINCE_MONTH,
                         EXACT_DATE,
@@ -119,6 +124,7 @@ enum class ShareEntityField(
                         PLAYLIST_TRACK_COUNT,
                         TOP_TRACKS,
                         PLAYLIST_SHARE_PERCENT,
+                        PLAYLIST_PEAK_DAYS,
                         RANK_POSITION,
                         USERNAME,
                     )

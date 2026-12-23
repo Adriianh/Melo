@@ -52,12 +52,18 @@ object ShareCardPalette {
     ): ShareCardTheme {
         val (baseHue, bgSaturation, useMutedAccentSat) = resolveCoverSeed(coverPalette, dynamicAccent)
 
-        val top = ColorUtils.hslToRgb(hue = baseHue, saturation = bgSaturation, lightness = 0.24f)
+        val top = ColorUtils.hslToRgb(hue = baseHue, saturation = bgSaturation, lightness = 0.25f)
+        val mid =
+            ColorUtils.hslToRgb(
+                hue = (baseHue + 6f) % 360f,
+                saturation = (bgSaturation + 0.05f).coerceAtMost(0.76f),
+                lightness = 0.16f,
+            )
         val bottom =
             ColorUtils.hslToRgb(
-                hue = (baseHue + 10f) % 360f,
+                hue = (baseHue + 12f) % 360f,
                 saturation = (bgSaturation + 0.08f).coerceAtMost(0.78f),
-                lightness = 0.09f,
+                lightness = 0.08f,
             )
         val accentRaw =
             ColorUtils.hslToRgb(
@@ -73,7 +79,9 @@ object ShareCardPalette {
 
         return ShareCardTheme(
             gradientTop = top,
+            gradientMid = mid,
             gradientBottom = bottom,
+            glowColor = accent.copy(alpha = 0.28f),
             onSurface = onSurface,
             onSurfaceSecondary = onSurfaceSecondary,
             onSurfaceMuted = onSurfaceMuted,
@@ -81,19 +89,22 @@ object ShareCardPalette {
             onAccent = onAccent,
             cardSurface = Color.White.copy(alpha = 0.10f),
             barTrack = Color.White.copy(alpha = 0.14f),
-            border = Color.White.copy(alpha = 0.12f),
+            border = Color.White.copy(alpha = 0.14f),
             isLight = false,
         )
     }
 
     private fun buildDarkTheme(dynamicAccent: Color?): ShareCardTheme {
-        val top = Color(0xFF1E1D1A)
-        val bottom = Color(0xFF100F0D)
+        val top = Color(0xFF21201D)
+        val mid = Color(0xFF171614)
+        val bottom = Color(0xFF0E0D0C)
         val accent = ensureDualContrast(dynamicAccent ?: WrappedColors.AccentYellow, top, bottom)
         val onAccent = pickBestOnColor(accent)
         return ShareCardTheme(
             gradientTop = top,
+            gradientMid = mid,
             gradientBottom = bottom,
+            glowColor = accent.copy(alpha = 0.16f),
             onSurface = ensureDualContrast(WrappedColors.TextPrimary, top, bottom),
             onSurfaceSecondary = ensureDualContrast(WrappedColors.TextSecondary, top, bottom),
             onSurfaceMuted = ensureDualContrast(WrappedColors.TextTertiary, top, bottom),
@@ -107,23 +118,26 @@ object ShareCardPalette {
     }
 
     private fun buildMinimalTheme(): ShareCardTheme {
-        val top = Color(0xFFF6F3EC)
-        val bottom = Color(0xFFEAE3D5)
+        val top = Color(0xFFF8F5EE)
+        val mid = Color(0xFFF2ECE0)
+        val bottom = Color(0xFFE9E1D1)
         val onSurface = ensureDualContrast(Color(0xFF1A1917), top, bottom)
         val onSurfaceSecondary = ensureDualContrast(Color(0xFF47433B), top, bottom)
         val onSurfaceMuted = ensureDualContrast(Color(0xFF666156), top, bottom)
         val accent = ensureDualContrast(Color(0xFF2B2720), top, bottom)
         return ShareCardTheme(
             gradientTop = top,
+            gradientMid = mid,
             gradientBottom = bottom,
+            glowColor = Color(0x14B89B5E),
             onSurface = onSurface,
             onSurfaceSecondary = onSurfaceSecondary,
             onSurfaceMuted = onSurfaceMuted,
             accent = accent,
-            onAccent = Color(0xFFF6F3EC),
-            cardSurface = Color.Black.copy(alpha = 0.06f),
+            onAccent = Color(0xFFF8F5EE),
+            cardSurface = Color.Black.copy(alpha = 0.055f),
             barTrack = Color.Black.copy(alpha = 0.10f),
-            border = Color.Black.copy(alpha = 0.12f),
+            border = Color.Black.copy(alpha = 0.13f),
             isLight = true,
         )
     }

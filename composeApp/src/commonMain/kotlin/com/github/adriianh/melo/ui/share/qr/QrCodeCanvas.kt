@@ -29,20 +29,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.ic_melo_mark
 import com.github.adriianh.melo.resources.share_a11y_qr_code
 import com.github.adriianh.melo.resources.share_qr_scan_caption
 import com.github.adriianh.melo.ui.share.ShareCardTheme
+import com.github.adriianh.melo.ui.share.cards.ShareCardArtworkTile
+import com.github.adriianh.melo.ui.share.cards.ShareCardAtmosphereBackground
+import com.github.adriianh.melo.ui.share.cards.rankingCategoryShape
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -142,79 +145,91 @@ internal fun QrSharePosterCard(
     subtitle: String,
     includeLogo: Boolean,
     theme: ShareCardTheme,
+    artwork: ImageBitmap? = null,
+    tab: RankingTab = RankingTab.SONGS,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(theme.gradientTop, theme.gradientBottom),
-                    ),
-                ).padding(horizontal = 26.dp, vertical = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
+    ShareCardAtmosphereBackground(
+        theme = theme,
+        glowCenterXFraction = 0.50f,
+        glowCenterYFraction = 0.16f,
+        modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = title,
-                style = MeloType.titleMedium.copy(fontSize = 18.sp),
-                fontWeight = FontWeight.Black,
-                color = theme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            ) {
+                ShareCardArtworkTile(
+                    bitmap = artwork,
+                    title = title,
+                    theme = theme,
+                    size = 38.dp,
+                    shape = rankingCategoryShape(tab),
+                )
+                Column(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MeloType.titleMedium.copy(fontSize = 17.sp),
+                        fontWeight = FontWeight.Black,
+                        color = theme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MeloType.body.copy(fontSize = 11.5.sp),
+                            color = theme.onSurfaceSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            QrCodeCanvas(
+                url = url,
+                title = title,
+                includeLogo = includeLogo,
+                modifier = Modifier.size(214.dp),
             )
-            if (subtitle.isNotBlank()) {
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(theme.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_melo_mark),
+                        contentDescription = null,
+                        tint = theme.onAccent,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
                 Text(
-                    text = subtitle,
-                    style = MeloType.body.copy(fontSize = 12.sp),
+                    text = "Melo · ${stringResource(Res.string.share_qr_scan_caption)}",
+                    style = MeloType.labelSmall.copy(fontSize = 11.sp),
+                    fontWeight = FontWeight.SemiBold,
                     color = theme.onSurfaceSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
                 )
             }
-        }
-
-        QrCodeCanvas(
-            url = url,
-            title = title,
-            includeLogo = includeLogo,
-            modifier = Modifier.size(216.dp),
-        )
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(theme.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_melo_mark),
-                    contentDescription = null,
-                    tint = theme.onAccent,
-                    modifier = Modifier.size(12.dp),
-                )
-            }
-            Text(
-                text = "Melo · ${stringResource(Res.string.share_qr_scan_caption)}",
-                style = MeloType.labelSmall.copy(fontSize = 11.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = theme.onSurfaceSecondary,
-                maxLines = 1,
-            )
         }
     }
 }

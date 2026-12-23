@@ -110,7 +110,9 @@ sealed interface ShareEntityDetail {
 
 data class ShareCardTheme(
     val gradientTop: Color,
+    val gradientMid: Color,
     val gradientBottom: Color,
+    val glowColor: Color,
     val onSurface: Color,
     val onSurfaceSecondary: Color,
     val onSurfaceMuted: Color,
@@ -273,6 +275,7 @@ private fun addArtistDisabledFields(
     }
     if (d.recordDay == null) target += ShareEntityField.RECORD_DAY
     if (d.peakHour == null) target += ShareEntityField.PEAK_HOUR
+    if (d.longestStreak.days < 2) target += ShareEntityField.ARTIST_STREAK
 }
 
 private fun addAlbumDisabledFields(
@@ -301,6 +304,7 @@ private fun addSongDisabledFields(
     }
     if (d.recordDay == null) target += ShareEntityField.RECORD_DAY
     if (d.peakHour == null) target += ShareEntityField.PEAK_HOUR
+    if (d.completionRate <= 0f) target += ShareEntityField.SONG_COMPLETION
 }
 
 private fun addPlaylistDisabledFields(
@@ -312,6 +316,7 @@ private fun addPlaylistDisabledFields(
     if (d.totalPlaylistTracks <= 0 && d.distinctTracksPlayed <= 0) {
         target += ShareEntityField.PLAYLIST_TRACK_COUNT
     }
+    if (d.peakWeekdays.isEmpty()) target += ShareEntityField.PLAYLIST_PEAK_DAYS
 }
 
 internal fun sanitizeShareFileSlug(raw: String): String {

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.RankDelta
 import com.github.adriianh.core.domain.model.RankingEntry
 import com.github.adriianh.core.domain.model.RankingPageData
 import com.github.adriianh.core.domain.model.RankingSort
@@ -48,10 +49,12 @@ import com.github.adriianh.melo.resources.share_ranking_cat_albums
 import com.github.adriianh.melo.resources.share_ranking_cat_artists
 import com.github.adriianh.melo.resources.share_ranking_cat_playlists
 import com.github.adriianh.melo.resources.share_ranking_cat_songs
+import com.github.adriianh.melo.resources.share_ranking_delta_new
 import com.github.adriianh.melo.resources.share_ranking_empty_body
 import com.github.adriianh.melo.resources.share_ranking_empty_title
 import com.github.adriianh.melo.resources.share_ranking_eyebrow
 import com.github.adriianh.melo.resources.share_ranking_number_one
+import com.github.adriianh.melo.resources.share_ranking_totals_summary
 import com.github.adriianh.melo.ui.share.ShareCardTheme
 import com.github.adriianh.melo.ui.share.formatShareHours
 import com.github.adriianh.melo.ui.share.sharePeriodDisplayLabel
@@ -77,20 +80,27 @@ internal fun RankingShareCard(
     val categoryName = rankingCategoryPlural(tab)
     val periodLabel = sharePeriodDisplayLabel(period)
     val eyebrow = stringResource(Res.string.share_ranking_eyebrow, topCount, categoryName, periodLabel).uppercase()
+    val periodTotals =
+        page
+            ?.takeIf { it.periodTotalPlays > 0 }
+            ?.let {
+                stringResource(
+                    Res.string.share_ranking_totals_summary,
+                    formatShareHours(it.periodTotalMs),
+                    formatGroupedInt(it.periodTotalPlays),
+                )
+            }
 
-    Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(theme.gradientTop, theme.gradientBottom),
-                    ),
-                ),
+    ShareCardAtmosphereBackground(
+        theme = theme,
+        glowCenterXFraction = 0.25f,
+        glowCenterYFraction = 0.20f,
+        modifier = modifier,
     ) {
         if (entries.isEmpty()) {
             EmptyRankingCardBody(
                 eyebrow = eyebrow,
+                periodLabel = periodLabel,
                 theme = theme,
                 username = username,
             )
@@ -100,6 +110,8 @@ internal fun RankingShareCard(
                     RankingCardStory(
                         tab = tab,
                         eyebrow = eyebrow,
+                        periodLabel = periodLabel,
+                        periodTotals = periodTotals,
                         entries = entries,
                         sort = sort,
                         theme = theme,
@@ -111,6 +123,8 @@ internal fun RankingShareCard(
                     RankingCardSquare(
                         tab = tab,
                         eyebrow = eyebrow,
+                        periodLabel = periodLabel,
+                        periodTotals = periodTotals,
                         entries = entries,
                         sort = sort,
                         theme = theme,
@@ -122,6 +136,7 @@ internal fun RankingShareCard(
                     RankingCardLandscape(
                         tab = tab,
                         eyebrow = eyebrow,
+                        periodTotals = periodTotals,
                         entries = entries,
                         sort = sort,
                         theme = theme,
@@ -136,6 +151,7 @@ internal fun RankingShareCard(
 @Composable
 private fun EmptyRankingCardBody(
     eyebrow: String,
+    periodLabel: String,
     theme: ShareCardTheme,
     username: String?,
 ) {
@@ -170,7 +186,35 @@ private fun EmptyRankingCardBody(
                 textAlign = TextAlign.Center,
             )
         }
-        ShareCardMeloFooter(theme = theme, username = username)
+        ShareCardMeloFooter(theme = theme, username = username, periodBadge = periodLabel)
+    }
+}
+
+@Composable
+private fun RankingEyebrowHeader(
+    eyebrow: String,
+    periodTotals: String?,
+    theme: ShareCardTheme,
+    compact: Boolean = false,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = eyebrow,
+            style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = if (compact) 9.5.sp else 10.sp),
+            fontWeight = FontWeight.Bold,
+            color = theme.onSurfaceSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!periodTotals.isNullOrBlank()) {
+            Text(
+                text = periodTotals,
+                style = MeloType.labelSmall.tabular().copy(fontSize = if (compact) 10.sp else 11.sp),
+                color = theme.onSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -178,6 +222,8 @@ private fun EmptyRankingCardBody(
 private fun RankingCardStory(
     tab: RankingTab,
     eyebrow: String,
+    periodLabel: String,
+    periodTotals: String?,
     entries: List<RankingEntry>,
     sort: RankingSort,
     theme: ShareCardTheme,
@@ -192,15 +238,8 @@ private fun RankingCardStory(
         modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(
-                text = eyebrow,
-                style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
-                fontWeight = FontWeight.Bold,
-                color = theme.onSurfaceSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            RankingEyebrowHeader(eyebrow = eyebrow, periodTotals = periodTotals, theme = theme)
 
             // #1 Spotlight card
             Row(
@@ -212,7 +251,7 @@ private fun RankingCardStory(
                         .border(1.dp, theme.border, RoundedCornerShape(18.dp))
                         .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ShareCardArtworkTile(
                     bitmap = leader.artworkUrl?.let { artworks[it] },
@@ -220,23 +259,42 @@ private fun RankingCardStory(
                     theme = theme,
                     size = 76.dp,
                     shape = rankingCategoryShape(tab),
+                    showGlow = true,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(theme.accent)
-                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(theme.accent)
+                                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.share_ranking_number_one),
+                                    style = MeloType.labelSmall.copy(fontSize = 10.sp),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = theme.onAccent,
+                                )
+                            }
+                            RankingDeltaBadge(delta = leader.delta, theme = theme)
+                        }
                         Text(
-                            text = stringResource(Res.string.share_ranking_number_one),
-                            style = MeloType.labelSmall.copy(fontSize = 10.sp),
-                            fontWeight = FontWeight.ExtraBold,
-                            color = theme.onAccent,
+                            text = "01",
+                            style = MeloType.titleMedium.tabular().copy(fontSize = 18.sp),
+                            fontWeight = FontWeight.Black,
+                            color = theme.accent.copy(alpha = 0.35f),
                         )
                     }
                     Text(
@@ -265,6 +323,10 @@ private fun RankingCardStory(
                 }
             }
 
+            if (theme.isLight && rest.isNotEmpty()) {
+                ShareCardHairlineDivider(theme = theme)
+            }
+
             if (rest.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     rest.forEach { entry ->
@@ -282,7 +344,7 @@ private fun RankingCardStory(
             }
         }
 
-        ShareCardMeloFooter(theme = theme, username = username)
+        ShareCardMeloFooter(theme = theme, username = username, periodBadge = periodLabel)
     }
 }
 
@@ -290,6 +352,8 @@ private fun RankingCardStory(
 private fun RankingCardSquare(
     tab: RankingTab,
     eyebrow: String,
+    periodLabel: String,
+    periodTotals: String?,
     entries: List<RankingEntry>,
     sort: RankingSort,
     theme: ShareCardTheme,
@@ -303,13 +367,11 @@ private fun RankingCardSquare(
         modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = eyebrow,
-            style = MeloType.labelSmall.copy(letterSpacing = 1.2.sp, fontSize = 9.5.sp),
-            fontWeight = FontWeight.Bold,
-            color = theme.onSurfaceSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        RankingEyebrowHeader(
+            eyebrow = eyebrow,
+            periodTotals = periodTotals,
+            theme = theme,
+            compact = true,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(if (compactRows) 8.dp else 13.dp)) {
@@ -327,7 +389,7 @@ private fun RankingCardSquare(
             }
         }
 
-        ShareCardMeloFooter(theme = theme, username = username)
+        ShareCardMeloFooter(theme = theme, username = username, periodBadge = periodLabel)
     }
 }
 
@@ -335,6 +397,7 @@ private fun RankingCardSquare(
 private fun RankingCardLandscape(
     tab: RankingTab,
     eyebrow: String,
+    periodTotals: String?,
     entries: List<RankingEntry>,
     sort: RankingSort,
     theme: ShareCardTheme,
@@ -354,27 +417,34 @@ private fun RankingCardLandscape(
             modifier = Modifier.width(210.dp).fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShareCardArtworkTile(
                     bitmap = leader.artworkUrl?.let { artworks[it] },
                     title = leader.title,
                     theme = theme,
-                    size = 164.dp,
+                    size = 158.dp,
                     shape = if (tab == RankingTab.ARTISTS) CircleShape else RoundedCornerShape(18.dp),
+                    showGlow = true,
                 )
-                Box(
-                    modifier =
-                        Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(theme.accent)
-                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(Res.string.share_ranking_number_one),
-                        style = MeloType.labelSmall.copy(fontSize = 10.sp),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = theme.onAccent,
-                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(theme.accent)
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.share_ranking_number_one),
+                            style = MeloType.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = theme.onAccent,
+                        )
+                    }
+                    RankingDeltaBadge(delta = leader.delta, theme = theme)
                 }
                 Text(
                     text = leader.title,
@@ -399,14 +469,12 @@ private fun RankingCardLandscape(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = eyebrow,
-                style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
-                fontWeight = FontWeight.Bold,
-                color = theme.onSurfaceSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RankingEyebrowHeader(eyebrow = eyebrow, periodTotals = periodTotals, theme = theme)
+                if (theme.isLight) {
+                    ShareCardHairlineDivider(theme = theme)
+                }
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -425,6 +493,35 @@ private fun RankingCardLandscape(
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
+    }
+}
+
+@Composable
+private fun RankingDeltaBadge(
+    delta: RankDelta,
+    theme: ShareCardTheme,
+) {
+    val label =
+        when (delta) {
+            is RankDelta.Up -> if (delta.positions > 0) "▲${delta.positions}" else null
+            RankDelta.New -> stringResource(Res.string.share_ranking_delta_new)
+            else -> null
+        } ?: return
+
+    Box(
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(theme.accent.copy(alpha = 0.18f))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MeloType.labelSmall.tabular().copy(fontSize = 9.sp),
+            fontWeight = FontWeight.ExtraBold,
+            color = theme.accent,
+            maxLines = 1,
+        )
     }
 }
 
@@ -471,15 +568,22 @@ private fun RankingRowItem(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = entry.title,
-                    style = MeloType.labelMedium.copy(fontSize = if (compact) 12.sp else 13.sp),
-                    fontWeight = if (highlightLeader) FontWeight.Bold else FontWeight.SemiBold,
-                    color = theme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Row(
                     modifier = Modifier.weight(1f),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = entry.title,
+                        style = MeloType.labelMedium.copy(fontSize = if (compact) 12.sp else 13.sp),
+                        fontWeight = if (highlightLeader) FontWeight.Bold else FontWeight.SemiBold,
+                        color = theme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    RankingDeltaBadge(delta = entry.delta, theme = theme)
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = formatRankingMetric(entry, sort),
@@ -503,7 +607,16 @@ private fun RankingRowItem(
                             .fillMaxWidth(ratio)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(999.dp))
-                            .background(if (highlightLeader) theme.accent else theme.accent.copy(alpha = 0.78f)),
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors =
+                                        if (highlightLeader) {
+                                            listOf(theme.accent.copy(alpha = 0.78f), theme.accent)
+                                        } else {
+                                            listOf(theme.accent.copy(alpha = 0.56f), theme.accent.copy(alpha = 0.84f))
+                                        },
+                                ),
+                            ),
                 )
             }
         }

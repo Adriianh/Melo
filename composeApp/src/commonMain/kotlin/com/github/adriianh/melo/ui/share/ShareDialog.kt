@@ -94,6 +94,8 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
                             subtitle = state.displaySubtitle,
                             includeLogo = state.qrIncludeLogo,
                             theme = resolvedCardTheme,
+                            artwork = state.heroArtworkUrl?.let { state.preloadedArtworks[it] },
+                            tab = state.selectedTab,
                         )
                     }
                 },

@@ -265,6 +265,52 @@ class ShareViewModelTest {
         }
 
     @Test
+    fun enablesAndDisablesInsightFieldsBasedOnEntityData() =
+        runTest(testDispatcher) {
+            val statsRepo = createMockStatsRepository()
+            val vm = createViewModel(statsRepo = statsRepo)
+
+            // Artist with 18-day streak: ARTIST_STREAK is personal (OFF by default) and enabled
+            vm.open(
+                ShareDialogRequest.Entity(
+                    tab = RankingTab.ARTISTS,
+                    entityId = "costa norte",
+                    title = "Costa Norte",
+                    period = StatsPeriod.Year(2026),
+                ),
+            )
+            advanceUntilIdle()
+            assertFalse(ShareEntityField.ARTIST_STREAK in vm.uiState.value.selectedEntityFields)
+            assertFalse(ShareEntityField.ARTIST_STREAK in vm.uiState.value.disabledEntityFields)
+
+            // Song with 90% completion: SONG_COMPLETION is ON by default and enabled
+            vm.open(
+                ShareDialogRequest.Entity(
+                    tab = RankingTab.SONGS,
+                    entityId = "yt:abc",
+                    title = "Camino de vuelta",
+                    period = StatsPeriod.Year(2026),
+                ),
+            )
+            advanceUntilIdle()
+            assertTrue(ShareEntityField.SONG_COMPLETION in vm.uiState.value.effectiveSelectedFields)
+            assertFalse(ShareEntityField.SONG_COMPLETION in vm.uiState.value.disabledEntityFields)
+
+            // Playlist with peakWeekdays = [4, 5]: PLAYLIST_PEAK_DAYS is ON by default and enabled
+            vm.open(
+                ShareDialogRequest.Entity(
+                    tab = RankingTab.PLAYLISTS,
+                    entityId = "pl-1",
+                    title = "Road trip",
+                    period = StatsPeriod.Year(2026),
+                ),
+            )
+            advanceUntilIdle()
+            assertTrue(ShareEntityField.PLAYLIST_PEAK_DAYS in vm.uiState.value.effectiveSelectedFields)
+            assertFalse(ShareEntityField.PLAYLIST_PEAK_DAYS in vm.uiState.value.disabledEntityFields)
+        }
+
+    @Test
     fun encodedPngContainsNoExifOrTextMetadataChunks() {
         val bitmap = ImageBitmap(width = 32, height = 32)
         val pngBytes = bitmap.encodeToPng()

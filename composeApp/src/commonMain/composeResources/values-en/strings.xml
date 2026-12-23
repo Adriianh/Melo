@@ -1644,4 +1644,18 @@
     <string name="share_card_playlist_tracks_count">%1$s tracks</string>
     <string name="share_card_playlist_tracks_listened">%1$s tracks listened</string>
     <string name="share_card_playlist_share_label">Of everything you listened to</string>
+    <string name="share_field_artist_streak">Longest streak</string>
+    <string name="share_field_song_completion">Full listens</string>
+    <string name="share_field_playlist_peak_days">Top weekdays</string>
+    <string name="share_card_peak_month_badge">Peak: %1$s</string>
+    <string name="share_card_record_day_chip">Record · %1$s (%2$s×)</string>
+    <string name="share_card_peak_hour_chip">Peak hour · %1$s</string>
+    <string name="share_card_streak_chip">Streak · %1$d days</string>
+    <string name="share_card_song_completion_chip">%1$s full listens</string>
+    <string name="share_card_playlist_peak_days_chip">Mostly %1$s</string>
+    <string name="share_card_album_complete_badge">Full album</string>
+    <string name="share_card_artist_distinct_tracks">%1$d tracks</string>
+    <string name="share_card_artist_share_of_total">%1$s of total</string>
+    <string name="share_ranking_totals_summary">%1$s · %2$s plays</string>
+    <string name="share_ranking_delta_new">NEW</string>
 </resources>
