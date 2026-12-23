@@ -74,9 +74,22 @@ enum class ShareEntityField(
     ;
 
     companion object {
-        fun availableFor(tab: RankingTab): List<ShareEntityField> =
+        fun availableFor(tab: RankingTab): List<ShareEntityField> = availableFor(tab, ShareCardFormat.STORY_9_16)
+
+        fun availableFor(
+            tab: RankingTab,
+            format: ShareCardFormat,
+        ): List<ShareEntityField> =
             when (tab) {
-                RankingTab.ARTISTS ->
+                RankingTab.ARTISTS -> artistFieldsFor(format)
+                RankingTab.ALBUMS -> albumFieldsFor(format)
+                RankingTab.SONGS -> songFieldsFor(format)
+                RankingTab.PLAYLISTS -> playlistFieldsFor(format)
+            }
+
+        private fun artistFieldsFor(format: ShareCardFormat): List<ShareEntityField> =
+            when (format) {
+                ShareCardFormat.STORY_9_16 ->
                     listOf(
                         PLAYS,
                         HOURS,
@@ -91,7 +104,31 @@ enum class ShareEntityField(
                         USERNAME,
                     )
 
-                RankingTab.ALBUMS ->
+                ShareCardFormat.SQUARE_1_1 ->
+                    listOf(
+                        PLAYS,
+                        HOURS,
+                        RANK_POSITION,
+                        TOP_TRACKS,
+                        USERNAME,
+                    )
+
+                ShareCardFormat.LANDSCAPE_16_9 ->
+                    listOf(
+                        PLAYS,
+                        HOURS,
+                        RANK_POSITION,
+                        TOP_TRACKS,
+                        SINCE_MONTH,
+                        EXACT_DATE,
+                        ARTIST_STREAK,
+                        USERNAME,
+                    )
+            }
+
+        private fun albumFieldsFor(format: ShareCardFormat): List<ShareEntityField> =
+            when (format) {
+                ShareCardFormat.STORY_9_16 ->
                     listOf(
                         PLAYS,
                         HOURS,
@@ -104,7 +141,30 @@ enum class ShareEntityField(
                         USERNAME,
                     )
 
-                RankingTab.SONGS ->
+                ShareCardFormat.SQUARE_1_1 ->
+                    listOf(
+                        PLAYS,
+                        HOURS,
+                        ALBUM_COVERAGE,
+                        RANK_POSITION,
+                        USERNAME,
+                    )
+
+                ShareCardFormat.LANDSCAPE_16_9 ->
+                    listOf(
+                        PLAYS,
+                        HOURS,
+                        ALBUM_COVERAGE,
+                        RANK_POSITION,
+                        SINCE_MONTH,
+                        EXACT_DATE,
+                        USERNAME,
+                    )
+            }
+
+        private fun songFieldsFor(format: ShareCardFormat): List<ShareEntityField> =
+            when (format) {
+                ShareCardFormat.STORY_9_16 ->
                     listOf(
                         PLAYS,
                         HOURS,
@@ -118,7 +178,44 @@ enum class ShareEntityField(
                         USERNAME,
                     )
 
-                RankingTab.PLAYLISTS ->
+                ShareCardFormat.SQUARE_1_1 ->
+                    listOf(
+                        PLAYS,
+                        HOURS,
+                        RANK_POSITION,
+                        SONG_COMPLETION,
+                        MONTHLY_CHART,
+                        USERNAME,
+                    )
+
+                ShareCardFormat.LANDSCAPE_16_9 ->
+                    listOf(
+                        PLAYS,
+                        HOURS,
+                        RANK_POSITION,
+                        SONG_COMPLETION,
+                        MONTHLY_CHART,
+                        SINCE_MONTH,
+                        EXACT_DATE,
+                        USERNAME,
+                    )
+            }
+
+        private fun playlistFieldsFor(format: ShareCardFormat): List<ShareEntityField> =
+            when (format) {
+                ShareCardFormat.SQUARE_1_1 ->
+                    listOf(
+                        HOURS,
+                        PLAYLIST_TRACK_COUNT,
+                        TOP_TRACKS,
+                        PLAYLIST_SHARE_PERCENT,
+                        RANK_POSITION,
+                        USERNAME,
+                    )
+
+                ShareCardFormat.STORY_9_16,
+                ShareCardFormat.LANDSCAPE_16_9,
+                ->
                     listOf(
                         HOURS,
                         PLAYLIST_TRACK_COUNT,

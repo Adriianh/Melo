@@ -11,6 +11,7 @@ import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.RecordDayStat
 import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.ShareCardFormat
 import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.core.domain.model.SongStatsDetail
 import com.github.adriianh.core.domain.model.StatsPeriod
@@ -308,6 +309,53 @@ class ShareViewModelTest {
             advanceUntilIdle()
             assertTrue(ShareEntityField.PLAYLIST_PEAK_DAYS in vm.uiState.value.effectiveSelectedFields)
             assertFalse(ShareEntityField.PLAYLIST_PEAK_DAYS in vm.uiState.value.disabledEntityFields)
+        }
+
+    @Test
+    fun hidesUnsupportedFieldsForFormatWithoutLosingStoredPreferences() =
+        runTest(testDispatcher) {
+            val vm = createViewModel()
+            vm.open(
+                ShareDialogRequest.Entity(
+                    tab = RankingTab.ARTISTS,
+                    entityId = "costa norte",
+                    title = "Costa Norte",
+                    period = StatsPeriod.Year(2026),
+                ),
+            )
+            advanceUntilIdle()
+
+            // In 9:16, monthly chart and record day are available
+            assertTrue(ShareEntityField.MONTHLY_CHART in vm.uiState.value.availableEntityFields)
+            assertTrue(ShareEntityField.RECORD_DAY in vm.uiState.value.availableEntityFields)
+            vm.toggleEntityField(ShareEntityField.RECORD_DAY)
+            advanceUntilIdle()
+            assertTrue(ShareEntityField.RECORD_DAY in vm.uiState.value.selectedEntityFields)
+
+            // Switch to 1:1 -> unsupported fields disappear from options & effective selection
+            vm.selectFormat(ShareCardFormat.SQUARE_1_1)
+            advanceUntilIdle()
+            assertFalse(ShareEntityField.MONTHLY_CHART in vm.uiState.value.availableEntityFields)
+            assertFalse(ShareEntityField.RECORD_DAY in vm.uiState.value.availableEntityFields)
+            assertFalse(ShareEntityField.MONTHLY_CHART in vm.uiState.value.effectiveSelectedFields)
+            assertFalse(ShareEntityField.RECORD_DAY in vm.uiState.value.effectiveSelectedFields)
+
+            // Unchecking every visible field in 1:1 disables export
+            val visibleSelected = vm.uiState.value.effectiveSelectedFields
+            for (field in visibleSelected.toList()) {
+                vm.toggleEntityField(field)
+            }
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.isZeroFieldsSelected)
+            assertFalse(vm.uiState.value.canExport)
+
+            // Switching back to 9:16 restores previously stored 9:16 fields (monthly chart + record day)
+            vm.selectFormat(ShareCardFormat.STORY_9_16)
+            advanceUntilIdle()
+            assertTrue(ShareEntityField.MONTHLY_CHART in vm.uiState.value.availableEntityFields)
+            assertTrue(ShareEntityField.RECORD_DAY in vm.uiState.value.selectedEntityFields)
+            assertTrue(ShareEntityField.RECORD_DAY in vm.uiState.value.effectiveSelectedFields)
+            assertTrue(vm.uiState.value.canExport)
         }
 
     @Test

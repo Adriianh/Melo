@@ -210,13 +210,13 @@ data class ShareUiState(
             }
 
     val availableEntityFields: List<ShareEntityField>
-        get() = ShareEntityField.availableFor(selectedTab)
+        get() = ShareEntityField.availableFor(tab = selectedTab, format = format)
 
     val disabledEntityFields: Set<ShareEntityField>
         get() = computeDisabledFields()
 
     val effectiveSelectedFields: Set<ShareEntityField>
-        get() = selectedEntityFields - disabledEntityFields
+        get() = selectedEntityFields.intersect(availableEntityFields.toSet()) - disabledEntityFields
 
     val isZeroFieldsSelected: Boolean
         get() =
