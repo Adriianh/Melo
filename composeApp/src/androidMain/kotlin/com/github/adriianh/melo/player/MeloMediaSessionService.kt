@@ -48,6 +48,9 @@ class MeloMediaSessionService : MediaSessionService() {
                     .Builder(this)
                     .setChannelId(NOTIFICATION_CHANNEL_ID)
                     .build()
+                    .apply {
+                        setSmallIcon(R.drawable.ic_notification)
+                    }
             setMediaNotificationProvider(notificationProvider)
         } catch (t: Throwable) {
             Log.w(TAG, "No se pudo configurar la notificación de reproducción", t)

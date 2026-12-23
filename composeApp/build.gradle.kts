@@ -215,7 +215,7 @@ compose.desktop {
             macOS {
                 bundleID = "com.github.adriianh.melo"
                 dockName = "Melo"
-                // iconFile.set(project.file("src/jvmMain/resources/icons/icon.icns"))
+                iconFile.set(project.file("src/jvmMain/resources/icons/icon.icns"))
             }
             windows {
                 menuGroup = "Melo"

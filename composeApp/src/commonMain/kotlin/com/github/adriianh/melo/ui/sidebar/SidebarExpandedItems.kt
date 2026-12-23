@@ -21,16 +21,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
@@ -52,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_melo_logo
+import com.github.adriianh.melo.resources.ic_melo_mark
 import com.github.adriianh.melo.resources.sidebar_collapse_tooltip
 import com.github.adriianh.melo.resources.sidebar_search
 import com.github.adriianh.melo.resources.sidebar_search_tooltip
@@ -61,6 +59,7 @@ import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.commandPaletteShortcutLabel
 import com.github.adriianh.melo.util.sidebarToggleShortcutLabel
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -91,20 +90,12 @@ internal fun SidebarExpandedHeader(
                     .clickable(onClick = onLogoClick)
                     .padding(horizontal = 4.dp, vertical = 4.dp),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = accent,
-                modifier = Modifier.size(28.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = stringResource(Res.string.a11y_melo_logo),
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
+            Icon(
+                painter = painterResource(Res.drawable.ic_melo_mark),
+                contentDescription = stringResource(Res.string.a11y_melo_logo),
+                tint = accent,
+                modifier = Modifier.size(26.dp),
+            )
             Text(
                 text = "Melo",
                 style = MeloType.titleLarge,
