@@ -76,6 +76,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.ShareCardFormat
+import com.github.adriianh.core.domain.model.ShareEntityField
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.share_a11y_card_preview
 import com.github.adriianh.melo.resources.share_a11y_close
@@ -92,6 +93,25 @@ import com.github.adriianh.melo.resources.share_feedback_image_saved
 import com.github.adriianh.melo.resources.share_feedback_image_shared
 import com.github.adriianh.melo.resources.share_feedback_link_copied
 import com.github.adriianh.melo.resources.share_feedback_link_open_failed
+import com.github.adriianh.melo.resources.share_field_album_coverage
+import com.github.adriianh.melo.resources.share_field_album_top_tracks
+import com.github.adriianh.melo.resources.share_field_exact_date
+import com.github.adriianh.melo.resources.share_field_hours
+import com.github.adriianh.melo.resources.share_field_monthly_chart
+import com.github.adriianh.melo.resources.share_field_monthly_chart_short
+import com.github.adriianh.melo.resources.share_field_peak_hour
+import com.github.adriianh.melo.resources.share_field_playlist_share
+import com.github.adriianh.melo.resources.share_field_playlist_top_tracks
+import com.github.adriianh.melo.resources.share_field_playlist_tracks
+import com.github.adriianh.melo.resources.share_field_plays
+import com.github.adriianh.melo.resources.share_field_rank
+import com.github.adriianh.melo.resources.share_field_rank_short
+import com.github.adriianh.melo.resources.share_field_record_day
+import com.github.adriianh.melo.resources.share_field_since_month
+import com.github.adriianh.melo.resources.share_field_since_month_short
+import com.github.adriianh.melo.resources.share_field_song_plays
+import com.github.adriianh.melo.resources.share_field_top_tracks
+import com.github.adriianh.melo.resources.share_field_top_tracks_short
 import com.github.adriianh.melo.resources.share_footer_local_notice
 import com.github.adriianh.melo.resources.share_mode_entity
 import com.github.adriianh.melo.resources.share_mode_ranking
@@ -113,14 +133,17 @@ import com.github.adriianh.melo.resources.share_section_personal_desktop
 import com.github.adriianh.melo.resources.share_section_style
 import com.github.adriianh.melo.resources.share_section_top_count
 import com.github.adriianh.melo.resources.share_section_what_to_share
+import com.github.adriianh.melo.resources.share_section_what_to_show
 import com.github.adriianh.melo.resources.share_tab_card
 import com.github.adriianh.melo.resources.share_tab_link
 import com.github.adriianh.melo.resources.share_tab_qr
 import com.github.adriianh.melo.resources.share_zero_fields_hint
+import com.github.adriianh.melo.ui.share.cards.EntityShareCard
 import com.github.adriianh.melo.ui.share.cards.RankingShareCard
 import com.github.adriianh.melo.ui.share.qr.QrSharePosterCard
 import com.github.adriianh.melo.ui.share.tabs.ShareLinkTab
 import com.github.adriianh.melo.ui.share.tabs.ShareQrTab
+import com.github.adriianh.melo.ui.share.tabs.shareEntityTypeLabel
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.rememberPlatformImageExporter
 import com.github.adriianh.melo.util.rememberPlatformShareHandler
@@ -152,6 +175,22 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
         }
     }
 
+    val renderEntityCard: @Composable () -> Unit = {
+        EntityShareCard(
+            detail = state.entityDetail,
+            fallbackTitle = state.displayTitle,
+            period = state.period,
+            currentDate = state.currentDate,
+            useUtcDates = state.useUtcDates,
+            rank = state.entityRank,
+            fields = state.effectiveSelectedFields,
+            format = state.format,
+            theme = state.cardTheme,
+            artworks = state.preloadedArtworks,
+            accountHandle = state.accountHandle,
+        )
+    }
+
     ShareCardCaptureHost(
         request = state.pendingExport,
         artworksReady = !state.artworksLoading,
@@ -160,6 +199,7 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
     ) {
         ShareExportCardContent(
             state = state,
+            entityCardContent = renderEntityCard,
             qrExportContent =
                 state.publicUrl?.let { url ->
                     {
@@ -208,6 +248,14 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
                         onSwitchToCard = { viewModel.selectTab(ShareTab.CARD) },
                     )
                 },
+                entityOptionsContent = {
+                    ShareEntityOptionsSection(
+                        state = state,
+                        compact = true,
+                        onToggleField = viewModel::toggleEntityField,
+                    )
+                },
+                entityCardContent = renderEntityCard,
             )
         } else {
             DesktopShareDialog(
@@ -240,6 +288,14 @@ fun ShareDialogHost(viewModel: ShareViewModel = koinViewModel()) {
                         onSwitchToCard = { viewModel.selectTab(ShareTab.CARD) },
                     )
                 },
+                entityOptionsContent = {
+                    ShareEntityOptionsSection(
+                        state = state,
+                        compact = false,
+                        onToggleField = viewModel::toggleEntityField,
+                    )
+                },
+                entityCardContent = renderEntityCard,
             )
         }
     }
@@ -1182,4 +1238,212 @@ private fun shareFeedbackText(message: ShareFeedbackMessage): String =
         ShareFeedbackMessage.IMAGE_EXPORT_FAILED -> stringResource(Res.string.share_feedback_export_failed)
         ShareFeedbackMessage.LINK_COPIED -> stringResource(Res.string.share_feedback_link_copied)
         ShareFeedbackMessage.LINK_OPEN_FAILED -> stringResource(Res.string.share_feedback_link_open_failed)
+    }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ShareEntityOptionsSection(
+    state: ShareUiState,
+    compact: Boolean,
+    onToggleField: (ShareEntityField) -> Unit,
+) {
+    val minTouch = if (compact) 48.dp else 44.dp
+    val available = state.availableEntityFields
+    val disabled = state.disabledEntityFields
+    val normalFields = available.filterNot { it.isPersonal }
+    val personalFields = available.filter { it.isPersonal }
+    val selectedPersonalCount = personalFields.count { it in state.effectiveSelectedFields }
+    var personalExpanded by remember(state.selectedTab) { mutableStateOf(false) }
+
+    if (!compact && state.hasEntity) {
+        ShareEntityContextRow(state = state)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ShareSectionLabel(text = stringResource(Res.string.share_section_what_to_show))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            normalFields.forEach { field ->
+                val isEnabled = field !in disabled
+                ShareToggleChip(
+                    label = shareEntityFieldLabel(field = field, tab = state.selectedTab, compact = compact),
+                    checked = field in state.selectedEntityFields && isEnabled,
+                    enabled = isEnabled,
+                    onToggle = { onToggleField(field) },
+                    minHeight = minTouch,
+                )
+            }
+        }
+    }
+
+    if (personalFields.isNotEmpty()) {
+        if (compact) {
+            CompactPersonalAccordion(
+                selectedCount = selectedPersonalCount,
+                totalCount = personalFields.size,
+                expanded = personalExpanded,
+                onToggleExpanded = { personalExpanded = !personalExpanded },
+            ) {
+                PersonalFieldChips(
+                    fields = personalFields,
+                    state = state,
+                    compact = true,
+                    minTouch = minTouch,
+                    onToggleField = onToggleField,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShareSectionLabel(text = stringResource(Res.string.share_section_personal_desktop))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PersonalFieldChips(
+                        fields = personalFields,
+                        state = state,
+                        compact = false,
+                        minTouch = minTouch,
+                        onToggleField = onToggleField,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareEntityContextRow(state: ShareUiState) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = ShareDialogColors.SurfaceCard,
+        border = BorderStroke(1.dp, ShareDialogColors.Border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ShareCardArtworkTile(
+                bitmap = state.heroArtworkUrl?.let { state.preloadedArtworks[it] },
+                title = state.displayTitle,
+                theme = state.cardTheme,
+                size = 38.dp,
+                shape = rankingCategoryShape(state.selectedTab),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = state.displayTitle,
+                    style = MeloType.labelMedium.copy(fontSize = 14.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = ShareDialogColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${shareEntityTypeLabel(state.selectedTab)} · ${sharePeriodDisplayLabel(state.period)}",
+                    style = MeloType.labelSmall.copy(fontSize = 12.sp),
+                    color = ShareDialogColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonalFieldChips(
+    fields: List<ShareEntityField>,
+    state: ShareUiState,
+    compact: Boolean,
+    minTouch: androidx.compose.ui.unit.Dp,
+    onToggleField: (ShareEntityField) -> Unit,
+) {
+    val disabled = state.disabledEntityFields
+    fields.forEach { field ->
+        val isEnabled = field !in disabled
+        val helper =
+            if (field == ShareEntityField.USERNAME && !isEnabled) {
+                stringResource(Res.string.share_option_username_sign_in)
+            } else {
+                null
+            }
+        ShareToggleChip(
+            label = shareEntityFieldLabel(field = field, tab = state.selectedTab, compact = compact),
+            checked = field in state.selectedEntityFields && isEnabled,
+            enabled = isEnabled,
+            helperSuffix = helper,
+            onToggle = { onToggleField(field) },
+            minHeight = minTouch,
+        )
+    }
+}
+
+@Composable
+private fun shareEntityFieldLabel(
+    field: ShareEntityField,
+    tab: RankingTab,
+    compact: Boolean,
+): String =
+    if (field.isPersonal) {
+        sharePersonalFieldLabel(field)
+    } else {
+        shareNormalFieldLabel(field, tab, compact)
+    }
+
+@Composable
+private fun shareNormalFieldLabel(
+    field: ShareEntityField,
+    tab: RankingTab,
+    compact: Boolean,
+): String =
+    when (field) {
+        ShareEntityField.PLAYS ->
+            stringResource(
+                if (tab == RankingTab.SONGS) Res.string.share_field_song_plays else Res.string.share_field_plays,
+            )
+
+        ShareEntityField.HOURS -> stringResource(Res.string.share_field_hours)
+        ShareEntityField.RANK_POSITION ->
+            stringResource(if (compact) Res.string.share_field_rank_short else Res.string.share_field_rank)
+
+        ShareEntityField.TOP_TRACKS -> shareTopTracksFieldLabel(tab, compact)
+        ShareEntityField.MONTHLY_CHART ->
+            stringResource(
+                if (compact) Res.string.share_field_monthly_chart_short else Res.string.share_field_monthly_chart,
+            )
+
+        ShareEntityField.SINCE_MONTH ->
+            stringResource(
+                if (compact) Res.string.share_field_since_month_short else Res.string.share_field_since_month,
+            )
+
+        ShareEntityField.ALBUM_COVERAGE -> stringResource(Res.string.share_field_album_coverage)
+        ShareEntityField.PLAYLIST_TRACK_COUNT -> stringResource(Res.string.share_field_playlist_tracks)
+        else -> stringResource(Res.string.share_field_playlist_share)
+    }
+
+@Composable
+private fun shareTopTracksFieldLabel(
+    tab: RankingTab,
+    compact: Boolean,
+): String =
+    when {
+        compact -> stringResource(Res.string.share_field_top_tracks_short)
+        tab == RankingTab.ALBUMS -> stringResource(Res.string.share_field_album_top_tracks)
+        tab == RankingTab.PLAYLISTS -> stringResource(Res.string.share_field_playlist_top_tracks)
+        else -> stringResource(Res.string.share_field_top_tracks)
+    }
+
+@Composable
+private fun sharePersonalFieldLabel(field: ShareEntityField): String =
+    when (field) {
+        ShareEntityField.EXACT_DATE -> stringResource(Res.string.share_field_exact_date)
+        ShareEntityField.RECORD_DAY -> stringResource(Res.string.share_field_record_day)
+        ShareEntityField.PEAK_HOUR -> stringResource(Res.string.share_field_peak_hour)
+        else -> stringResource(Res.string.share_option_username)
     }
