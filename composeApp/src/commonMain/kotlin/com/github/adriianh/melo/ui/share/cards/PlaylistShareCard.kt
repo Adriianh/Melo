@@ -137,46 +137,49 @@ private fun PlaylistCardStory(
     val showRank = ShareEntityField.RANK_POSITION in fields && rank != null
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = eyebrow,
-                style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = theme.onSurfaceSecondary,
-                maxLines = 1,
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                ShareCardArtworkTile(
-                    bitmap = artwork,
-                    title = title,
-                    theme = theme,
-                    size = 64.dp,
-                    shape = RoundedCornerShape(14.dp),
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = eyebrow,
+                    style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = theme.onSurfaceSecondary,
+                    maxLines = 1,
                 )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = title,
-                        style = MeloType.titleLarge.copy(fontSize = 22.sp, lineHeight = 25.sp),
-                        fontWeight = FontWeight.Black,
-                        color = theme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    ShareCardArtworkTile(
+                        bitmap = artwork,
+                        title = title,
+                        theme = theme,
+                        size = 78.dp,
+                        shape = RoundedCornerShape(15.dp),
+                        showGlow = true,
                     )
-                    if (trackCountSubtitle != null) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = trackCountSubtitle,
-                            style = MeloType.body.tabular().copy(fontSize = 12.sp),
-                            color = theme.onSurfaceSecondary,
-                            maxLines = 1,
+                            text = title,
+                            style = MeloType.titleLarge.copy(fontSize = 22.sp, lineHeight = 25.sp),
+                            fontWeight = FontWeight.Black,
+                            color = theme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (trackCountSubtitle != null) {
+                            Text(
+                                text = trackCountSubtitle,
+                                style = MeloType.body.tabular().copy(fontSize = 12.sp),
+                                color = theme.onSurfaceSecondary,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -189,20 +192,21 @@ private fun PlaylistCardStory(
                     } else {
                         stringResource(Res.string.share_card_hours_listened_suffix)
                     }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column {
                     Text(
                         text = formatShareHours(detail.totalMs),
-                        style = MeloType.titleLarge.tabular().copy(fontSize = 46.sp, lineHeight = 48.sp),
+                        style = MeloType.titleLarge.tabular().copy(fontSize = 48.sp, lineHeight = 46.sp),
                         fontWeight = FontWeight.Black,
                         color = theme.onSurface,
                         maxLines = 1,
                     )
                     Text(
                         text = hoursSuffix,
-                        style = MeloType.body.tabular().copy(fontSize = 12.sp),
+                        style = MeloType.body.tabular().copy(fontSize = 12.5.sp),
                         color = theme.onSurfaceSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 1.dp),
                     )
                 }
             }
@@ -240,7 +244,7 @@ private fun PlaylistCardStory(
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (showRank) {
                 EntityRankPill(tab = RankingTab.PLAYLISTS, rank = rank, theme = theme)
             }
@@ -279,8 +283,9 @@ private fun PlaylistCardSquare(
                 bitmap = artwork,
                 title = title,
                 theme = theme,
-                size = 56.dp,
-                shape = RoundedCornerShape(12.dp),
+                size = 68.dp,
+                shape = RoundedCornerShape(14.dp),
+                showGlow = true,
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -397,14 +402,14 @@ private fun PlaylistCardLandscape(
         horizontalArrangement = Arrangement.spacedBy(26.dp),
     ) {
         Column(
-            modifier = Modifier.width(204.dp).fillMaxHeight(),
+            modifier = Modifier.width(210.dp).fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             ShareCardArtworkTile(
                 bitmap = artwork,
                 title = title,
                 theme = theme,
-                size = 176.dp,
+                size = 188.dp,
                 shape = RoundedCornerShape(18.dp),
                 showGlow = true,
             )

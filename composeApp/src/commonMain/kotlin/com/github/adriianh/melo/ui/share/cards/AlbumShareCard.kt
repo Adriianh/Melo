@@ -138,51 +138,53 @@ private fun AlbumCardStory(
     val showRank = ShareEntityField.RANK_POSITION in fields && rank != null
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
-            Text(
-                text = eyebrow,
-                style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = theme.onSurfaceSecondary,
-                maxLines = 1,
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                ShareCardArtworkTile(
-                    bitmap = artwork,
-                    title = detail.title,
-                    theme = theme,
-                    size = 90.dp,
-                    shape = RoundedCornerShape(16.dp),
-                    showGlow = true,
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = eyebrow,
+                    style = MeloType.labelSmall.copy(letterSpacing = 1.3.sp, fontSize = 10.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = theme.onSurfaceSecondary,
+                    maxLines = 1,
                 )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(
-                        text = detail.title,
-                        style = MeloType.titleLarge.copy(fontSize = 22.sp, lineHeight = 25.sp),
-                        fontWeight = FontWeight.Black,
-                        color = theme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                    ShareCardArtworkTile(
+                        bitmap = artwork,
+                        title = detail.title,
+                        theme = theme,
+                        size = 100.dp,
+                        shape = RoundedCornerShape(16.dp),
+                        showGlow = true,
                     )
-                    if (detail.artistName.isNotBlank()) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Text(
-                            text = detail.artistName,
-                            style = MeloType.body.copy(fontSize = 13.sp),
-                            color = theme.onSurfaceSecondary,
-                            maxLines = 1,
+                            text = detail.title,
+                            style = MeloType.titleLarge.copy(fontSize = 22.sp, lineHeight = 25.sp),
+                            fontWeight = FontWeight.Black,
+                            color = theme.onSurface,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (detail.artistName.isNotBlank()) {
+                            Text(
+                                text = detail.artistName,
+                                style = MeloType.body.copy(fontSize = 13.sp),
+                                color = theme.onSurfaceSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -221,7 +223,7 @@ private fun AlbumCardStory(
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (showRank) {
                 EntityRankPill(tab = RankingTab.ALBUMS, rank = rank, theme = theme)
             }
@@ -259,8 +261,9 @@ private fun AlbumCardSquare(
                 bitmap = artwork,
                 title = detail.title,
                 theme = theme,
-                size = 96.dp,
+                size = 100.dp,
                 shape = RoundedCornerShape(16.dp),
+                showGlow = true,
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -348,14 +351,14 @@ private fun AlbumCardLandscape(
         horizontalArrangement = Arrangement.spacedBy(26.dp),
     ) {
         Column(
-            modifier = Modifier.width(208.dp).fillMaxHeight(),
+            modifier = Modifier.width(214.dp).fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             ShareCardArtworkTile(
                 bitmap = artwork,
                 title = detail.title,
                 theme = theme,
-                size = 180.dp,
+                size = 192.dp,
                 shape = RoundedCornerShape(18.dp),
                 showGlow = true,
             )

@@ -142,8 +142,7 @@ private fun ArtistCardStory(
     val isMinimal = !showTopTracks && !showMonthly && !hasPersonalDetails
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp),
     ) {
         ArtistStoryHeader(
             eyebrow = eyebrow,
@@ -151,6 +150,8 @@ private fun ArtistCardStory(
             artwork = artwork,
             theme = theme,
         )
+
+        Spacer(modifier = Modifier.height(if (isMinimal) 20.dp else 14.dp))
 
         ArtistStoryBody(
             detail = detail,
@@ -164,7 +165,10 @@ private fun ArtistCardStory(
             hasPersonalDetails = hasPersonalDetails,
             isMinimal = isMinimal,
             theme = theme,
+            modifier = Modifier.weight(1f),
         )
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         ShareCardMeloFooter(
             theme = theme,
@@ -197,7 +201,7 @@ private fun ArtistStoryHeader(
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
                 text = eyebrow,
@@ -215,12 +219,12 @@ private fun ArtistStoryHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(14.dp))
         ShareCardArtworkTile(
             bitmap = artwork,
             title = artistName,
             theme = theme,
-            size = 54.dp,
+            size = 74.dp,
             shape = CircleShape,
             showGlow = true,
         )
@@ -240,15 +244,17 @@ private fun ArtistStoryBody(
     hasPersonalDetails: Boolean,
     isMinimal: Boolean,
     theme: ShareCardTheme,
+    modifier: Modifier = Modifier,
 ) {
     val showPlays = ShareEntityField.PLAYS in fields
     val showHours = ShareEntityField.HOURS in fields
     val showRank = ShareEntityField.RANK_POSITION in fields && rank != null
     val contextCaption = buildArtistContextCaption(detail)
+    val hasBreakdown = showTopTracks || showMonthly || hasPersonalDetails
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (hasPersonalDetails) 10.dp else 12.dp),
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = if (isMinimal) Arrangement.Center else Arrangement.Top,
     ) {
         ArtistHeroMetrics(
             playCount = detail.playCount,
@@ -260,11 +266,46 @@ private fun ArtistStoryBody(
             oversized = isMinimal,
         )
         if (showRank) {
+            Spacer(modifier = Modifier.height(10.dp))
             EntityRankPill(tab = RankingTab.ARTISTS, rank = rank, theme = theme)
         }
-        if (theme.isLight && (showTopTracks || showMonthly)) {
-            ShareCardHairlineDivider(theme = theme)
+        if (hasBreakdown) {
+            ArtistStoryBreakdown(
+                detail = detail,
+                period = period,
+                currentDate = currentDate,
+                useUtcDates = useUtcDates,
+                fields = fields,
+                showTopTracks = showTopTracks,
+                showMonthly = showMonthly,
+                hasPersonalDetails = hasPersonalDetails,
+                theme = theme,
+            )
         }
+    }
+}
+
+@Composable
+private fun ArtistStoryBreakdown(
+    detail: ArtistStatsDetail,
+    period: StatsPeriod,
+    currentDate: CurrentStatsDate,
+    useUtcDates: Boolean,
+    fields: Set<ShareEntityField>,
+    showTopTracks: Boolean,
+    showMonthly: Boolean,
+    hasPersonalDetails: Boolean,
+    theme: ShareCardTheme,
+) {
+    Spacer(modifier = Modifier.height(if (hasPersonalDetails) 18.dp else 22.dp))
+    if (theme.isLight && (showTopTracks || showMonthly)) {
+        ShareCardHairlineDivider(theme = theme)
+        Spacer(modifier = Modifier.height(14.dp))
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(if (hasPersonalDetails) 12.dp else 16.dp),
+    ) {
         if (showTopTracks) {
             EntityTopTracksBlock(
                 heading = stringResource(Res.string.share_card_top_tracks_heading),
@@ -280,7 +321,7 @@ private fun ArtistStoryBody(
                 timeByMonth = detail.timeByMonth,
                 currentDate = currentDate,
                 theme = theme,
-                barHeight = if (hasPersonalDetails) 34.dp else 42.dp,
+                barHeight = if (hasPersonalDetails) 30.dp else 40.dp,
             )
         }
         EntityPersonalLines(
@@ -359,17 +400,18 @@ private fun ArtistCardSquare(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             ShareCardArtworkTile(
                 bitmap = artwork,
                 title = detail.artistName,
                 theme = theme,
-                size = 44.dp,
+                size = 62.dp,
                 shape = CircleShape,
+                showGlow = true,
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ArtistInlineHero(
                 playCount = detail.playCount,
                 totalMs = detail.totalMs,
@@ -453,14 +495,14 @@ private fun ArtistCardLandscape(
         horizontalArrangement = Arrangement.spacedBy(26.dp),
     ) {
         Column(
-            modifier = Modifier.width(208.dp).fillMaxHeight(),
+            modifier = Modifier.width(214.dp).fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             ShareCardArtworkTile(
                 bitmap = artwork,
                 title = detail.artistName,
                 theme = theme,
-                size = 180.dp,
+                size = 184.dp,
                 shape = CircleShape,
                 showGlow = true,
             )
@@ -552,14 +594,14 @@ private fun ArtistHeroMetrics(
     theme: ShareCardTheme,
     oversized: Boolean,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column {
         if (showPlays) {
             Text(
                 text = formatGroupedInt(playCount),
                 style =
                     MeloType.titleLarge.tabular().copy(
-                        fontSize = if (oversized) 56.sp else 46.sp,
-                        lineHeight = if (oversized) 58.sp else 48.sp,
+                        fontSize = if (oversized) 58.sp else 48.sp,
+                        lineHeight = if (oversized) 56.sp else 46.sp,
                     ),
                 fontWeight = FontWeight.Black,
                 color = theme.onSurface,
@@ -567,13 +609,14 @@ private fun ArtistHeroMetrics(
             )
             Text(
                 text = stringResource(Res.string.share_card_plays_unit),
-                style = MeloType.body.copy(fontSize = if (oversized) 14.sp else 12.sp),
+                style = MeloType.body.copy(fontSize = if (oversized) 14.sp else 12.5.sp),
                 color = theme.onSurfaceSecondary,
+                modifier = Modifier.padding(top = 1.dp),
             )
         }
         if (showHours) {
             if (showPlays) {
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(if (oversized) 14.dp else 11.dp))
                 Text(
                     text =
                         buildAnnotatedString {
@@ -592,8 +635,8 @@ private fun ArtistHeroMetrics(
                     text = formatShareHours(totalMs),
                     style =
                         MeloType.titleLarge.tabular().copy(
-                            fontSize = if (oversized) 54.sp else 44.sp,
-                            lineHeight = if (oversized) 56.sp else 46.sp,
+                            fontSize = if (oversized) 56.sp else 46.sp,
+                            lineHeight = if (oversized) 54.sp else 44.sp,
                         ),
                     fontWeight = FontWeight.Black,
                     color = theme.onSurface,
@@ -602,10 +645,12 @@ private fun ArtistHeroMetrics(
                     text = stringResource(Res.string.share_card_hours_listened_suffix),
                     style = MeloType.body.copy(fontSize = 13.sp),
                     color = theme.onSurfaceSecondary,
+                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }
         if (!contextCaption.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(if (showPlays && !showHours) 8.dp else 3.dp))
             Text(
                 text = contextCaption,
                 style = MeloType.labelSmall.tabular().copy(fontSize = 11.sp),

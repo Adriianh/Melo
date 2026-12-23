@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -121,6 +122,8 @@ internal fun ShareCardHairlineDivider(
     )
 }
 
+private const val CIRCLE_OPTICAL_SCALE = 1.12f
+
 @Composable
 internal fun ShareCardArtworkTile(
     bitmap: ImageBitmap?,
@@ -129,67 +132,76 @@ internal fun ShareCardArtworkTile(
     size: Dp,
     shape: Shape = RoundedCornerShape(12.dp),
     showGlow: Boolean = false,
+    opticalCircleBoost: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val resolvedSize =
+        if (opticalCircleBoost && shape == CircleShape) {
+            size * CIRCLE_OPTICAL_SCALE
+        } else {
+            size
+        }
+
     Box(
-        modifier = modifier,
+        modifier =
+            modifier
+                .size(resolvedSize)
+                .then(
+                    if (showGlow) {
+                        Modifier.drawBehind {
+                            val glowRadius = this.size.maxDimension * 0.68f
+                            drawCircle(
+                                brush =
+                                    Brush.radialGradient(
+                                        colors = listOf(theme.accent.copy(alpha = 0.34f), Color.Transparent),
+                                        center = center,
+                                        radius = glowRadius,
+                                    ),
+                                radius = glowRadius,
+                                center = center,
+                            )
+                        }
+                    } else {
+                        Modifier
+                    },
+                ).clip(shape)
+                .background(
+                    Brush.linearGradient(
+                        colors =
+                            listOf(
+                                theme.accent.copy(alpha = 0.72f),
+                                theme.gradientTop.copy(alpha = 0.92f),
+                            ),
+                    ),
+                ).border(1.dp, theme.border, shape),
         contentAlignment = Alignment.Center,
     ) {
-        if (showGlow) {
-            Canvas(modifier = Modifier.size(size * 1.24f)) {
-                drawCircle(
-                    brush =
-                        Brush.radialGradient(
-                            colors = listOf(theme.accent.copy(alpha = 0.34f), Color.Transparent),
-                            center = center,
-                            radius = this.size.minDimension / 2f,
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            val initial = title.trim().firstOrNull()?.uppercaseChar()
+            if (initial != null && initial.isLetterOrDigit()) {
+                Text(
+                    text = initial.toString(),
+                    style =
+                        MeloType.titleLarge.copy(
+                            fontSize = (resolvedSize.value * 0.36f).coerceIn(14f, 44f).sp,
                         ),
-                )
-            }
-        }
-        Box(
-            modifier =
-                Modifier
-                    .size(size)
-                    .clip(shape)
-                    .background(
-                        Brush.linearGradient(
-                            colors =
-                                listOf(
-                                    theme.accent.copy(alpha = 0.72f),
-                                    theme.gradientTop.copy(alpha = 0.92f),
-                                ),
-                        ),
-                    ).border(1.dp, theme.border, shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    fontWeight = FontWeight.Black,
+                    color = theme.onAccent.copy(alpha = 0.85f),
                 )
             } else {
-                val initial = title.trim().firstOrNull()?.uppercaseChar()
-                if (initial != null && initial.isLetterOrDigit()) {
-                    Text(
-                        text = initial.toString(),
-                        style =
-                            MeloType.titleLarge.copy(
-                                fontSize = (size.value * 0.36f).coerceIn(14f, 44f).sp,
-                            ),
-                        fontWeight = FontWeight.Black,
-                        color = theme.onAccent.copy(alpha = 0.85f),
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        tint = theme.onAccent.copy(alpha = 0.85f),
-                        modifier = Modifier.size(size * 0.42f),
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = theme.onAccent.copy(alpha = 0.85f),
+                    modifier = Modifier.size(resolvedSize * 0.42f),
+                )
             }
         }
     }

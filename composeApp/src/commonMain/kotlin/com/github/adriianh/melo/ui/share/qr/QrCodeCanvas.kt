@@ -169,7 +169,7 @@ internal fun QrSharePosterCard(
                     bitmap = artwork,
                     title = title,
                     theme = theme,
-                    size = 38.dp,
+                    size = 42.dp,
                     shape = rankingCategoryShape(tab),
                 )
                 Column(

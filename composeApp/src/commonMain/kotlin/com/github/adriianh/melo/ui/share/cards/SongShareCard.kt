@@ -132,7 +132,7 @@ private fun SongCardStory(
     val subtitle = resolveSongSubtitle(detail)
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -148,13 +148,13 @@ private fun SongCardStory(
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(11.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             ShareCardArtworkTile(
                 bitmap = artwork,
                 title = detail.title,
                 theme = theme,
-                size = 148.dp,
+                size = 164.dp,
                 shape = RoundedCornerShape(18.dp),
                 showGlow = true,
             )
@@ -277,8 +277,9 @@ private fun SongCardSquare(
                 bitmap = artwork,
                 title = detail.title,
                 theme = theme,
-                size = 82.dp,
+                size = 90.dp,
                 shape = RoundedCornerShape(14.dp),
+                showGlow = true,
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -371,14 +372,14 @@ private fun SongCardLandscape(
         horizontalArrangement = Arrangement.spacedBy(26.dp),
     ) {
         Column(
-            modifier = Modifier.width(214.dp).fillMaxHeight(),
+            modifier = Modifier.width(218.dp).fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             ShareCardArtworkTile(
                 bitmap = artwork,
                 title = detail.title,
                 theme = theme,
-                size = 188.dp,
+                size = 198.dp,
                 shape = RoundedCornerShape(18.dp),
                 showGlow = true,
             )
@@ -514,16 +515,16 @@ private fun SongHeroMetric(
 
     Column(
         horizontalAlignment = alignment,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (showPlays) {
             Row(
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = formatGroupedInt(playCount),
-                    style = MeloType.titleLarge.tabular().copy(fontSize = 48.sp, lineHeight = 50.sp),
+                    style = MeloType.titleLarge.tabular().copy(fontSize = 48.sp, lineHeight = 46.sp),
                     fontWeight = FontWeight.Black,
                     color = theme.onSurface,
                     maxLines = 1,
@@ -532,7 +533,7 @@ private fun SongHeroMetric(
                     text = stringResource(Res.string.share_card_song_times_unit),
                     style = MeloType.body.copy(fontSize = 14.sp),
                     color = theme.onSurfaceSecondary,
-                    modifier = Modifier.padding(bottom = 7.dp),
+                    modifier = Modifier.padding(bottom = 5.dp),
                 )
             }
             if (detailLine.isNotBlank()) {
@@ -547,7 +548,7 @@ private fun SongHeroMetric(
         } else {
             Text(
                 text = formatShareHours(totalMs),
-                style = MeloType.titleLarge.tabular().copy(fontSize = 46.sp, lineHeight = 48.sp),
+                style = MeloType.titleLarge.tabular().copy(fontSize = 46.sp, lineHeight = 44.sp),
                 fontWeight = FontWeight.Black,
                 color = theme.onSurface,
                 maxLines = 1,

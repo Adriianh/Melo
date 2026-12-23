@@ -235,10 +235,10 @@ private fun RankingCardStory(
     val rest = entries.drop(1)
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 26.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             RankingEyebrowHeader(eyebrow = eyebrow, periodTotals = periodTotals, theme = theme)
 
             // #1 Spotlight card
@@ -251,13 +251,13 @@ private fun RankingCardStory(
                         .border(1.dp, theme.border, RoundedCornerShape(18.dp))
                         .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 ShareCardArtworkTile(
                     bitmap = leader.artworkUrl?.let { artworks[it] },
                     title = leader.title,
                     theme = theme,
-                    size = 76.dp,
+                    size = 84.dp,
                     shape = rankingCategoryShape(tab),
                     showGlow = true,
                 )
@@ -328,7 +328,7 @@ private fun RankingCardStory(
             }
 
             if (rest.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(if (rest.size <= 2) 18.dp else 14.dp)) {
                     rest.forEach { entry ->
                         RankingRowItem(
                             tab = tab,
@@ -374,7 +374,7 @@ private fun RankingCardSquare(
             compact = true,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(if (compactRows) 8.dp else 13.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (compactRows) 9.dp else 16.dp)) {
             entries.forEach { entry ->
                 RankingRowItem(
                     tab = tab,
@@ -414,7 +414,7 @@ private fun RankingCardLandscape(
     ) {
         // Left column: #1 hero artwork + footer
         Column(
-            modifier = Modifier.width(210.dp).fillMaxHeight(),
+            modifier = Modifier.width(214.dp).fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -422,7 +422,7 @@ private fun RankingCardLandscape(
                     bitmap = leader.artworkUrl?.let { artworks[it] },
                     title = leader.title,
                     theme = theme,
-                    size = 158.dp,
+                    size = 168.dp,
                     shape = if (tab == RankingTab.ARTISTS) CircleShape else RoundedCornerShape(18.dp),
                     showGlow = true,
                 )
@@ -537,7 +537,7 @@ private fun RankingRowItem(
     highlightLeader: Boolean = false,
 ) {
     val ratio = (entryMetricValue(entry, sort).toFloat() / maxMetric.toFloat()).coerceIn(0.08f, 1f)
-    val tileSize = if (compact) 34.dp else 40.dp
+    val tileSize = if (compact) 35.dp else 42.dp
 
     Row(
         modifier = Modifier.fillMaxWidth(),
