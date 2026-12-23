@@ -49,8 +49,6 @@ import com.github.adriianh.melo.resources.share_card_album_eyebrow_period
 import com.github.adriianh.melo.resources.share_card_album_eyebrow_year
 import com.github.adriianh.melo.resources.share_card_album_top_tracks_heading
 import com.github.adriianh.melo.resources.share_card_plays_unit
-import com.github.adriianh.melo.ui.share.ShareCardArtworkTile
-import com.github.adriianh.melo.ui.share.ShareCardMeloFooter
 import com.github.adriianh.melo.ui.share.ShareCardTheme
 import com.github.adriianh.melo.ui.share.formatShareHours
 import com.github.adriianh.melo.ui.share.sharePeriodDisplayLabel

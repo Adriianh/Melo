@@ -52,11 +52,8 @@ import com.github.adriianh.melo.resources.share_ranking_empty_body
 import com.github.adriianh.melo.resources.share_ranking_empty_title
 import com.github.adriianh.melo.resources.share_ranking_eyebrow
 import com.github.adriianh.melo.resources.share_ranking_number_one
-import com.github.adriianh.melo.ui.share.ShareCardArtworkTile
-import com.github.adriianh.melo.ui.share.ShareCardMeloFooter
 import com.github.adriianh.melo.ui.share.ShareCardTheme
 import com.github.adriianh.melo.ui.share.formatShareHours
-import com.github.adriianh.melo.ui.share.rankingCategoryShape
 import com.github.adriianh.melo.ui.share.sharePeriodDisplayLabel
 import com.github.adriianh.melo.ui.stats.formatGroupedInt
 import com.github.adriianh.melo.ui.wrapped.tabular

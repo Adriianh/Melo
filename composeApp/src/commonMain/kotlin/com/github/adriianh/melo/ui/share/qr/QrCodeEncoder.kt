@@ -34,10 +34,6 @@ class QrCodeMatrix internal constructor(
 object QrCodeEncoder {
     private const val MIN_VERSION = 1
     private const val MAX_VERSION = 10
-    private const val PENALTY_N1 = 3
-    private const val PENALTY_N2 = 3
-    private const val PENALTY_N3 = 40
-    private const val PENALTY_N4 = 10
 
     private val ECC_CODEWORDS_Q = intArrayOf(0, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24)
     private val ECC_CODEWORDS_H = intArrayOf(0, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28)
@@ -97,12 +93,9 @@ object QrCodeEncoder {
         for (b in payload) {
             bb.appendBits(b.toInt() and 0xFF, 8)
         }
-        // Terminator (up to 4 zero bits)
         bb.appendBits(0, minOf(4, capacityBits - bb.bitLength))
-        // Pad to byte boundary
         val remBits = (8 - (bb.bitLength % 8)) % 8
         bb.appendBits(0, remBits)
-        // Alternate pad bytes 0xEC and 0x11
         var padByte = 0xEC
         while (bb.bitLength < capacityBits) {
             bb.appendBits(padByte, 8)
@@ -122,14 +115,14 @@ object QrCodeEncoder {
         val numShortBlocks = numBlocks - (rawCodewords % numBlocks)
         val shortBlockLen = rawCodewords / numBlocks
 
-        val divisor = reedSolomonComputeDivisor(blockEccLen)
+        val divisor = QrReedSolomon.computeDivisor(blockEccLen)
         val blocks = ArrayList<ByteArray>(numBlocks)
         var offset = 0
         for (i in 0 until numBlocks) {
             val dataLen = shortBlockLen - blockEccLen + if (i < numShortBlocks) 0 else 1
             val dat = data.copyOfRange(offset, offset + dataLen)
             offset += dataLen
-            val rsEcc = reedSolomonComputeRemainder(dat, divisor)
+            val rsEcc = QrReedSolomon.computeRemainder(dat, divisor)
             val block = ByteArray(shortBlockLen + if (i < numShortBlocks) 0 else 1)
             dat.copyInto(block, 0)
             rsEcc.copyInto(block, dataLen)
@@ -175,7 +168,7 @@ object QrCodeEncoder {
             val candidate = baseModules.copyOf()
             applyMask(size, mask, candidate, isFunction)
             drawFormatBits(size, ecc, mask, candidate, isFunction)
-            val penalty = computePenaltyScore(size, candidate)
+            val penalty = QrPenaltyScorer.computeScore(size, candidate)
             if (penalty < minPenalty) {
                 minPenalty = penalty
                 bestMask = mask
@@ -199,17 +192,14 @@ object QrCodeEncoder {
         modules: BooleanArray,
         isFunction: BooleanArray,
     ) {
-        // Timing patterns
         for (i in 0 until size) {
             setFunctionModule(size, 6, i, i % 2 == 0, modules, isFunction)
             setFunctionModule(size, i, 6, i % 2 == 0, modules, isFunction)
         }
-        // 3 Finder patterns + separators
         drawFinderPattern(size, 3, 3, modules, isFunction)
         drawFinderPattern(size, size - 4, 3, modules, isFunction)
         drawFinderPattern(size, 3, size - 4, modules, isFunction)
 
-        // Alignment patterns
         val alignPos = ALIGNMENT_POSITIONS[version]
         for (i in alignPos.indices) {
             for (j in alignPos.indices) {
@@ -223,7 +213,6 @@ object QrCodeEncoder {
             }
         }
 
-        // Reserve format bits + dark module
         drawFormatBits(size, ecc, 0, modules, isFunction)
         if (version >= 7) {
             drawVersionBits(version, size, modules, isFunction)
@@ -279,14 +268,12 @@ object QrCodeEncoder {
         }
         val bits = ((data shl 10) or rem) xor 0x5412
 
-        // First copy (top-left)
         for (i in 0..5) setFunctionModule(size, 8, i, getBit(bits, i), modules, isFunction)
         setFunctionModule(size, 8, 7, getBit(bits, 6), modules, isFunction)
         setFunctionModule(size, 8, 8, getBit(bits, 7), modules, isFunction)
         setFunctionModule(size, 7, 8, getBit(bits, 8), modules, isFunction)
         for (i in 9..14) setFunctionModule(size, 14 - i, 8, getBit(bits, i), modules, isFunction)
 
-        // Second copy (bottom-left and top-right)
         for (i in 0..7) setFunctionModule(size, size - 1 - i, 8, getBit(bits, i), modules, isFunction)
         for (i in 8..14) setFunctionModule(size, 8, size - 15 + i, getBit(bits, i), modules, isFunction)
         setFunctionModule(size, 8, size - 8, true, modules, isFunction)
@@ -376,128 +363,6 @@ object QrCodeEncoder {
             else -> ((x + y) % 2 + (x * y) % 3) % 2 == 0
         }
 
-    private fun computePenaltyScore(
-        size: Int,
-        modules: BooleanArray,
-    ): Int {
-        var result = 0
-        result += penaltyAdjacentAndFinder(size, modules, horizontal = true)
-        result += penaltyAdjacentAndFinder(size, modules, horizontal = false)
-        result += penaltyBlocks2x2(size, modules)
-        result += penaltyDarkBalance(size, modules)
-        return result
-    }
-
-    private fun penaltyAdjacentAndFinder(
-        size: Int,
-        modules: BooleanArray,
-        horizontal: Boolean,
-    ): Int {
-        var penalty = 0
-        val runHistory = IntArray(7)
-        for (outer in 0 until size) {
-            runHistory.fill(0)
-            var runColor = false
-            var runLen = 0
-            for (inner in 0 until size) {
-                val color = if (horizontal) modules[outer * size + inner] else modules[inner * size + outer]
-                if (color == runColor) {
-                    runLen++
-                    if (runLen == 5) {
-                        penalty += PENALTY_N1
-                    } else if (runLen > 5) {
-                        penalty++
-                    }
-                } else {
-                    finderPenaltyAddHistory(runLen, runHistory)
-                    if (!runColor) {
-                        penalty += finderPenaltyCountPatterns(runHistory) * PENALTY_N3
-                    }
-                    runColor = color
-                    runLen = 1
-                }
-            }
-            penalty += finderPenaltyTerminateAndCount(runColor, runLen, runHistory, size) * PENALTY_N3
-        }
-        return penalty
-    }
-
-    private fun penaltyBlocks2x2(
-        size: Int,
-        modules: BooleanArray,
-    ): Int {
-        var penalty = 0
-        for (y in 0 until size - 1) {
-            for (x in 0 until size - 1) {
-                val c = modules[y * size + x]
-                if (c == modules[y * size + x + 1] &&
-                    c == modules[(y + 1) * size + x] &&
-                    c == modules[(y + 1) * size + x + 1]
-                ) {
-                    penalty += PENALTY_N2
-                }
-            }
-        }
-        return penalty
-    }
-
-    private fun penaltyDarkBalance(
-        size: Int,
-        modules: BooleanArray,
-    ): Int {
-        var dark = 0
-        for (m in modules) {
-            if (m) dark++
-        }
-        val total = size * size
-        val k = (abs(dark * 20 - total * 10) + total - 1) / total - 1
-        return k.coerceAtLeast(0) * PENALTY_N4
-    }
-
-    private fun finderPenaltyTerminateAndCount(
-        currentRunColor: Boolean,
-        currentRunLength: Int,
-        runHistory: IntArray,
-        size: Int,
-    ): Int {
-        var len = currentRunLength
-        if (currentRunColor) {
-            finderPenaltyAddHistory(len, runHistory)
-            len = 0
-        }
-        len += size
-        finderPenaltyAddHistory(len, runHistory)
-        return finderPenaltyCountPatterns(runHistory)
-    }
-
-    private fun finderPenaltyCountPatterns(runHistory: IntArray): Int {
-        val n = runHistory[1]
-        val core =
-            n > 0 &&
-                runHistory[2] == n &&
-                runHistory[3] == n * 3 &&
-                runHistory[4] == n &&
-                runHistory[5] == n
-        return if (!core) {
-            0
-        } else {
-            val left = if (runHistory[0] >= n * 4 && runHistory[6] >= n) 1 else 0
-            val right = if (runHistory[6] >= n * 4 && runHistory[0] >= n) 1 else 0
-            left + right
-        }
-    }
-
-    private fun finderPenaltyAddHistory(
-        runLength: Int,
-        runHistory: IntArray,
-    ) {
-        val adjusted = if (runHistory[0] == 0) runLength + 1 else runLength
-        for (i in runHistory.lastIndex downTo 1) {
-            runHistory[i] = runHistory[i - 1]
-        }
-        runHistory[0] = adjusted
-    }
-
     private fun setFunctionModule(
         size: Int,
         x: Int,
@@ -540,78 +405,4 @@ object QrCodeEncoder {
         version: Int,
         ecc: QrEcc,
     ): Int = if (ecc == QrEcc.HIGH) NUM_BLOCKS_H[version] else NUM_BLOCKS_Q[version]
-
-    private fun reedSolomonComputeDivisor(degree: Int): ByteArray {
-        val result = ByteArray(degree)
-        result[degree - 1] = 1
-        var root = 1
-        for (i in 0 until degree) {
-            for (j in 0 until degree) {
-                var prod = reedSolomonMultiply(result[j].toInt() and 0xFF, root)
-                if (j + 1 < degree) {
-                    prod = prod xor (result[j + 1].toInt() and 0xFF)
-                }
-                result[j] = prod.toByte()
-            }
-            root = reedSolomonMultiply(root, 0x02)
-        }
-        return result
-    }
-
-    private fun reedSolomonComputeRemainder(
-        data: ByteArray,
-        divisor: ByteArray,
-    ): ByteArray {
-        val result = ByteArray(divisor.size)
-        for (b in data) {
-            val factor = (b.toInt() xor result[0].toInt()) and 0xFF
-            for (i in 0 until result.size - 1) {
-                result[i] = result[i + 1]
-            }
-            result[result.lastIndex] = 0
-            for (i in divisor.indices) {
-                val cur = result[i].toInt() and 0xFF
-                val mul = reedSolomonMultiply(divisor[i].toInt() and 0xFF, factor)
-                result[i] = (cur xor mul).toByte()
-            }
-        }
-        return result
-    }
-
-    private fun reedSolomonMultiply(
-        x: Int,
-        y: Int,
-    ): Int {
-        var z = 0
-        for (i in 7 downTo 0) {
-            z = (z shl 1) xor ((z ushr 7) * 0x11D)
-            z = z xor (((y ushr i) and 1) * x)
-        }
-        return z
-    }
-}
-
-private class QrBitBuffer {
-    private val bytes = ArrayList<Byte>()
-    var bitLength: Int = 0
-        private set
-
-    fun appendBits(
-        value: Int,
-        len: Int,
-    ) {
-        for (i in len - 1 downTo 0) {
-            val bit = (value ushr i) and 1
-            if (bitLength % 8 == 0) {
-                bytes.add(0)
-            }
-            if (bit != 0) {
-                val lastIdx = bytes.lastIndex
-                bytes[lastIdx] = (bytes[lastIdx].toInt() or (1 shl (7 - (bitLength % 8)))).toByte()
-            }
-            bitLength++
-        }
-    }
-
-    fun toByteArray(): ByteArray = bytes.toByteArray()
 }

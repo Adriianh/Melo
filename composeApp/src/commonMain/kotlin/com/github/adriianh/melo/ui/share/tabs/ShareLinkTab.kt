@@ -59,10 +59,10 @@ import com.github.adriianh.melo.resources.share_link_action_open
 import com.github.adriianh.melo.resources.share_private_body
 import com.github.adriianh.melo.resources.share_private_cta_card
 import com.github.adriianh.melo.resources.share_private_title
-import com.github.adriianh.melo.ui.share.ShareCardArtworkTile
 import com.github.adriianh.melo.ui.share.ShareDialogColors
 import com.github.adriianh.melo.ui.share.ShareUiState
-import com.github.adriianh.melo.ui.share.rankingCategoryShape
+import com.github.adriianh.melo.ui.share.cards.ShareCardArtworkTile
+import com.github.adriianh.melo.ui.share.cards.rankingCategoryShape
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 

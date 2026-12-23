@@ -40,8 +40,6 @@ import com.github.adriianh.melo.resources.share_card_playlist_share_label
 import com.github.adriianh.melo.resources.share_card_playlist_top_heading
 import com.github.adriianh.melo.resources.share_card_playlist_tracks_count
 import com.github.adriianh.melo.resources.share_card_playlist_tracks_listened
-import com.github.adriianh.melo.ui.share.ShareCardArtworkTile
-import com.github.adriianh.melo.ui.share.ShareCardMeloFooter
 import com.github.adriianh.melo.ui.share.ShareCardTheme
 import com.github.adriianh.melo.ui.share.formatShareHours
 import com.github.adriianh.melo.ui.stats.formatGroupedInt

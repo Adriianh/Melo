@@ -57,7 +57,6 @@ import com.github.adriianh.melo.resources.share_card_since_month
 import com.github.adriianh.melo.resources.share_zero_fields_hint
 import com.github.adriianh.melo.resources.stats_months_initials
 import com.github.adriianh.melo.resources.stats_months_short
-import com.github.adriianh.melo.ui.share.ShareCardMeloFooter
 import com.github.adriianh.melo.ui.share.ShareCardTheme
 import com.github.adriianh.melo.ui.share.ShareEntityDetail
 import com.github.adriianh.melo.ui.share.formatShareExactDate
