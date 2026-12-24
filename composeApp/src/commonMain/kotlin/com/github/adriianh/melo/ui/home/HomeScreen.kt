@@ -37,6 +37,7 @@ import com.github.adriianh.melo.resources.search_type_artist
 import com.github.adriianh.melo.resources.track_snackbar_added_to_queue
 import com.github.adriianh.melo.resources.track_snackbar_link_copied
 import com.github.adriianh.melo.resources.track_snackbar_play_next
+import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
@@ -260,9 +261,20 @@ fun HomeScreen(
                                 onRetry = viewModel::loadFeed,
                             )
 
-                        HomeFeedState.Content ->
+                        HomeFeedState.Content -> {
+                            val sectionPrefs = LocalAppearanceState.current.normalizedHomeSections()
+                            val filteredUiState =
+                                remember(uiState, sectionPrefs) {
+                                    val visibleTypes = sectionPrefs.filter { it.visible }.map { it.type }.toSet()
+                                    val orderMap = sectionPrefs.withIndex().associate { it.value.type to it.index }
+                                    val ordered =
+                                        uiState.sections
+                                            .filter { it.type in visibleTypes }
+                                            .sortedBy { orderMap[it.type] ?: Int.MAX_VALUE }
+                                    uiState.copy(sections = ordered)
+                                }
                             HomeContent(
-                                uiState = uiState,
+                                uiState = filteredUiState,
                                 onChipClick = viewModel::toggleChip,
                                 onLoadMore = viewModel::loadMore,
                                 onAlbumClick = onAlbumClick,
@@ -292,6 +304,7 @@ fun HomeScreen(
                                     if (!isSelectionMode) selectedTrackIds = setOf(track.id)
                                 },
                             )
+                        }
                     }
                 }
             }

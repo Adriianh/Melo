@@ -89,6 +89,7 @@ import com.github.adriianh.melo.resources.settings_search_results_title
 import com.github.adriianh.melo.resources.settings_title
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.player.PlayerViewModel
+import com.github.adriianh.melo.ui.settings.appearance.AppearanceSettingsScreen
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.getPlatform
@@ -220,6 +221,8 @@ internal fun SettingsContent(
                 SettingsExpandedLayout(
                     categories = categories,
                     entries = entries,
+                    settings = settings,
+                    platformType = platform.type,
                     selectedCategory = selectedCategory,
                     searchQuery = activeSearchQuery,
                     isSearching = isSearching,
@@ -236,6 +239,7 @@ internal fun SettingsContent(
                     categories = categories,
                     entries = entries,
                     settings = settings,
+                    platformType = platform.type,
                     isLoggedIn = isLoggedIn,
                     selectedCategory = selectedCategory,
                     searchQuery = activeSearchQuery,
@@ -263,6 +267,8 @@ internal fun SettingsContent(
 private fun SettingsExpandedLayout(
     categories: List<SettingsCategory>,
     entries: List<SettingEntry>,
+    settings: Settings,
+    platformType: com.github.adriianh.melo.util.PlatformType,
     selectedCategory: SettingsCategory?,
     searchQuery: String,
     isSearching: Boolean,
@@ -342,6 +348,13 @@ private fun SettingsExpandedLayout(
                                 onOpenCategory = onSelectCategory,
                             )
                         }
+                        selectedCategory == SettingsCategory.APPEARANCE -> {
+                            AppearanceSettingsScreen(
+                                settings = settings,
+                                additionalEntries = entries.filter { it.category == SettingsCategory.APPEARANCE },
+                                platformType = platformType,
+                            )
+                        }
                         selectedCategory != null -> {
                             SettingsCategoryEntriesPane(
                                 entries = entries,
@@ -364,6 +377,7 @@ private fun SettingsCompactLayout(
     categories: List<SettingsCategory>,
     entries: List<SettingEntry>,
     settings: Settings,
+    platformType: com.github.adriianh.melo.util.PlatformType,
     isLoggedIn: Boolean,
     selectedCategory: SettingsCategory?,
     searchQuery: String,
@@ -448,6 +462,7 @@ private fun SettingsCompactLayout(
                 categories = categories,
                 entries = entries,
                 settings = settings,
+                platformType = platformType,
                 isLoggedIn = isLoggedIn,
                 searchQuery = searchQuery,
                 isSearching = isSearching,
@@ -465,6 +480,7 @@ private fun SettingsCompactBody(
     categories: List<SettingsCategory>,
     entries: List<SettingEntry>,
     settings: Settings,
+    platformType: com.github.adriianh.melo.util.PlatformType,
     isLoggedIn: Boolean,
     searchQuery: String,
     isSearching: Boolean,
@@ -520,10 +536,18 @@ private fun SettingsCompactBody(
                             enabled = detailScrollState.maxValue > 0,
                         ).padding(horizontal = 20.dp, vertical = 8.dp),
             ) {
-                SettingsCategoryEntriesPane(
-                    entries = entries,
-                    category = currentCategory,
-                )
+                if (currentCategory == SettingsCategory.APPEARANCE) {
+                    AppearanceSettingsScreen(
+                        settings = settings,
+                        additionalEntries = entries.filter { it.category == SettingsCategory.APPEARANCE },
+                        platformType = platformType,
+                    )
+                } else {
+                    SettingsCategoryEntriesPane(
+                        entries = entries,
+                        category = currentCategory,
+                    )
+                }
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }

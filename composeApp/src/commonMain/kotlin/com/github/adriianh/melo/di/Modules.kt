@@ -29,6 +29,7 @@ import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
 import com.github.adriianh.melo.ui.playlist.suggestions.PlaylistSuggestionsViewModel
 import com.github.adriianh.melo.ui.search.SearchViewModel
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
+import com.github.adriianh.melo.ui.settings.appearance.AppearanceViewModel
 import com.github.adriianh.melo.ui.share.ShareViewModel
 import com.github.adriianh.melo.ui.stats.StatisticsViewModel
 import com.github.adriianh.melo.ui.stats.detail.StatsDetailViewModel
@@ -318,6 +319,12 @@ val viewModelModule =
             )
         }
         viewModelOf(::UpdateViewModel)
+        viewModel {
+            AppearanceViewModel(
+                getSettingsUseCase = get(),
+                updateSettingsUseCase = get(),
+            )
+        }
         viewModel {
             StatisticsViewModel(
                 getStatsSnapshotUseCase = get(),
