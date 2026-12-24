@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -178,23 +179,28 @@ internal fun AppearanceLivePreview(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
-            if (isCompact) {
+        if (isCompact) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
                 OutlinedButton(
                     onClick = onOpenFullscreen,
-                    modifier = Modifier.heightIn(min = 44.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     border = BorderStroke(1.dp, MeloColors.borderStrong),
                 ) {
                     Icon(Icons.Default.ZoomOutMap, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.appearance_preview_fullscreen))
+                    Text(
+                        text = stringResource(Res.string.appearance_preview_fullscreen),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
+        } else {
+            LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
         }
     }
 }

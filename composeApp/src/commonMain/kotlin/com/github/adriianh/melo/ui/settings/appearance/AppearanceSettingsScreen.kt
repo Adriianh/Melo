@@ -21,6 +21,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,11 +72,9 @@ import com.github.adriianh.core.domain.model.SidebarStartupBehavior
 import com.github.adriianh.core.domain.model.SurfaceStyle
 import com.github.adriianh.core.domain.model.UiDensity
 import com.github.adriianh.melo.resources.Res
-import com.github.adriianh.melo.resources.appearance_bg_changed_snackbar
 import com.github.adriianh.melo.resources.appearance_draft_discard
 import com.github.adriianh.melo.resources.appearance_draft_peek
 import com.github.adriianh.melo.resources.appearance_draft_save
-import com.github.adriianh.melo.resources.appearance_draft_saved_snackbar
 import com.github.adriianh.melo.resources.appearance_image_import_error
 import com.github.adriianh.melo.resources.appearance_image_picker_error
 import com.github.adriianh.melo.resources.appearance_preview_return
@@ -92,14 +91,10 @@ import com.github.adriianh.melo.resources.appearance_section_surface
 import com.github.adriianh.melo.resources.appearance_section_surface_hint
 import com.github.adriianh.melo.resources.appearance_section_themes
 import com.github.adriianh.melo.resources.appearance_subtitle
-import com.github.adriianh.melo.resources.appearance_theme_exported
-import com.github.adriianh.melo.resources.appearance_theme_exported_no_image
 import com.github.adriianh.melo.resources.appearance_theme_import_invalid
 import com.github.adriianh.melo.resources.appearance_theme_import_too_large
 import com.github.adriianh.melo.resources.appearance_theme_import_unsupported_version
-import com.github.adriianh.melo.resources.appearance_theme_imported
 import com.github.adriianh.melo.resources.appearance_theme_io_error
-import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState
@@ -146,7 +141,6 @@ internal fun AppearanceSettingsScreen(
     val optionsScrollState = rememberScrollState()
 
     var activePickSlot by remember { mutableStateOf(BackgroundImageSlot.WIDE) }
-    var lastExportDroppedImages by remember { mutableStateOf(false) }
     var previewCollapsed by rememberSaveable { mutableStateOf(false) }
     var showFullscreenDraft by rememberSaveable { mutableStateOf(false) }
 
@@ -182,18 +176,9 @@ internal fun AppearanceSettingsScreen(
 
     val themeExporter =
         rememberThemeFileExporter { outcome ->
-            val msgRes =
-                when (outcome) {
-                    ThemeFileExportOutcome.Saved ->
-                        if (lastExportDroppedImages) {
-                            Res.string.appearance_theme_exported_no_image
-                        } else {
-                            Res.string.appearance_theme_exported
-                        }
-                    is ThemeFileExportOutcome.Error -> Res.string.appearance_theme_io_error
-                    ThemeFileExportOutcome.Cancelled -> null
-                }
-            msgRes?.let { snackbar?.show(UiText.Resource(it)) }
+            if (outcome is ThemeFileExportOutcome.Error) {
+                snackbar?.show(UiText.Resource(Res.string.appearance_theme_io_error))
+            }
         }
 
     val themeImporter =
@@ -216,7 +201,6 @@ internal fun AppearanceSettingsScreen(
     AppearanceEventEffect(
         pendingEvent = uiState.pendingEvent,
         snackbar = snackbar,
-        onUndo = { viewModel?.undoLastBackgroundChange() },
         onConsumed = { viewModel?.consumePendingEvent() },
     )
 
@@ -278,7 +262,6 @@ internal fun AppearanceSettingsScreen(
                 onExportTheme = {
                     scope.launch {
                         val exported = viewModel?.prepareThemeExport("melo-theme") ?: return@launch
-                        lastExportDroppedImages = exported.droppedImagesDueToSizeCap
                         themeExporter("melo-theme", exported.json)
                     }
                 },
@@ -461,32 +444,15 @@ internal fun AppearancePeekOverlayBar(
 private fun AppearanceEventEffect(
     pendingEvent: AppearanceEvent?,
     snackbar: MeloSnackbarState?,
-    onUndo: () -> Unit,
     onConsumed: () -> Unit,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val bgLabelMap = BackgroundMode.entries.associateWith { it.uiLabel() }
-    val undoLabel = stringResource(Res.string.common_action_undo)
-
     LaunchedEffect(pendingEvent) {
         val event = pendingEvent ?: return@LaunchedEffect
         when (event) {
-            is AppearanceEvent.BackgroundChanged -> {
-                val modeName = bgLabelMap[event.mode] ?: event.mode.name
-                snackbar?.show(
-                    msg = UiText.Resource(Res.string.appearance_bg_changed_snackbar, listOf(modeName)),
-                    action = if (event.canUndo) UiText.Dynamic(undoLabel) else null,
-                    actionColor = primary,
-                    onAction = if (event.canUndo) onUndo else null,
-                )
-            }
-            AppearanceEvent.ChangesSaved ->
-                snackbar?.show(
-                    msg = UiText.Resource(Res.string.appearance_draft_saved_snackbar),
-                    vector = Icons.Default.Check,
-                )
-            is AppearanceEvent.ThemeImported ->
-                snackbar?.show(UiText.Resource(Res.string.appearance_theme_imported, listOf(event.name)))
+            is AppearanceEvent.BackgroundChanged,
+            AppearanceEvent.ChangesSaved,
+            is AppearanceEvent.ThemeImported,
+            -> Unit
             is AppearanceEvent.ThemeImportFailed -> {
                 val res =
                     when (event.reason) {
@@ -544,7 +510,7 @@ internal fun AppearanceOptionsColumn(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = stringResource(Res.string.appearance_subtitle),
@@ -555,11 +521,16 @@ internal fun AppearanceOptionsColumn(
             OutlinedButton(
                 onClick = onReset,
                 modifier = Modifier.heightIn(min = 44.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 border = BorderStroke(1.dp, MeloColors.borderStrong),
             ) {
                 Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.appearance_reset_action))
+                Text(
+                    text = stringResource(Res.string.appearance_reset_action),
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
 

@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -699,18 +700,37 @@ private fun SettingsPreviewCategoryHost(
                 }
             }
 
-            val scrollSection =
-                when {
-                    scrollState.maxValue <= 0 -> NowPlayingPreviewMode.BACKDROP
-                    platformType == com.github.adriianh.melo.util.PlatformType.DESKTOP &&
-                        scrollState.value > (scrollState.maxValue * 0.72f).toInt() -> NowPlayingPreviewMode.DOCKED_PANEL
-                    scrollState.value > (scrollState.maxValue * 0.25f).toInt() -> NowPlayingPreviewMode.LYRICS
-                    else -> NowPlayingPreviewMode.BACKDROP
-                }
-            LaunchedEffect(scrollSection) {
-                if (scrollState.isScrollInProgress) {
-                    activeMode = scrollSection
-                }
+            LaunchedEffect(scrollState, platformType) {
+                snapshotFlow { Triple(scrollState.isScrollInProgress, scrollState.value, scrollState.maxValue) }
+                    .collect { (scrolling, value, maxValue) ->
+                        if (!scrolling || maxValue <= 0) return@collect
+                        val fraction = value.toFloat() / maxValue.toFloat()
+                        val isDesktop = platformType == com.github.adriianh.melo.util.PlatformType.DESKTOP
+                        val nextMode =
+                            when (activeMode) {
+                                NowPlayingPreviewMode.BACKDROP ->
+                                    when {
+                                        isDesktop && fraction >= 0.76f -> NowPlayingPreviewMode.DOCKED_PANEL
+                                        fraction >= 0.30f -> NowPlayingPreviewMode.LYRICS
+                                        else -> NowPlayingPreviewMode.BACKDROP
+                                    }
+                                NowPlayingPreviewMode.LYRICS ->
+                                    when {
+                                        isDesktop && fraction >= 0.76f -> NowPlayingPreviewMode.DOCKED_PANEL
+                                        fraction <= 0.18f -> NowPlayingPreviewMode.BACKDROP
+                                        else -> NowPlayingPreviewMode.LYRICS
+                                    }
+                                NowPlayingPreviewMode.DOCKED_PANEL ->
+                                    when {
+                                        fraction <= 0.18f -> NowPlayingPreviewMode.BACKDROP
+                                        fraction <= 0.64f -> NowPlayingPreviewMode.LYRICS
+                                        else -> NowPlayingPreviewMode.DOCKED_PANEL
+                                    }
+                            }
+                        if (nextMode != activeMode) {
+                            activeMode = nextMode
+                        }
+                    }
             }
 
             SettingsLivePreviewFrame(
