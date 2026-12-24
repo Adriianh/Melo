@@ -1,4 +1,5 @@
 @file:Suppress(
+    "CyclomaticComplexMethod",
     "FunctionNaming",
     "LongMethod",
     "LongParameterList",
@@ -90,6 +91,10 @@ import com.github.adriianh.melo.resources.settings_title
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.settings.appearance.AppearanceSettingsScreen
+import com.github.adriianh.melo.ui.settings.preview.DiscordPresencePreviewCard
+import com.github.adriianh.melo.ui.settings.preview.NowPlayingPreviewMode
+import com.github.adriianh.melo.ui.settings.preview.NowPlayingSettingsLivePreview
+import com.github.adriianh.melo.ui.settings.preview.SettingsLivePreviewFrame
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.getPlatform
@@ -329,43 +334,48 @@ private fun SettingsExpandedLayout(
             )
 
             key(isSearching, selectedCategory) {
-                val detailScrollState = rememberScrollState()
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(
-                                state = detailScrollState,
-                                enabled = detailScrollState.maxValue > 0,
-                            ).padding(horizontal = 24.dp),
-                ) {
-                    when {
-                        isSearching -> {
-                            SettingSearchResultsPane(
-                                entries = entries,
-                                query = searchQuery,
-                                onOpenCategory = onSelectCategory,
-                            )
+                val previewCategory = if (!isSearching && selectedCategory.hasLivePreview()) selectedCategory else null
+                if (previewCategory != null) {
+                    SettingsPreviewCategoryHost(
+                        category = previewCategory,
+                        entries = entries,
+                        settings = settings,
+                        platformType = platformType,
+                        horizontalPadding = 24.dp,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                } else {
+                    val detailScrollState = rememberScrollState()
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(
+                                    state = detailScrollState,
+                                    enabled = detailScrollState.maxValue > 0,
+                                ).padding(horizontal = 24.dp),
+                    ) {
+                        when {
+                            isSearching -> {
+                                SettingSearchResultsPane(
+                                    entries = entries,
+                                    query = searchQuery,
+                                    onOpenCategory = onSelectCategory,
+                                )
+                            }
+                            selectedCategory != null -> {
+                                SettingsCategoryEntriesPane(
+                                    entries = entries,
+                                    category = selectedCategory,
+                                )
+                            }
+                            else -> {
+                                SettingsEmptyCategoryPane()
+                            }
                         }
-                        selectedCategory == SettingsCategory.APPEARANCE -> {
-                            AppearanceSettingsScreen(
-                                settings = settings,
-                                additionalEntries = entries.filter { it.category == SettingsCategory.APPEARANCE },
-                                platformType = platformType,
-                            )
-                        }
-                        selectedCategory != null -> {
-                            SettingsCategoryEntriesPane(
-                                entries = entries,
-                                category = selectedCategory,
-                            )
-                        }
-                        else -> {
-                            SettingsEmptyCategoryPane()
-                        }
+                        Spacer(modifier = Modifier.height(24.dp))
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
         }
@@ -521,35 +531,126 @@ private fun SettingsCompactBody(
         }
     } else {
         key(currentCategory) {
-            val detailScrollState = rememberScrollState()
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            if (detailBackProgress > 0f) {
-                                translationX = detailBackProgress * size.width * 0.25f
-                                alpha = 1f - detailBackProgress * 0.2f
-                            }
-                        }.verticalScroll(
-                            state = detailScrollState,
-                            enabled = detailScrollState.maxValue > 0,
-                        ).padding(horizontal = 20.dp, vertical = 8.dp),
-            ) {
-                if (currentCategory == SettingsCategory.APPEARANCE) {
-                    AppearanceSettingsScreen(
-                        settings = settings,
-                        additionalEntries = entries.filter { it.category == SettingsCategory.APPEARANCE },
-                        platformType = platformType,
-                    )
-                } else {
+            val backModifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (detailBackProgress > 0f) {
+                            translationX = detailBackProgress * size.width * 0.25f
+                            alpha = 1f - detailBackProgress * 0.2f
+                        }
+                    }
+            if (currentCategory.hasLivePreview()) {
+                SettingsPreviewCategoryHost(
+                    category = currentCategory,
+                    entries = entries,
+                    settings = settings,
+                    platformType = platformType,
+                    horizontalPadding = 20.dp,
+                    modifier = backModifier.padding(top = 8.dp),
+                )
+            } else {
+                val detailScrollState = rememberScrollState()
+                Column(
+                    modifier =
+                        backModifier
+                            .verticalScroll(
+                                state = detailScrollState,
+                                enabled = detailScrollState.maxValue > 0,
+                            ).padding(horizontal = 20.dp, vertical = 8.dp),
+                ) {
                     SettingsCategoryEntriesPane(
                         entries = entries,
                         category = currentCategory,
                     )
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
+        }
+    }
+}
+
+private fun SettingsCategory?.hasLivePreview(): Boolean =
+    this == SettingsCategory.APPEARANCE ||
+        this == SettingsCategory.NOW_PLAYING ||
+        this == SettingsCategory.INTEGRATIONS
+
+@Composable
+private fun SettingsPreviewCategoryHost(
+    category: SettingsCategory,
+    entries: List<SettingEntry>,
+    settings: Settings,
+    platformType: com.github.adriianh.melo.util.PlatformType,
+    horizontalPadding: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    when (category) {
+        SettingsCategory.APPEARANCE -> {
+            AppearanceSettingsScreen(
+                settings = settings,
+                additionalEntries = entries.filter { it.category == SettingsCategory.APPEARANCE },
+                platformType = platformType,
+                horizontalPadding = horizontalPadding,
+                modifier = modifier,
+            )
+        }
+        SettingsCategory.NOW_PLAYING -> {
+            var previewCollapsed by rememberSaveable { mutableStateOf(false) }
+            var pinnedMode by rememberSaveable { mutableStateOf<NowPlayingPreviewMode?>(null) }
+            val scrollState = rememberScrollState()
+            val autoMode =
+                when {
+                    scrollState.maxValue <= 0 -> NowPlayingPreviewMode.BACKDROP
+                    platformType == com.github.adriianh.melo.util.PlatformType.DESKTOP &&
+                        scrollState.value > (scrollState.maxValue * 0.72f).toInt() -> NowPlayingPreviewMode.DOCKED_PANEL
+                    scrollState.value > (scrollState.maxValue * 0.25f).toInt() -> NowPlayingPreviewMode.LYRICS
+                    else -> NowPlayingPreviewMode.BACKDROP
+                }
+            val activeMode = pinnedMode ?: autoMode
+            SettingsLivePreviewFrame(
+                previewCollapsed = previewCollapsed,
+                onToggleCollapsed = { previewCollapsed = !previewCollapsed },
+                optionsScrollState = scrollState,
+                horizontalPadding = horizontalPadding,
+                modifier = modifier,
+                previewContent = {
+                    NowPlayingSettingsLivePreview(
+                        settings = settings,
+                        platformType = platformType,
+                        activeMode = activeMode,
+                        onSelectMode = { pinnedMode = it },
+                    )
+                },
+            ) {
+                SettingsCategoryEntriesPane(
+                    entries = entries,
+                    category = SettingsCategory.NOW_PLAYING,
+                )
+            }
+        }
+        SettingsCategory.INTEGRATIONS -> {
+            var previewCollapsed by rememberSaveable { mutableStateOf(false) }
+            SettingsLivePreviewFrame(
+                previewCollapsed = previewCollapsed,
+                onToggleCollapsed = { previewCollapsed = !previewCollapsed },
+                horizontalPadding = horizontalPadding,
+                modifier = modifier,
+                previewContent = {
+                    DiscordPresencePreviewCard(enabled = settings.discordRpcEnabled)
+                },
+            ) {
+                SettingsCategoryEntriesPane(
+                    entries = entries,
+                    category = SettingsCategory.INTEGRATIONS,
+                )
+            }
+        }
+        else -> {
+            SettingsCategoryEntriesPane(
+                entries = entries,
+                category = category,
+                modifier = modifier.padding(horizontal = horizontalPadding),
+            )
         }
     }
 }

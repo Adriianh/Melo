@@ -11,25 +11,18 @@ package com.github.adriianh.melo.ui.settings.appearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,16 +31,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.AppearanceState
 import com.github.adriianh.core.domain.model.BackgroundMode
 import com.github.adriianh.core.domain.model.CornerShape
+import com.github.adriianh.core.domain.model.HomeSectionType
+import com.github.adriianh.core.domain.model.MotionPreference
 import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.SidebarStartupBehavior
 import com.github.adriianh.core.domain.model.SurfaceStyle
 import com.github.adriianh.core.domain.model.UiDensity
 import com.github.adriianh.melo.resources.Res
@@ -73,9 +72,11 @@ import com.github.adriianh.melo.resources.appearance_theme_imported
 import com.github.adriianh.melo.resources.appearance_theme_io_error
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
+import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.settings.SettingEntry
 import com.github.adriianh.melo.ui.settings.SettingsEntriesSections
+import com.github.adriianh.melo.ui.settings.preview.SettingsLivePreviewFrame
 import com.github.adriianh.melo.util.BackgroundImageSlot
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -97,17 +98,43 @@ internal fun AppearanceSettingsScreen(
     additionalEntries: List<SettingEntry>,
     platformType: PlatformType,
     modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 0.dp,
     viewModel: AppearanceViewModel? = koinViewModel(),
 ) {
     val fallbackState = remember(settings) { AppearanceUiState(appearance = settings.resolvedAppearance()) }
     val uiState = viewModel?.uiState?.collectAsState()?.value ?: fallbackState
     val state = uiState.appearance
+    val previewState = uiState.activePreviewState
     val scope = rememberCoroutineScope()
     val snackbar = if (viewModel != null) LocalMeloSnackbar.current else null
     val isCompact = rememberMeloWindowSizeClass().isCompact
+    val isDarkTheme = MeloColors.isDark
+    val runtimeAccent = MaterialTheme.colorScheme.primary
 
     var activePickSlot by remember { mutableStateOf(BackgroundImageSlot.WIDE) }
     var lastExportDroppedImages by remember { mutableStateOf(false) }
+    var previewCollapsed by rememberSaveable { mutableStateOf(false) }
+    var showFullscreenDraft by rememberSaveable { mutableStateOf(false) }
+
+    val sidebarConfig =
+        remember(
+            settings.sidebarStartupBehavior,
+            settings.sidebarCollapsed,
+            settings.sidebarShowPlaylistsWhenCollapsed,
+            settings.sidebarAtmosphericGlow,
+        ) {
+            val isCollapsed =
+                when (settings.sidebarStartupBehavior) {
+                    SidebarStartupBehavior.COLLAPSED -> true
+                    SidebarStartupBehavior.EXPANDED -> false
+                    SidebarStartupBehavior.REMEMBER_LAST -> settings.sidebarCollapsed
+                }
+            MiniSidebarConfig(
+                collapsed = isCollapsed,
+                showPlaylistsWhenCollapsed = settings.sidebarShowPlaylistsWhenCollapsed,
+                atmosphericGlow = settings.sidebarAtmosphericGlow,
+            )
+        }
 
     val imagePicker =
         rememberBackgroundImagePicker { result ->
@@ -159,51 +186,87 @@ internal fun AppearanceSettingsScreen(
         onConsumed = { viewModel?.consumePendingEvent() },
     )
 
-    AppearanceOptionsColumn(
-        state = state,
-        isCompact = isCompact,
-        additionalEntries = additionalEntries,
-        platformType = platformType,
-        onSelectBackgroundMode = { viewModel?.selectBackgroundMode(it) },
-        onPickWideImage = {
-            activePickSlot = BackgroundImageSlot.WIDE
-            imagePicker()
+    SettingsLivePreviewFrame(
+        previewCollapsed = previewCollapsed,
+        onToggleCollapsed = { previewCollapsed = !previewCollapsed },
+        stickyColumnWidth = 340.dp,
+        horizontalPadding = horizontalPadding,
+        modifier = modifier.fillMaxSize(),
+        previewContent = {
+            AppearanceLivePreview(
+                previewState = previewState,
+                runtimeAccent = runtimeAccent,
+                isDarkTheme = isDarkTheme,
+                isCompact = isCompact,
+                largeBitmap = uiState.largePreviewBitmap ?: uiState.sharedBlurredThumb,
+                sidebarConfig = sidebarConfig,
+                onCropChange = { x, y -> viewModel?.updateImageCrop(x, y, isCompact) },
+                onOpenFullscreen = { showFullscreenDraft = true },
+            )
         },
-        onRemoveWideImage = { viewModel?.removeCustomImage(BackgroundImageSlot.WIDE) },
-        onPickCompactImage = {
-            activePickSlot = BackgroundImageSlot.COMPACT
-            imagePicker()
-        },
-        onRemoveCompactImage = { viewModel?.removeCustomImage(BackgroundImageSlot.COMPACT) },
-        onBlurChange = { viewModel?.updateBlurPx(it) },
-        onScrimChange = { viewModel?.updateScrimAlpha(it, isCompact) },
-        onZoomChange = { viewModel?.updateImageZoom(it, isCompact) },
-        onOrbsToggle = { viewModel?.setOrbsOverBackground(it) },
-        onGradientColorsChange = { start, end -> viewModel?.setGradientColors(start, end) },
-        onSelectAccent = { viewModel?.selectAccentSource(it) },
-        onSelectSurfaceStyle = { viewModel?.selectSurfaceStyle(it) },
-        onSelectCornerShape = { viewModel?.selectCornerShape(it) },
-        onSelectDensity = { viewModel?.selectDensity(it) },
-        onSelectMotion = { viewModel?.selectMotion(it) },
-        onToggleHomeSection = { type, visible -> viewModel?.toggleHomeSection(type, visible) },
-        onMoveHomeSection = { from, to -> viewModel?.moveHomeSection(from, to) },
-        onExportTheme = {
-            scope.launch {
-                val exported = viewModel?.prepareThemeExport("melo-theme") ?: return@launch
-                lastExportDroppedImages = exported.droppedImagesDueToSizeCap
-                themeExporter("melo-theme", exported.json)
-            }
-        },
-        onImportTheme = themeImporter,
-        onReset = { viewModel?.resetAppearance() },
-        modifier = modifier,
-    )
+    ) {
+        AppearanceOptionsColumn(
+            state = state,
+            runtimeAccent = runtimeAccent,
+            isDarkTheme = isDarkTheme,
+            isCompact = isCompact,
+            sharedThumbBitmap = uiState.sharedBlurredThumb,
+            sidebarConfig = sidebarConfig,
+            additionalEntries = additionalEntries,
+            platformType = platformType,
+            onSelectBackgroundMode = { viewModel?.selectBackgroundMode(it) },
+            onHoverPreview = { viewModel?.setHoveredPreview(it) },
+            onPickWideImage = {
+                activePickSlot = BackgroundImageSlot.WIDE
+                imagePicker()
+            },
+            onRemoveWideImage = { viewModel?.removeCustomImage(BackgroundImageSlot.WIDE) },
+            onPickCompactImage = {
+                activePickSlot = BackgroundImageSlot.COMPACT
+                imagePicker()
+            },
+            onRemoveCompactImage = { viewModel?.removeCustomImage(BackgroundImageSlot.COMPACT) },
+            onBlurChange = { viewModel?.updateBlurPx(it) },
+            onScrimChange = { viewModel?.updateScrimAlpha(it, isCompact) },
+            onZoomChange = { viewModel?.updateImageZoom(it, isCompact) },
+            onOrbsToggle = { viewModel?.setOrbsOverBackground(it) },
+            onGradientColorsChange = { start, end -> viewModel?.setGradientColors(start, end) },
+            onSelectAccent = { viewModel?.selectAccentSource(it) },
+            onSelectSurfaceStyle = { viewModel?.selectSurfaceStyle(it) },
+            onSelectCornerShape = { viewModel?.selectCornerShape(it) },
+            onSelectDensity = { viewModel?.selectDensity(it) },
+            onSelectMotion = { viewModel?.selectMotion(it) },
+            onToggleHomeSection = { type, visible -> viewModel?.toggleHomeSection(type, visible) },
+            onMoveHomeSection = { from, to -> viewModel?.moveHomeSection(from, to) },
+            onExportTheme = {
+                scope.launch {
+                    val exported = viewModel?.prepareThemeExport("melo-theme") ?: return@launch
+                    lastExportDroppedImages = exported.droppedImagesDueToSizeCap
+                    themeExporter("melo-theme", exported.json)
+                }
+            },
+            onImportTheme = themeImporter,
+            onReset = { viewModel?.resetAppearance() },
+        )
+    }
+
+    if (showFullscreenDraft) {
+        FullscreenAppearanceDraftOverlay(
+            draftState = previewState,
+            runtimeAccent = runtimeAccent,
+            isDarkTheme = isDarkTheme,
+            isCompact = isCompact,
+            largeBitmap = uiState.largePreviewBitmap ?: uiState.sharedBlurredThumb,
+            sidebarConfig = sidebarConfig,
+            onDismiss = { showFullscreenDraft = false },
+        )
+    }
 }
 
 @Composable
 private fun AppearanceEventEffect(
     pendingEvent: AppearanceEvent?,
-    snackbar: com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState?,
+    snackbar: MeloSnackbarState?,
     onUndo: () -> Unit,
     onConsumed: () -> Unit,
 ) {
@@ -245,10 +308,15 @@ private fun AppearanceEventEffect(
 @Composable
 internal fun AppearanceOptionsColumn(
     state: AppearanceState,
+    runtimeAccent: Color?,
+    isDarkTheme: Boolean,
     isCompact: Boolean,
+    sharedThumbBitmap: ImageBitmap?,
+    sidebarConfig: MiniSidebarConfig,
     additionalEntries: List<SettingEntry>,
     platformType: PlatformType,
     onSelectBackgroundMode: (BackgroundMode) -> Unit,
+    onHoverPreview: (AppearanceState?) -> Unit,
     onPickWideImage: () -> Unit,
     onRemoveWideImage: () -> Unit,
     onPickCompactImage: () -> Unit,
@@ -258,12 +326,12 @@ internal fun AppearanceOptionsColumn(
     onZoomChange: (Float) -> Unit,
     onOrbsToggle: (Boolean) -> Unit,
     onGradientColorsChange: (Long, Long) -> Unit,
-    onSelectAccent: (com.github.adriianh.core.domain.model.AccentSource) -> Unit,
+    onSelectAccent: (AccentSource) -> Unit,
     onSelectSurfaceStyle: (SurfaceStyle) -> Unit,
     onSelectCornerShape: (CornerShape) -> Unit,
     onSelectDensity: (UiDensity) -> Unit,
-    onSelectMotion: (com.github.adriianh.core.domain.model.MotionPreference) -> Unit,
-    onToggleHomeSection: (com.github.adriianh.core.domain.model.HomeSectionType, Boolean) -> Unit,
+    onSelectMotion: (MotionPreference) -> Unit,
+    onToggleHomeSection: (HomeSectionType, Boolean) -> Unit,
     onMoveHomeSection: (Int, Int) -> Unit,
     onExportTheme: () -> Unit,
     onImportTheme: () -> Unit,
@@ -301,11 +369,15 @@ internal fun AppearanceOptionsColumn(
                 title = stringResource(Res.string.appearance_section_background),
                 hint = stringResource(Res.string.appearance_section_background_hint),
             )
-            SimpleOptionChipGroup(
-                options = BackgroundMode.entries,
-                selected = state.backgroundMode,
-                label = { it.uiLabel() },
+            BackgroundModeThumbnailGrid(
+                state = state,
+                runtimeAccent = runtimeAccent,
+                isDarkTheme = isDarkTheme,
+                isCompactLayout = isCompact,
+                sharedThumbBitmap = sharedThumbBitmap,
+                sidebarConfig = sidebarConfig,
                 onSelect = onSelectBackgroundMode,
+                onHoverPreview = onHoverPreview,
             )
         }
 
@@ -336,7 +408,6 @@ internal fun AppearanceOptionsColumn(
                 onZoomChange = onZoomChange,
                 onOrbsToggle = onOrbsToggle,
             )
-            LegibilityContrastBadge(contrastRatio = state.currentContrastRatio(isCompact))
         }
 
         AccentColorSection(
@@ -349,11 +420,14 @@ internal fun AppearanceOptionsColumn(
                 title = stringResource(Res.string.appearance_section_surface),
                 hint = stringResource(Res.string.appearance_section_surface_hint),
             )
-            SimpleOptionChipGroup(
-                options = SurfaceStyle.entries,
-                selected = state.surfaceStyle,
-                label = { it.uiLabel() },
+            SurfaceStyleThumbnailRow(
+                state = state,
+                runtimeAccent = runtimeAccent,
+                isDarkTheme = isDarkTheme,
+                sharedThumbBitmap = sharedThumbBitmap,
+                sidebarConfig = sidebarConfig,
                 onSelect = onSelectSurfaceStyle,
+                onHoverPreview = onHoverPreview,
             )
         }
 
@@ -362,11 +436,14 @@ internal fun AppearanceOptionsColumn(
                 title = stringResource(Res.string.appearance_section_shape),
                 hint = stringResource(Res.string.appearance_section_shape_hint),
             )
-            SimpleOptionChipGroup(
-                options = CornerShape.entries,
-                selected = state.cornerShape,
-                label = { "${it.uiLabel()} · ${it.cardRadiusDp} dp" },
+            CornerShapeThumbnailRow(
+                state = state,
+                runtimeAccent = runtimeAccent,
+                isDarkTheme = isDarkTheme,
+                sharedThumbBitmap = sharedThumbBitmap,
+                sidebarConfig = sidebarConfig,
                 onSelect = onSelectCornerShape,
+                onHoverPreview = onHoverPreview,
             )
         }
 
@@ -375,11 +452,14 @@ internal fun AppearanceOptionsColumn(
                 title = stringResource(Res.string.appearance_section_density),
                 hint = stringResource(Res.string.appearance_section_density_hint),
             )
-            SimpleOptionChipGroup(
-                options = UiDensity.entries,
-                selected = state.density,
-                label = { it.uiLabel() },
+            DensityThumbnailRow(
+                state = state,
+                runtimeAccent = runtimeAccent,
+                isDarkTheme = isDarkTheme,
+                sharedThumbBitmap = sharedThumbBitmap,
+                sidebarConfig = sidebarConfig,
                 onSelect = onSelectDensity,
+                onHoverPreview = onHoverPreview,
             )
         }
 
@@ -414,61 +494,6 @@ internal fun AppearanceOptionsColumn(
             }
         if (sidebarAndExtra.isNotEmpty()) {
             SettingsEntriesSections(entries = sidebarAndExtra)
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T> SimpleOptionChipGroup(
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
-    ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            val text = label(option)
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) primary.copy(alpha = 0.16f) else MeloColors.surface2.copy(alpha = 0.6f),
-                border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) primary else MeloColors.border),
-                modifier =
-                    Modifier
-                        .heightIn(min = 44.dp)
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.RadioButton,
-                            onClick = { onSelect(option) },
-                        ),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Text(
-                        text = text,
-                        style = MeloType.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) primary else MeloColors.textPrimary,
-                    )
-                }
-            }
         }
     }
 }
