@@ -161,7 +161,7 @@ fun App(
     val windowSizeClass = rememberMeloWindowSizeClass()
     val appState = rememberAppState()
     val appearanceState =
-        if (appState.showSettingsSheet) {
+        if (appState.showSettingsSheet && appearanceUiState.isPeekingApp) {
             appearanceUiState.activePreviewState
         } else {
             settings.resolvedAppearance()
