@@ -1703,6 +1703,9 @@
     <string name="appearance_accent_auto">Auto (carátula)</string>
     <string name="appearance_accent_custom">Color personalizado</string>
     <string name="appearance_accent_custom_title">Elegir color de acento</string>
+    <string name="appearance_accent_hue_label">Matiz</string>
+    <string name="appearance_accent_tone_vibrant">Vibrante</string>
+    <string name="appearance_accent_tone_soft">Suave</string>
     <string name="appearance_section_surface">Estilo de superficie</string>
     <string name="appearance_section_surface_hint">Tarjetas y barras</string>
     <string name="appearance_surface_glass">Vidrio</string>

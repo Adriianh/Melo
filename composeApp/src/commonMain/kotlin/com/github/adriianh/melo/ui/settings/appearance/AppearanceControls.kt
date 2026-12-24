@@ -8,10 +8,20 @@
 
 package com.github.adriianh.melo.ui.settings.appearance
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +30,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +41,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Check
@@ -42,7 +54,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +66,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,8 +76,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -96,7 +112,9 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.appearance_a11y_option_selected
 import com.github.adriianh.melo.resources.appearance_accent_auto
 import com.github.adriianh.melo.resources.appearance_accent_custom
-import com.github.adriianh.melo.resources.appearance_accent_custom_title
+import com.github.adriianh.melo.resources.appearance_accent_hue_label
+import com.github.adriianh.melo.resources.appearance_accent_tone_soft
+import com.github.adriianh.melo.resources.appearance_accent_tone_vibrant
 import com.github.adriianh.melo.resources.appearance_bg_blurred_cover
 import com.github.adriianh.melo.resources.appearance_bg_dynamic
 import com.github.adriianh.melo.resources.appearance_bg_fixed_gradient
@@ -144,10 +162,11 @@ import com.github.adriianh.melo.resources.appearance_surface_solid
 import com.github.adriianh.melo.resources.appearance_theme_export
 import com.github.adriianh.melo.resources.appearance_theme_import
 import com.github.adriianh.melo.resources.appearance_zoom_label
-import com.github.adriianh.melo.resources.common_action_cancel
-import com.github.adriianh.melo.resources.stats_date_picker_apply
+import com.github.adriianh.melo.resources.share_custom_color_hex_placeholder
+import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.theme.LocalMeloDensity
 import com.github.adriianh.melo.ui.components.controls.SegmentedControl
+import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.ui.settings.SettingsRowDivider
 import com.github.adriianh.melo.ui.settings.SettingsSection
 import com.github.adriianh.melo.util.ColorUtils
@@ -652,6 +671,17 @@ internal fun FixedGradientSelector(
     }
 }
 
+private val AccentRainbowStops =
+    listOf(
+        Color(0xFFFF4D4D),
+        Color(0xFFFFD84D),
+        Color(0xFF4DFF88),
+        Color(0xFF4DD2FF),
+        Color(0xFF8C4DFF),
+        Color(0xFFFF4DB8),
+        Color(0xFFFF4D4D),
+    )
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AccentColorSection(
@@ -659,9 +689,22 @@ internal fun AccentColorSection(
     onSelectAccent: (AccentSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showCustomDialog by remember { mutableStateOf(false) }
+    val isCustomActive =
+        accentSource is AccentSource.FixedColor && accentSource.argb !in PRESET_ACCENT_SWATCHES
+    var isCustomExpanded by remember { mutableStateOf(isCustomActive) }
+    val reduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LaunchedEffect(isCustomActive) {
+        if (isCustomActive) isCustomExpanded = true
+    }
+
+    val activeFixedArgb =
+        when (accentSource) {
+            is AccentSource.FixedColor -> accentSource.argb
+            AccentSource.AutoFromCover -> MaterialTheme.colorScheme.primary.toOpaqueAccentArgb()
+        }
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(Res.string.appearance_section_accent_hint),
             style = MeloType.labelSmall,
@@ -674,14 +717,20 @@ internal fun AccentColorSection(
         ) {
             AutoAccentCircle(
                 isSelected = accentSource is AccentSource.AutoFromCover,
-                onSelect = { onSelectAccent(AccentSource.AutoFromCover) },
+                onSelect = {
+                    isCustomExpanded = false
+                    onSelectAccent(AccentSource.AutoFromCover)
+                },
             )
             PRESET_ACCENT_SWATCHES.forEachIndexed { idx, argb ->
                 PresetAccentCircle(
                     index = idx,
                     argb = argb,
                     isSelected = accentSource is AccentSource.FixedColor && accentSource.argb == argb,
-                    onSelect = { onSelectAccent(AccentSource.FixedColor(argb)) },
+                    onSelect = {
+                        isCustomExpanded = false
+                        onSelectAccent(AccentSource.FixedColor(argb))
+                    },
                 )
             }
             val customColor =
@@ -690,26 +739,21 @@ internal fun AccentColorSection(
                     ?.let { Color(it.argb) }
             CustomAccentCircle(
                 customColor = customColor,
-                onClick = { showCustomDialog = true },
+                isExpanded = isCustomExpanded,
+                onClick = { isCustomExpanded = !isCustomExpanded },
             )
         }
-    }
 
-    if (showCustomDialog) {
-        val initialHue =
-            if (accentSource is AccentSource.FixedColor) {
-                ColorUtils.rgbToHsl(Color(accentSource.argb))[0]
-            } else {
-                160f
-            }
-        CustomAccentColorDialog(
-            initialHue = initialHue,
-            onConfirm = { argb ->
-                showCustomDialog = false
-                onSelectAccent(AccentSource.FixedColor(argb))
-            },
-            onDismiss = { showCustomDialog = false },
-        )
+        AnimatedVisibility(
+            visible = isCustomExpanded,
+            enter = if (reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
+            exit = if (reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut(),
+        ) {
+            InlineCustomAccentPicker(
+                selectedArgb = activeFixedArgb,
+                onSelectArgb = { argb -> onSelectAccent(AccentSource.FixedColor(argb)) },
+            )
+        }
     }
 }
 
@@ -723,26 +767,17 @@ private fun AutoAccentCircle(
     val autoLabel = stringResource(Res.string.appearance_accent_auto)
     val autoA11y =
         if (isSelected) stringResource(Res.string.appearance_a11y_option_selected, autoLabel) else autoLabel
+    val ringColor = if (isSelected) Color.White else MeloColors.borderStrong
     Box(
         modifier =
             Modifier
                 .size(minTouch)
                 .clip(CircleShape)
-                .background(
-                    Brush.sweepGradient(
-                        listOf(
-                            Color(0xFF39D98A),
-                            Color(0xFF66C7F4),
-                            Color(0xFFB388FF),
-                            Color(0xFFFF7AA2),
-                            Color(0xFF39D98A),
-                        ),
-                    ),
-                ).border(
-                    width = if (isSelected) 2.5.dp else 1.dp,
-                    color = if (isSelected) Color.White else MeloColors.border,
-                    shape = CircleShape,
-                ).semantics { contentDescription = autoA11y }
+                .border(width = if (isSelected) 2.dp else 1.dp, color = ringColor, shape = CircleShape)
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(Brush.sweepGradient(AccentRainbowStops))
+                .semantics { contentDescription = autoA11y }
                 .selectable(
                     selected = isSelected,
                     role = Role.RadioButton,
@@ -751,14 +786,14 @@ private fun AutoAccentCircle(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier.size(30.dp).clip(CircleShape).background(MeloColors.surface0),
+            modifier = Modifier.size(26.dp).clip(CircleShape).background(MeloColors.surface0),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Default.Album,
                 contentDescription = null,
                 tint = if (isSelected) primary else MeloColors.textPrimary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -772,6 +807,7 @@ private fun PresetAccentCircle(
     onSelect: () -> Unit,
 ) {
     val minTouch = LocalMeloDensity.current.minTouchTarget
+    val swatchColor = Color(argb)
     val swatchLabel = "Color ${index + 1}"
     val a11y =
         if (isSelected) {
@@ -779,17 +815,18 @@ private fun PresetAccentCircle(
         } else {
             swatchLabel
         }
+    val ringColor = if (isSelected) Color.White else MeloColors.border
+    val checkTint = if (ColorUtils.contrastRatio(Color.White, swatchColor) >= 3f) Color.White else Color.Black
     Box(
         modifier =
             Modifier
                 .size(minTouch)
                 .clip(CircleShape)
-                .background(Color(argb))
-                .border(
-                    width = if (isSelected) 2.5.dp else 1.dp,
-                    color = if (isSelected) Color.White else Color.Transparent,
-                    shape = CircleShape,
-                ).semantics { contentDescription = a11y }
+                .border(width = if (isSelected) 2.dp else 1.dp, color = ringColor, shape = CircleShape)
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(swatchColor)
+                .semantics { contentDescription = a11y }
                 .selectable(
                     selected = isSelected,
                     role = Role.RadioButton,
@@ -801,8 +838,8 @@ private fun PresetAccentCircle(
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                tint = Color.Black,
-                modifier = Modifier.size(20.dp),
+                tint = checkTint,
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -811,80 +848,300 @@ private fun PresetAccentCircle(
 @Composable
 private fun CustomAccentCircle(
     customColor: Color?,
+    isExpanded: Boolean,
     onClick: () -> Unit,
 ) {
     val minTouch = LocalMeloDensity.current.minTouchTarget
-    val isCustomSelected = customColor != null
+    val isHighlighted = customColor != null || isExpanded
+    val ringColor = if (isHighlighted) Color.White else MeloColors.borderStrong
+    val iconTint =
+        if (customColor != null) {
+            if (ColorUtils.contrastRatio(Color.White, customColor) >= 3f) Color.White else Color.Black
+        } else {
+            Color.White
+        }
+
     Box(
         modifier =
             Modifier
                 .size(minTouch)
                 .clip(CircleShape)
-                .background(customColor ?: MeloColors.surface2)
-                .border(
-                    width = if (isCustomSelected) 2.5.dp else 1.dp,
-                    color = if (isCustomSelected) Color.White else MeloColors.borderStrong,
-                    shape = CircleShape,
+                .border(width = if (isHighlighted) 2.dp else 1.dp, color = ringColor, shape = CircleShape)
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(
+                    brush =
+                        if (customColor != null) {
+                            SolidColor(customColor)
+                        } else {
+                            Brush.sweepGradient(AccentRainbowStops)
+                        },
                 ).clickable(
                     role = Role.Button,
                     onClick = onClick,
                 ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Default.Colorize,
-            contentDescription = stringResource(Res.string.appearance_accent_custom),
-            tint = if (isCustomSelected) Color.Black else MeloColors.textPrimary,
-            modifier = Modifier.size(18.dp),
-        )
+        Box(
+            modifier =
+                Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (customColor != null) Color.Transparent else Color.Black.copy(alpha = 0.42f),
+                    ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Colorize,
+                contentDescription = stringResource(Res.string.appearance_accent_custom),
+                tint = iconTint,
+                modifier = Modifier.size(15.dp),
+            )
+        }
     }
 }
 
 @Composable
-private fun CustomAccentColorDialog(
-    initialHue: Float,
-    onConfirm: (Long) -> Unit,
-    onDismiss: () -> Unit,
+private fun InlineCustomAccentPicker(
+    selectedArgb: Long,
+    onSelectArgb: (Long) -> Unit,
 ) {
-    var hue by remember { mutableFloatStateOf(initialHue) }
-    val previewColor = remember(hue) { ColorUtils.hslToRgb(hue, 0.80f, 0.62f) }
+    val selectedColor = remember(selectedArgb) { Color(selectedArgb) }
+    val hsl = remember(selectedArgb) { ColorUtils.rgbToHsl(selectedColor) }
+    val isSoftTone = hsl[2] >= 0.67f
+    var hexText by remember { mutableStateOf(formatAccentHex(selectedArgb)) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.appearance_accent_custom_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(previewColor),
+    LaunchedEffect(selectedArgb) {
+        val canonical = formatAccentHex(selectedArgb)
+        if (parseAccentHex(hexText) != selectedArgb) {
+            hexText = canonical
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MeloColors.surface2.copy(alpha = 0.52f),
+        border = BorderStroke(1.dp, MeloColors.border),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.appearance_accent_custom),
+                style = MeloType.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MeloColors.textSecondary,
+            )
+
+            AccentHueRainbowSlider(
+                hue = hsl[0],
+                thumbColor = selectedColor,
+                onHueChange = { newHue ->
+                    val targetSat = if (isSoftTone) 0.66f else 0.88f
+                    val targetLightness = if (isSoftTone) 0.74f else 0.58f
+                    val nextColor =
+                        ColorUtils.hslToRgb(
+                            hue = newHue,
+                            saturation = targetSat,
+                            lightness = targetLightness,
+                        )
+                    onSelectArgb(nextColor.toOpaqueAccentArgb())
+                },
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AccentHexColorField(
+                    value = hexText,
+                    previewColor = selectedColor,
+                    onValueChange = { raw ->
+                        val sanitized = sanitizeAccentHexInput(raw)
+                        hexText = sanitized
+                        parseAccentHex(sanitized)?.let(onSelectArgb)
+                    },
                 )
-                Slider(
-                    value = hue,
-                    onValueChange = { hue = it },
-                    valueRange = 0f..360f,
-                    modifier =
-                        Modifier.fillMaxWidth().semantics {
-                            stateDescription = "${hue.roundToInt()}°"
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AccentTonePill(
+                        label = stringResource(Res.string.appearance_accent_tone_vibrant),
+                        selected = !isSoftTone,
+                        onClick = {
+                            val next = ColorUtils.hslToRgb(hue = hsl[0], saturation = 0.88f, lightness = 0.58f)
+                            onSelectArgb(next.toOpaqueAccentArgb())
                         },
+                    )
+                    AccentTonePill(
+                        label = stringResource(Res.string.appearance_accent_tone_soft),
+                        selected = isSoftTone,
+                        onClick = {
+                            val next = ColorUtils.hslToRgb(hue = hsl[0], saturation = 0.66f, lightness = 0.74f)
+                            onSelectArgb(next.toOpaqueAccentArgb())
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccentHueRainbowSlider(
+    hue: Float,
+    thumbColor: Color,
+    onHueChange: (Float) -> Unit,
+) {
+    var trackWidthPx by remember { mutableFloatStateOf(1f) }
+    val latestOnHueChange by rememberUpdatedState(onHueChange)
+    val normalized = ((hue % 360f) + 360f) % 360f / 360f
+    val hueLabel = stringResource(Res.string.appearance_accent_hue_label)
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+                .semantics {
+                    contentDescription = hueLabel
+                    stateDescription = "${hue.roundToInt()}°"
+                }.pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        val frac = (offset.x / trackWidthPx).coerceIn(0f, 1f)
+                        latestOnHueChange(frac * 360f)
+                    }
+                }.pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, _ ->
+                        change.consume()
+                        val frac = (change.position.x / trackWidthPx).coerceIn(0f, 1f)
+                        latestOnHueChange(frac * 360f)
+                    }
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val barH = 12.dp.toPx()
+            val barTop = (size.height - barH) / 2f
+            drawRoundRect(
+                brush = Brush.horizontalGradient(AccentRainbowStops),
+                topLeft = Offset(0f, barTop),
+                size = Size(size.width, barH),
+                cornerRadius = CornerRadius(barH / 2f, barH / 2f),
+            )
+            val thumbR = 11.dp.toPx()
+            val cx = (normalized * size.width).coerceIn(thumbR, size.width - thumbR)
+            drawCircle(color = Color.White, radius = thumbR, center = Offset(cx, size.height / 2f))
+            drawCircle(color = thumbColor, radius = thumbR - 2.5.dp.toPx(), center = Offset(cx, size.height / 2f))
+        }
+    }
+}
+
+@Composable
+private fun AccentHexColorField(
+    value: String,
+    previewColor: Color,
+    onValueChange: (String) -> Unit,
+) {
+    val isValid = parseAccentHex(value) != null
+    val primary = MaterialTheme.colorScheme.primary
+    val borderColor = if (isValid) MeloColors.borderStrong else MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
+
+    Row(
+        modifier =
+            Modifier
+                .width(124.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MeloColors.surface0.copy(alpha = 0.6f))
+                .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(previewColor)
+                    .border(1.dp, MeloColors.borderStrong, CircleShape),
+        )
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) {
+                Text(
+                    text = stringResource(Res.string.share_custom_color_hex_placeholder),
+                    style = MeloType.labelMedium.copy(fontSize = 12.sp),
+                    color = MeloColors.textMuted,
                 )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(previewColor.toArgb().toLong() and 0xFFFFFFFFL) }) {
-                Text(stringResource(Res.string.stats_date_picker_apply))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.common_action_cancel))
-            }
-        },
-    )
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle =
+                    MeloType.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MeloColors.textPrimary,
+                    ),
+                cursorBrush = SolidColor(primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
+
+@Composable
+private fun AccentTonePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Surface(
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable(onClick = onClick),
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) primary.copy(alpha = 0.18f) else MeloColors.surface0.copy(alpha = 0.5f),
+        border =
+            BorderStroke(
+                1.dp,
+                if (selected) primary.copy(alpha = 0.55f) else MeloColors.border,
+            ),
+    ) {
+        Text(
+            text = label,
+            style = MeloType.labelSmall.copy(fontSize = 11.5.sp),
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) primary else MeloColors.textSecondary,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+        )
+    }
+}
+
+private fun formatAccentHex(argb: Long): String {
+    val rgb = (argb and 0xFFFFFFL).toInt()
+    return "#${rgb.toString(16).uppercase().padStart(6, '0')}"
+}
+
+private fun parseAccentHex(raw: String): Long? {
+    val hex = raw.removePrefix("#").trim()
+    val rgb = if (hex.length == 6) hex.toLongOrNull(16) else null
+    return rgb?.let { 0xFF000000L or it }
+}
+
+private fun sanitizeAccentHexInput(raw: String): String {
+    val body = raw.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(6)
+    return if (raw.isEmpty()) "" else "#$body"
+}
+
+private fun Color.toOpaqueAccentArgb(): Long = 0xFF000000L or (toArgb().toLong() and 0xFFFFFFL)
 
 @Composable
 internal fun MotionPreferenceSection(

@@ -1703,6 +1703,9 @@
     <string name="appearance_accent_auto">Auto (cover art)</string>
     <string name="appearance_accent_custom">Custom color</string>
     <string name="appearance_accent_custom_title">Choose accent color</string>
+    <string name="appearance_accent_hue_label">Hue</string>
+    <string name="appearance_accent_tone_vibrant">Vibrant</string>
+    <string name="appearance_accent_tone_soft">Soft</string>
     <string name="appearance_section_surface">Surface style</string>
     <string name="appearance_section_surface_hint">Cards and bars</string>
     <string name="appearance_surface_glass">Glass</string>
