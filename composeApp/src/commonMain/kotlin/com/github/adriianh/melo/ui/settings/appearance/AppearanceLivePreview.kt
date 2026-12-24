@@ -81,10 +81,10 @@ internal fun AppearanceLivePreview(
     val cropHintLabel = stringResource(Res.string.appearance_image_crop_hint)
 
     if (isCompact) {
-        Row(
+        Column(
             modifier = modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AppearanceLivePreviewFrame(
                 previewState = previewState,
@@ -97,30 +97,25 @@ internal fun AppearanceLivePreview(
                 canDragCrop = canDragCrop,
                 showOverlayHint = false,
                 onCropChange = onCropChange,
-                modifier = Modifier.width(88.dp).height(152.dp),
+                modifier = Modifier.width(96.dp).height(166.dp),
             )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
-                if (canDragCrop) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.OpenWith,
-                            contentDescription = null,
-                            tint = MeloColors.textSecondary,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            text = cropHintLabel,
-                            style = MeloType.labelSmall,
-                            color = MeloColors.textSecondary,
-                        )
-                    }
+            LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
+            if (canDragCrop) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenWith,
+                        contentDescription = null,
+                        tint = MeloColors.textSecondary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = cropHintLabel,
+                        style = MeloType.labelSmall,
+                        color = MeloColors.textSecondary,
+                    )
                 }
             }
         }
