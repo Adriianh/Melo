@@ -60,7 +60,7 @@ import com.github.adriianh.melo.ui.components.drag.TrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDragGhostOverlay
 import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSplashScreen
-import com.github.adriianh.melo.ui.components.layout.AmbientCanvas
+import com.github.adriianh.melo.ui.components.layout.BackgroundLayerHost
 import com.github.adriianh.melo.ui.dock.DockInsetsHolder
 import com.github.adriianh.melo.ui.dock.LocalAppAccent
 import com.github.adriianh.melo.ui.dock.LocalDockInsets
@@ -127,6 +127,13 @@ fun App(
             .map { it.currentTrack != null }
             .distinctUntilChanged()
     }.collectAsState(initial = playerViewModel.playbackState.value.currentTrack != null)
+    val initialTrack = playerViewModel.playbackState.value.currentTrack
+    val initialArtworkUrl = initialTrack?.artworkUrl
+    val currentArtworkUrl by remember(playerViewModel) {
+        playerViewModel.playbackState
+            .map { it.currentTrack?.artworkUrl }
+            .distinctUntilChanged()
+    }.collectAsState(initial = initialArtworkUrl)
     val isPlaying by remember(playerViewModel) {
         playerViewModel.playbackState
             .map { it.isPlaying }
@@ -325,11 +332,13 @@ fun App(
                 LocalAppAccent provides themeAccent,
                 LocalOnOpenShare provides shareViewModel::open,
             ) {
-                AmbientCanvas(
+                BackgroundLayerHost(
                     accentColor = finalAccent,
                     modifier = Modifier.fillMaxSize(),
+                    appearance = appearanceState,
+                    artworkUrl = currentArtworkUrl,
                     enabled = appState.isAmbientCanvasEnabled,
-                    animate = settings.ambientMotion && isPlaying,
+                    animateOrbs = settings.ambientMotion && isPlaying,
                 ) {
                     var localSidebarToggleTick by remember { mutableIntStateOf(0) }
                     val likedMusicLabel = stringResource(Res.string.sidebar_liked_music)
