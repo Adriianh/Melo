@@ -1,9 +1,29 @@
-@file:Suppress("FunctionNaming", "LongParameterList", "MagicNumber", "ktlint:standard:function-naming")
+@file:Suppress(
+    "FunctionNaming",
+    "LongMethod",
+    "LongParameterList",
+    "MagicNumber",
+    "ktlint:standard:function-naming",
+)
 
 package com.github.adriianh.melo.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,13 +35,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -34,14 +59,14 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.github.adriianh.core.domain.model.AccountProfile
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.update.UpdateState
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.settings_title
+import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.i18n.UiText
+import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.stringResource
@@ -61,6 +86,7 @@ internal fun SettingsModal(
     profilesError: UiText?,
     actions: SettingsActions,
     onDismiss: () -> Unit,
+    visible: Boolean = true,
     initialCategory: SettingsCategory? = null,
     highlightedSettingId: String? = null,
 ) {
@@ -92,6 +118,7 @@ internal fun SettingsModal(
             profilesError = profilesError,
             actions = actions,
             onDismiss = onDismiss,
+            visible = visible,
             dialogHeight = dialogHeight,
             initialCategory = initialCategory,
             selectedCategoryName = selectedCategoryName,
@@ -113,6 +140,7 @@ internal fun SettingsModal(
             profilesError = profilesError,
             actions = actions,
             onDismiss = onDismiss,
+            visible = visible,
             initialCategory = initialCategory,
             selectedCategoryName = selectedCategoryName,
             onSelectedCategoryChange = { selectedCategoryName = it },
@@ -136,6 +164,7 @@ internal fun SettingsFullScreenSurface(
     profilesError: UiText?,
     actions: SettingsActions,
     onDismiss: () -> Unit,
+    visible: Boolean = true,
     initialCategory: SettingsCategory? = null,
     selectedCategoryName: String? = null,
     onSelectedCategoryChange: ((String?) -> Unit)? = null,
@@ -147,44 +176,66 @@ internal fun SettingsFullScreenSurface(
     highlightedSettingId: String? = null,
 ) {
     val settingsTitle = stringResource(Res.string.settings_title)
-    Surface(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MeloColors.surface1)
-                .pointerInput(Unit) {}
-                .semantics { paneTitle = settingsTitle },
-        color = MeloColors.surface1,
+    val reduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
+    AnimatedVisibility(
+        visible = visible,
+        enter =
+            if (reduceMotion) {
+                EnterTransition.None
+            } else {
+                slideInVertically(
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                ) { it / 6 } + fadeIn(tween(220))
+            },
+        exit =
+            if (reduceMotion) {
+                ExitTransition.None
+            } else {
+                slideOutVertically(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                ) { it / 6 } + fadeOut(tween(180))
+            },
+        modifier = Modifier.fillMaxSize(),
     ) {
-        Box(
+        Surface(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .imePadding(),
+                    .background(MeloColors.surface1)
+                    .pointerInput(Unit) {}
+                    .semantics { paneTitle = settingsTitle },
+            color = MeloColors.surface1,
         ) {
-            SettingsContent(
-                settings = settings,
-                isLoggedIn = isLoggedIn,
-                profiles = profiles,
-                activePageId = activePageId,
-                isLoadingProfiles = isLoadingProfiles,
-                isSwitchingProfile = isSwitchingProfile,
-                profilesError = profilesError,
-                actions = actions,
-                modifier = Modifier.fillMaxSize(),
-                initialCategory = initialCategory,
-                selectedCategoryName = selectedCategoryName,
-                onSelectedCategoryChange = onSelectedCategoryChange,
-                searchQuery = searchQuery,
-                onSearchQueryChange = onSearchQueryChange,
-                isCompactSearchOpen = isCompactSearchOpen,
-                onCompactSearchOpenChange = onCompactSearchOpenChange,
-                onClose = onDismiss,
-                updateState = updateState,
-                highlightedSettingId = highlightedSettingId,
-            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .imePadding(),
+            ) {
+                SettingsContent(
+                    settings = settings,
+                    isLoggedIn = isLoggedIn,
+                    profiles = profiles,
+                    activePageId = activePageId,
+                    isLoadingProfiles = isLoadingProfiles,
+                    isSwitchingProfile = isSwitchingProfile,
+                    profilesError = profilesError,
+                    actions = actions,
+                    modifier = Modifier.fillMaxSize(),
+                    initialCategory = initialCategory,
+                    selectedCategoryName = selectedCategoryName,
+                    onSelectedCategoryChange = onSelectedCategoryChange,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = onSearchQueryChange,
+                    isCompactSearchOpen = isCompactSearchOpen,
+                    onCompactSearchOpenChange = onCompactSearchOpenChange,
+                    onClose = onDismiss,
+                    updateState = updateState,
+                    highlightedSettingId = highlightedSettingId,
+                )
+            }
         }
     }
 }
@@ -200,6 +251,7 @@ internal fun SettingsDialog(
     profilesError: UiText?,
     actions: SettingsActions,
     onDismiss: () -> Unit,
+    visible: Boolean = true,
     dialogHeight: Dp = MODAL_DIALOG_MAX_HEIGHT,
     initialCategory: SettingsCategory? = null,
     selectedCategoryName: String? = null,
@@ -210,36 +262,96 @@ internal fun SettingsDialog(
     onCompactSearchOpenChange: ((Boolean) -> Unit)? = null,
     highlightedSettingId: String? = null,
 ) {
-    Dialog(
-        onDismissRequest = {
-            if (!searchQuery.isNullOrEmpty() && onSearchQueryChange != null) {
-                onSearchQueryChange("")
-            } else {
-                onDismiss()
-            }
-        },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    val reduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
+    val dismissAction = {
+        if (!searchQuery.isNullOrEmpty() && onSearchQueryChange != null) {
+            onSearchQueryChange("")
+        } else {
+            onDismiss()
+        }
+    }
+    val focusRequester = remember { FocusRequester() }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reduceMotion) EnterTransition.None else fadeIn(tween(220, easing = FastOutSlowInEasing)),
+        exit = if (reduceMotion) ExitTransition.None else fadeOut(tween(200, easing = FastOutSlowInEasing)),
+        modifier = Modifier.fillMaxSize(),
     ) {
-        SettingsDialogSurface(
-            settings = settings,
-            isLoggedIn = isLoggedIn,
-            profiles = profiles,
-            activePageId = activePageId,
-            isLoadingProfiles = isLoadingProfiles,
-            isSwitchingProfile = isSwitchingProfile,
-            profilesError = profilesError,
-            actions = actions,
-            onDismiss = onDismiss,
-            dialogHeight = dialogHeight,
-            initialCategory = initialCategory,
-            selectedCategoryName = selectedCategoryName,
-            onSelectedCategoryChange = onSelectedCategoryChange,
-            searchQuery = searchQuery,
-            onSearchQueryChange = onSearchQueryChange,
-            isCompactSearchOpen = isCompactSearchOpen,
-            onCompactSearchOpenChange = onCompactSearchOpenChange,
-            highlightedSettingId = highlightedSettingId,
-        )
+        LaunchedEffect(Unit) {
+            runCatching { focusRequester.requestFocus() }
+        }
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                            dismissAction()
+                            true
+                        } else {
+                            false
+                        }
+                    }.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = dismissAction,
+                    ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .animateEnterExit(
+                            enter =
+                                if (reduceMotion) {
+                                    EnterTransition.None
+                                } else {
+                                    scaleIn(
+                                        initialScale = 0.95f,
+                                        animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                    )
+                                },
+                            exit =
+                                if (reduceMotion) {
+                                    ExitTransition.None
+                                } else {
+                                    scaleOut(
+                                        targetScale = 0.95f,
+                                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                                    )
+                                },
+                        ).clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+            ) {
+                SettingsDialogSurface(
+                    settings = settings,
+                    isLoggedIn = isLoggedIn,
+                    profiles = profiles,
+                    activePageId = activePageId,
+                    isLoadingProfiles = isLoadingProfiles,
+                    isSwitchingProfile = isSwitchingProfile,
+                    profilesError = profilesError,
+                    actions = actions,
+                    onDismiss = onDismiss,
+                    dialogHeight = dialogHeight,
+                    initialCategory = initialCategory,
+                    selectedCategoryName = selectedCategoryName,
+                    onSelectedCategoryChange = onSelectedCategoryChange,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = onSearchQueryChange,
+                    isCompactSearchOpen = isCompactSearchOpen,
+                    onCompactSearchOpenChange = onCompactSearchOpenChange,
+                    highlightedSettingId = highlightedSettingId,
+                )
+            }
+        }
     }
 }
 

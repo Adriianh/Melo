@@ -2,8 +2,10 @@
 
 package com.github.adriianh.melo.ui.components.layout
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -73,60 +75,101 @@ fun BackgroundLayerHost(
     val systemReduceMotion = rememberPrefersReducedMotion()
     val effectiveReduceMotion = appearance.isReducedMotion || systemReduceMotion
     val allowAnimation = animateOrbs && !effectiveReduceMotion
-
-    if (appearance.backgroundMode == BackgroundMode.DYNAMIC) {
-        AmbientCanvas(
-            accentColor = accentColor,
-            modifier = modifier,
-            enabled = enabled,
-            animate = allowAnimation,
-            content = content,
-        )
-        return
-    }
-
-    val meloColors = LocalMeloColors.current
-    val isDark = meloColors.isDark
     val isCompact = isCompactOverride ?: rememberMeloWindowSizeClass().isCompact
     val activeImage = appearance.activeBackgroundImage(isCompact)
     val guardedScrim = appearance.effectiveGuardedScrimAlpha(isCompact)
     val isWindowVisible = LocalWindowActivity.current.isVisible
     val shouldAnimateOrbs = allowAnimation && isWindowVisible && appearance.orbsOverBackground
+    val instantTransition = effectiveReduceMotion || isThumbnail
 
     val animatedAccent by animateColorAsState(
         targetValue = accentColor,
-        animationSpec = if (effectiveReduceMotion) snap() else tween(850, easing = FastOutSlowInEasing),
+        animationSpec = if (instantTransition) snap() else tween(850, easing = FastOutSlowInEasing),
         label = "BackgroundLayerAccent",
     )
+    val animatedScrim by animateFloatAsState(
+        targetValue = guardedScrim,
+        animationSpec = if (instantTransition) snap() else tween(280, easing = FastOutSlowInEasing),
+        label = "BackgroundLayerScrim",
+    )
 
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .clipToBounds(),
+    ) {
+        Crossfade(
+            targetState = appearance.backgroundMode,
+            animationSpec = if (instantTransition) snap() else tween(360, easing = FastOutSlowInEasing),
+            modifier = Modifier.fillMaxSize(),
+            label = "BackgroundModeCrossfade",
+        ) { mode ->
+            if (mode == BackgroundMode.DYNAMIC) {
+                AmbientCanvas(
+                    accentColor = accentColor,
+                    modifier = Modifier.fillMaxSize(),
+                    enabled = enabled,
+                    animate = allowAnimation,
+                ) {}
+            } else {
+                NonDynamicBackgroundLayer(
+                    mode = mode,
+                    appearance = appearance,
+                    activeImage = activeImage,
+                    artworkUrl = artworkUrl,
+                    preloadedBitmap = preloadedBitmap,
+                    animatedAccent = animatedAccent,
+                    animatedScrim = animatedScrim,
+                    enabled = enabled,
+                    shouldAnimateOrbs = shouldAnimateOrbs,
+                    isThumbnail = isThumbnail,
+                )
+            }
+        }
+
+        content()
+    }
+}
+
+@Composable
+private fun NonDynamicBackgroundLayer(
+    mode: BackgroundMode,
+    appearance: AppearanceState,
+    activeImage: BackgroundImageConfig,
+    artworkUrl: String?,
+    preloadedBitmap: ImageBitmap?,
+    animatedAccent: Color,
+    animatedScrim: Float,
+    enabled: Boolean,
+    shouldAnimateOrbs: Boolean,
+    isThumbnail: Boolean,
+) {
+    val meloColors = LocalMeloColors.current
     val resolvedBitmap =
         rememberBackgroundBitmap(
+            mode = mode,
             appearance = appearance,
             activeImage = activeImage,
             artworkUrl = artworkUrl,
             preloadedBitmap = preloadedBitmap,
             isThumbnail = isThumbnail,
         )
+    val baseSurface = if (mode == BackgroundMode.SOLID_AMOLED) Color.Black else meloColors.surface0
 
     Box(
         modifier =
-            modifier
+            Modifier
                 .fillMaxSize()
-                .clipToBounds()
-                .background(
-                    if (appearance.backgroundMode == BackgroundMode.SOLID_AMOLED) {
-                        Color.Black
-                    } else {
-                        meloColors.surface0
-                    },
-                ),
+                .background(baseSurface),
     ) {
-        if (enabled && appearance.backgroundMode != BackgroundMode.SOLID_AMOLED) {
+        if (enabled && mode != BackgroundMode.SOLID_AMOLED) {
             BackgroundBaseLayer(
+                mode = mode,
                 appearance = appearance,
                 activeImage = activeImage,
                 bitmap = resolvedBitmap,
-                guardedScrim = guardedScrim,
+                guardedScrim = animatedScrim,
                 isThumbnail = isThumbnail,
             )
 
@@ -135,7 +178,7 @@ fun BackgroundLayerHost(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = guardedScrim)),
+                        .background(Color.Black.copy(alpha = animatedScrim)),
             )
 
             // Layer 4: Subtle 8% accent tint radial wash
@@ -155,19 +198,18 @@ fun BackgroundLayerHost(
                             .fillMaxSize()
                             .ambientOrbsOverlay(
                                 animatedAccent = animatedAccent,
-                                isDark = isDark,
+                                isDark = meloColors.isDark,
                                 elapsedSeconds = if (shouldAnimateOrbs) sharedTime else null,
                             ),
                 )
             }
         }
-
-        content()
     }
 }
 
 @Composable
 private fun rememberBackgroundBitmap(
+    mode: BackgroundMode,
     appearance: AppearanceState,
     activeImage: BackgroundImageConfig,
     artworkUrl: String?,
@@ -178,7 +220,7 @@ private fun rememberBackgroundBitmap(
     val blurBucket = appearance.effectiveBlurPx.roundToInt().toFloat()
     val useBlur = !(isThumbnail && isThumbnailBlurCostly())
 
-    return when (appearance.backgroundMode) {
+    return when (mode) {
         BackgroundMode.OWN_IMAGE ->
             rememberOwnImageBitmap(
                 fileName = activeImage.storedPath,
@@ -252,13 +294,14 @@ private fun rememberBlurredCoverBitmap(
 
 @Composable
 private fun BackgroundBaseLayer(
+    mode: BackgroundMode,
     appearance: AppearanceState,
     activeImage: BackgroundImageConfig,
     bitmap: ImageBitmap?,
     guardedScrim: Float,
     isThumbnail: Boolean,
 ) {
-    when (appearance.backgroundMode) {
+    when (mode) {
         BackgroundMode.FIXED_GRADIENT -> {
             val startColor = remember(appearance.gradientStartArgb) { Color(appearance.gradientStartArgb) }
             val endColor = remember(appearance.gradientEndArgb) { Color(appearance.gradientEndArgb) }

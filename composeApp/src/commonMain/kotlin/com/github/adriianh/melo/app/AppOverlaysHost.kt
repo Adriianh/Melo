@@ -123,32 +123,32 @@ internal fun AppOverlaysHost(
         val appearanceUiState by appearanceViewModel.uiState.collectAsState()
         var confirmDiscardAppearance by remember { mutableStateOf(false) }
 
-        if (appearanceUiState.isPeekingApp) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(bottom = 24.dp),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                AppearancePeekOverlayBar(
-                    onReturnToSettings = { appearanceViewModel.setPeekingApp(false) },
-                    onDiscard = { appearanceViewModel.discardChanges() },
-                    onSave = { appearanceViewModel.saveChanges() },
-                )
-            }
-        } else {
-            SettingsModalOverlay(
-                appState = appState,
-                overlayState = overlayState,
-                coroutineScope = coroutineScope,
-                loginViewModel = loginViewModel,
-                updateSettingsUseCase = updateSettingsUseCase,
-                offlineRepository = offlineRepository,
-                onRequestClose = {
-                    if (appearanceUiState.hasUnsavedChanges) {
-                        confirmDiscardAppearance = true
-                    } else {
-                        appState.closeSettings()
-                    }
-                },
+        SettingsModalOverlay(
+            appState = appState,
+            overlayState = overlayState,
+            coroutineScope = coroutineScope,
+            loginViewModel = loginViewModel,
+            updateSettingsUseCase = updateSettingsUseCase,
+            offlineRepository = offlineRepository,
+            visible = !appearanceUiState.isPeekingApp,
+            onRequestClose = {
+                if (appearanceUiState.hasUnsavedChanges) {
+                    confirmDiscardAppearance = true
+                } else {
+                    appState.closeSettings()
+                }
+            },
+        )
+
+        Box(
+            modifier = Modifier.fillMaxSize().padding(bottom = 24.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            AppearancePeekOverlayBar(
+                visible = appearanceUiState.isPeekingApp,
+                onReturnToSettings = { appearanceViewModel.setPeekingApp(false) },
+                onDiscard = { appearanceViewModel.discardChanges() },
+                onSave = { appearanceViewModel.saveChanges() },
             )
         }
 
@@ -419,6 +419,7 @@ private fun SettingsModalOverlay(
     loginViewModel: LoginViewModel,
     updateSettingsUseCase: UpdateSettingsUseCase,
     offlineRepository: OfflineRepository,
+    visible: Boolean,
     onRequestClose: () -> Unit,
 ) {
     val clearListeningHistoryUseCase: ClearListeningHistoryUseCase = koinInject()
@@ -448,6 +449,7 @@ private fun SettingsModalOverlay(
         isSwitchingProfile = overlayState.loginState.isSwitchingProfile,
         profilesError = overlayState.loginState.profilesError,
         actions = settingsActions,
+        visible = visible,
         initialCategory = appState.settingsInitialCategory,
         highlightedSettingId = appState.highlightedSettingId,
         onDismiss = onRequestClose,

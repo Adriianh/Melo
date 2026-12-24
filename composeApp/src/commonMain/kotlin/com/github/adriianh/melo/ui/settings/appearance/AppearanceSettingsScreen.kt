@@ -11,6 +11,8 @@ package com.github.adriianh.melo.ui.settings.appearance
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -379,54 +381,77 @@ internal fun AppearanceFloatingDraftBar(
 
 @Composable
 internal fun AppearancePeekOverlayBar(
+    visible: Boolean = true,
     onReturnToSettings: () -> Unit,
     onDiscard: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    val reduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
+
+    AnimatedVisibility(
+        visible = visible,
+        enter =
+            if (reduceMotion) {
+                EnterTransition.None
+            } else {
+                slideInVertically(
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                ) { it } + fadeIn(tween(220))
+            },
+        exit =
+            if (reduceMotion) {
+                ExitTransition.None
+            } else {
+                slideOutVertically(
+                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                ) { it } + fadeOut(tween(180))
+            },
         modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = MeloColors.surface2.copy(alpha = 0.96f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-        shadowElevation = 12.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = MeloColors.surface2.copy(alpha = 0.96f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+            shadowElevation = 12.dp,
         ) {
-            OutlinedButton(
-                onClick = onReturnToSettings,
-                shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(1.dp, MeloColors.borderStrong),
-                modifier = Modifier.heightIn(min = 44.dp),
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.appearance_preview_return))
-            }
+                OutlinedButton(
+                    onClick = onReturnToSettings,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, MeloColors.borderStrong),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.appearance_preview_return))
+                }
 
-            IconButton(
-                onClick = onDiscard,
-                modifier = Modifier.size(44.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(Res.string.appearance_draft_discard),
-                    tint = MeloColors.textSecondary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+                IconButton(
+                    onClick = onDiscard,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(Res.string.appearance_draft_discard),
+                        tint = MeloColors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
 
-            Button(
-                onClick = onSave,
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.heightIn(min = 44.dp),
-            ) {
-                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.appearance_draft_save))
+                Button(
+                    onClick = onSave,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.appearance_draft_save))
+                }
             }
         }
     }

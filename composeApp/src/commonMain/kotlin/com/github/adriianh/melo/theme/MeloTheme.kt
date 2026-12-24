@@ -4,9 +4,11 @@ package com.github.adriianh.melo.theme
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
@@ -20,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
 import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.AppearanceState
 import com.github.adriianh.core.domain.model.BackgroundMode
@@ -320,7 +323,24 @@ fun MeloTheme(
         )
 
     val rippleConfiguration = if (isDarkTheme) MeloDarkRipple else MeloLightRipple
-    val meloShapes = remember(state.cornerShape) { MeloShapes.from(state.cornerShape) }
+    val dpAnimSpec =
+        if (state.isReducedMotion) {
+            snap()
+        } else {
+            tween<Dp>(durationMillis = 300, easing = FastOutSlowInEasing)
+        }
+    val targetShapes = remember(state.cornerShape) { MeloShapes.from(state.cornerShape) }
+    val cardRadius by animateDpAsState(targetShapes.cardRadius, dpAnimSpec, label = "cardRadius")
+    val controlRadius by animateDpAsState(targetShapes.controlRadius, dpAnimSpec, label = "controlRadius")
+    val meloShapes =
+        remember(cardRadius, controlRadius) {
+            MeloShapes(
+                cardRadius = cardRadius,
+                controlRadius = controlRadius,
+                cardShape = RoundedCornerShape(cardRadius),
+                controlShape = RoundedCornerShape(controlRadius),
+            )
+        }
     val meloDensity = remember(state.density) { MeloDensityTokens.from(state.density) }
 
     CompositionLocalProvider(
