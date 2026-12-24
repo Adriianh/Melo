@@ -1,4 +1,4 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@file:Suppress("FunctionNaming", "LongMethod", "TooManyFunctions", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.theme
 
@@ -68,7 +68,7 @@ class MeloThemeVisualRegressionTest {
                 isDarkTheme = true,
                 reduceTransparency = false,
             ) {
-                CanonicalThemeSample()
+                CanonicalGeometryThemeSample()
             }
         }
     }
@@ -81,7 +81,7 @@ class MeloThemeVisualRegressionTest {
                 isDarkTheme = true,
                 reduceTransparency = true,
             ) {
-                CanonicalThemeSample()
+                CanonicalGeometryThemeSample()
             }
         }
     }
@@ -94,7 +94,7 @@ class MeloThemeVisualRegressionTest {
                 isDarkTheme = true,
                 reduceTransparency = false,
             ) {
-                CanonicalThemeSample()
+                CanonicalGeometryThemeSample()
             }
         }
     }
@@ -107,7 +107,7 @@ class MeloThemeVisualRegressionTest {
                 runtimeAccent = null,
                 isDarkTheme = true,
             ) {
-                CanonicalThemeSample()
+                CanonicalGeometryThemeSample()
             }
         }
     }
@@ -120,7 +120,7 @@ class MeloThemeVisualRegressionTest {
                 runtimeAccent = null,
                 isDarkTheme = true,
             ) {
-                CanonicalThemeSample()
+                CanonicalGeometryThemeSample()
             }
         }
     }
@@ -133,9 +133,88 @@ class MeloThemeVisualRegressionTest {
                 runtimeAccent = null,
                 isDarkTheme = true,
             ) {
-                CanonicalThemeSample()
+                CanonicalGeometryThemeSample()
             }
         }
+    }
+
+    @Test
+    fun legacyAndStateDefaultGlassWithTextAreByteIdentical() {
+        assertScenesByteIdentical(
+            label = "default_glass_text",
+            expected = {
+                MeloTheme(accentColor = null, isDarkTheme = true, reduceTransparency = false) {
+                    CanonicalThemeSample()
+                }
+            },
+            actual = {
+                MeloTheme(state = AppearanceState(), runtimeAccent = null, isDarkTheme = true) {
+                    CanonicalThemeSample()
+                }
+            },
+        )
+    }
+
+    @Test
+    fun legacyAndStateReduceTransparencyWithTextAreByteIdentical() {
+        assertScenesByteIdentical(
+            label = "reduce_transparency_text",
+            expected = {
+                MeloTheme(accentColor = null, isDarkTheme = true, reduceTransparency = true) {
+                    CanonicalThemeSample()
+                }
+            },
+            actual = {
+                MeloTheme(
+                    state = AppearanceState(surfaceStyle = SurfaceStyle.SOLID),
+                    runtimeAccent = null,
+                    isDarkTheme = true,
+                ) {
+                    CanonicalThemeSample()
+                }
+            },
+        )
+    }
+
+    @Test
+    fun legacyAndStateCustomAccentWithTextAreByteIdentical() {
+        assertScenesByteIdentical(
+            label = "custom_accent_text",
+            expected = {
+                MeloTheme(accentColor = Color(0xFFCBA6F7), isDarkTheme = true, reduceTransparency = false) {
+                    CanonicalThemeSample()
+                }
+            },
+            actual = {
+                MeloTheme(
+                    state = AppearanceState(accentSource = AccentSource.FixedColor(0xFFCBA6F7)),
+                    runtimeAccent = null,
+                    isDarkTheme = true,
+                ) {
+                    CanonicalThemeSample()
+                }
+            },
+        )
+    }
+
+    private fun assertScenesByteIdentical(
+        label: String,
+        expected: @Composable () -> Unit,
+        actual: @Composable () -> Unit,
+    ) {
+        val expectedPng = renderSceneToPng(width = 720, height = 440, content = expected)
+        val actualPng = renderSceneToPng(width = 720, height = 440, content = actual)
+        val diffStats = computePixelDiff(expectedPng, actualPng)
+        assertEquals(
+            0,
+            diffStats.diffPixels,
+            "Theme equivalence regression in $label: ${diffStats.diffPixels} differing pixels",
+        )
+        assertEquals(0, diffStats.maxDelta, "Theme equivalence regression in $label: max delta = ${diffStats.maxDelta}")
+        assertTrue(
+            expectedPng.contentEquals(actualPng),
+            "PNG bytes differ for $label despite identical decoded pixels",
+        )
     }
 
     private fun verifyThemeGolden(
@@ -168,10 +247,6 @@ class MeloThemeVisualRegressionTest {
             0,
             diffStats.maxDelta,
             "Visual regression in $name: max channel delta = ${diffStats.maxDelta}",
-        )
-        assertTrue(
-            expectedPng.contentEquals(renderedPng),
-            "PNG bytes differ for $name despite identical decoded pixels",
         )
     }
 
@@ -248,6 +323,113 @@ class MeloThemeVisualRegressionTest {
             return requireNotNull(bitmap.readPixels(info, info.minRowBytes, 0, 0))
         } finally {
             bitmap.close()
+        }
+    }
+}
+
+@Composable
+private fun CanonicalGeometryThemeSample() {
+    val colors = MeloColors
+    val primary = MaterialTheme.colorScheme.primary
+    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(colors.surface0)
+                .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Sidebar token column (pure integer-aligned rectangles for OS-independent Skia goldens)
+        Column(
+            modifier =
+                Modifier
+                    .width(96.dp)
+                    .fillMaxHeight()
+                    .background(colors.glassSurface)
+                    .border(1.dp, colors.glassBorder)
+                    .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(modifier = Modifier.fillMaxWidth().height(14.dp).background(primary))
+            repeat(3) { index ->
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(16.dp)
+                            .background(if (index == 0) primaryContainer else colors.chromePillFill)
+                            .border(1.dp, colors.chromePillBorder),
+                )
+            }
+        }
+
+        // Main pane + cards + track row + player bar
+        Column(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                repeat(2) { index ->
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .background(colors.glassFill)
+                                .border(1.dp, colors.border)
+                                .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(34.dp)
+                                    .background(if (index == 0) primary.copy(alpha = 0.45f) else colors.surface2),
+                        )
+                        Box(modifier = Modifier.fillMaxWidth(0.7f).height(8.dp).background(colors.textPrimary))
+                        Box(modifier = Modifier.fillMaxWidth(0.45f).height(6.dp).background(colors.textSecondary))
+                    }
+                }
+            }
+
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(colors.surface1)
+                        .border(1.dp, colors.borderStrong)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(modifier = Modifier.size(20.dp).background(primary))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(modifier = Modifier.width(80.dp).height(8.dp).background(colors.textPrimary))
+                    Box(modifier = Modifier.width(36.dp).height(6.dp).background(colors.textMuted))
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .background(colors.playerBarFill)
+                        .border(1.dp, colors.playerBarBorder)
+                        .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(modifier = Modifier.width(44.dp).height(8.dp).background(colors.textPrimary))
+                Box(modifier = Modifier.width(90.dp).height(4.dp).background(primary))
+            }
         }
     }
 }
