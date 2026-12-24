@@ -261,7 +261,18 @@ data class Settings(
     val rankingsDefaultSort: RankingSort = RankingSort.MINUTES,
     val rankingsOpenDetailByDefault: Boolean = true,
     val sharePreferences: SharePreferences = SharePreferences(),
+    val appearance: AppearanceState? = null,
 ) {
+    fun resolvedAppearance(): AppearanceState = appearance ?: migrateLegacyAppearance(this)
+
+    fun withAppearance(state: AppearanceState): Settings =
+        copy(
+            appearance = state,
+            dynamicColor = state.accentSource is AccentSource.AutoFromCover,
+            reduceTransparency = state.surfaceStyle == SurfaceStyle.SOLID,
+            reduceMotion = state.isReducedMotion,
+        )
+
     fun resolvedStatsDetailDynamicColor(): Boolean = dynamicColor && statsDetailDynamicColor
 
     fun resolvedRankingsPaneDynamicColor(): Boolean = dynamicColor && rankingsPaneDynamicColor

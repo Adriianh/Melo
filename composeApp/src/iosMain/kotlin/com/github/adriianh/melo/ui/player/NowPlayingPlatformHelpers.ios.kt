@@ -4,6 +4,7 @@ package com.github.adriianh.melo.ui.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 
 @Composable
 internal actual fun PlayerPredictiveBackHandler(
@@ -13,7 +14,7 @@ internal actual fun PlayerPredictiveBackHandler(
 ) = Unit
 
 @Composable
-internal actual fun rememberPrefersReducedMotion(): Boolean = false
+internal actual fun rememberPrefersReducedMotion(): Boolean = UIAccessibilityIsReduceMotionEnabled()
 
 internal actual fun Modifier.idleCursorHidden(hidden: Boolean): Modifier = this
 

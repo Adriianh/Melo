@@ -85,7 +85,7 @@ private fun Modifier.ambientBaseBackground(
         },
     )
 
-private fun Modifier.ambientOrbsOverlay(
+internal fun Modifier.ambientOrbsOverlay(
     animatedAccent: Color,
     isDark: Boolean,
     elapsedSeconds: FloatState?,

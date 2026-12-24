@@ -1,4 +1,4 @@
-@file:Suppress("FunctionNaming", "TooManyFunctions", "ktlint:standard:function-naming")
+@file:Suppress("FunctionNaming", "LongParameterList", "TooManyFunctions", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.ui.settings
 
@@ -11,13 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.AccountProfile
+import com.github.adriianh.core.domain.model.AppearanceState
 import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.SidebarStartupBehavior
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.model.ThemePreset
 import com.github.adriianh.core.domain.model.update.AppRelease
@@ -29,6 +31,10 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.settings_logout_action
 import com.github.adriianh.melo.resources.settings_logout_confirm_message
 import com.github.adriianh.melo.resources.settings_logout_confirm_title
+import com.github.adriianh.melo.theme.MeloTheme
+import com.github.adriianh.melo.ui.settings.preview.DiscordPresencePreviewCard
+import com.github.adriianh.melo.ui.settings.preview.NowPlayingPreviewMode
+import com.github.adriianh.melo.ui.settings.preview.NowPlayingSettingsLivePreview
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.PlatformType
 import org.jetbrains.compose.resources.stringResource
@@ -70,7 +76,7 @@ private fun previewUpdateAvailableState() =
 @Preview(widthDp = 320, fontScale = 1.3f)
 @Composable
 internal fun PreviewSettingsCategoryList() {
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         Box(
             modifier =
                 Modifier
@@ -99,6 +105,9 @@ private fun PreviewCategoryPane(
     category: SettingsCategory,
     settings: Settings = Settings(),
     isLoggedIn: Boolean = false,
+    profiles: List<AccountProfile> = emptyList(),
+    activePageId: String? = null,
+    platformType: PlatformType = PlatformType.ANDROID,
     updateState: UpdateState = UpdateState.Idle,
     currentVersion: String = "2.3.0-preview",
     initialManualFolderExpanded: Boolean = false,
@@ -107,13 +116,13 @@ private fun PreviewCategoryPane(
         rememberSettingEntries(
             settings = settings,
             isLoggedIn = isLoggedIn,
-            profiles = emptyList(),
-            activePageId = null,
+            profiles = profiles,
+            activePageId = activePageId,
             isLoadingProfiles = false,
             isSwitchingProfile = false,
             profilesError = null,
             actions = previewSettingsActions(),
-            platformType = PlatformType.ANDROID,
+            platformType = platformType,
             updateState = updateState,
             onCheckForUpdates = {},
             onUpdateChannelSelected = {},
@@ -129,7 +138,7 @@ private fun PreviewCategoryPane(
 @Preview(widthDp = 320, fontScale = 1.3f)
 @Composable
 internal fun PreviewAppearanceDynamicColorOn() {
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         Box(
             modifier =
                 Modifier
@@ -153,7 +162,7 @@ internal fun PreviewAppearanceDynamicColorOn() {
 @Preview(widthDp = 320, fontScale = 1.3f)
 @Composable
 internal fun PreviewAppearanceDynamicColorOff() {
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         Box(
             modifier =
                 Modifier
@@ -177,7 +186,7 @@ internal fun PreviewAppearanceDynamicColorOff() {
 @Preview(widthDp = 320, fontScale = 1.3f)
 @Composable
 internal fun PreviewAccountLoggedOut() {
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         Box(
             modifier =
                 Modifier
@@ -197,7 +206,7 @@ internal fun PreviewAccountLoggedOut() {
 @Preview(widthDp = 320, fontScale = 1.3f)
 @Composable
 internal fun PreviewSettingsUpdatesLongNightly() {
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         Box(
             modifier =
                 Modifier
@@ -224,7 +233,7 @@ internal fun PreviewLocalFoldersStates() {
             "/storage/emulated/0/Download/Melo Offline Tracks",
             "/mnt/media_rw/sdcard1/Audio/Álbumes Completos 2026",
         )
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         Column(
             modifier =
                 Modifier
@@ -273,7 +282,7 @@ private fun PreviewLocalFoldersEntry(
 @Preview(widthDp = 320, heightDp = 640, fontScale = 1.3f)
 @Composable
 internal fun PreviewSettingsCompactSearchResults() {
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         SettingsFullScreenSurface(
             settings =
                 Settings(
@@ -330,7 +339,7 @@ private fun PreviewExpandedDialogHost(
     initialCategory: SettingsCategory?,
     searchQuery: String,
 ) {
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         Box(
             modifier =
                 Modifier
@@ -368,7 +377,7 @@ private fun PreviewExpandedDialogHost(
 @Preview(widthDp = 360)
 @Composable
 internal fun PreviewSettingsConfirmDialog() {
-    MaterialTheme {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
         SettingsConfirmDialog(
             title = stringResource(Res.string.settings_logout_confirm_title),
             message = stringResource(Res.string.settings_logout_confirm_message),
@@ -377,5 +386,110 @@ internal fun PreviewSettingsConfirmDialog() {
             onConfirm = {},
             onDismiss = {},
         )
+    }
+}
+
+@Preview(widthDp = 360, fontScale = 1.3f)
+@Composable
+internal fun PreviewNowPlayingSettingsAndLivePreview() {
+    val settings = Settings()
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(MeloColors.surface1).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            NowPlayingSettingsLivePreview(
+                settings = settings,
+                platformType = PlatformType.DESKTOP,
+                activeMode = NowPlayingPreviewMode.LYRICS,
+                onSelectMode = {},
+            )
+            PreviewCategoryPane(
+                category = SettingsCategory.NOW_PLAYING,
+                settings = settings,
+                platformType = PlatformType.DESKTOP,
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 360)
+@Composable
+internal fun PreviewPlaybackSettingsCategory() {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
+        Box(modifier = Modifier.fillMaxWidth().background(MeloColors.surface1).padding(16.dp)) {
+            PreviewCategoryPane(category = SettingsCategory.PLAYBACK)
+        }
+    }
+}
+
+@Preview(widthDp = 360)
+@Composable
+internal fun PreviewLibrarySettingsCategory() {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
+        Box(modifier = Modifier.fillMaxWidth().background(MeloColors.surface1).padding(16.dp)) {
+            PreviewCategoryPane(category = SettingsCategory.LIBRARY)
+        }
+    }
+}
+
+@Preview(widthDp = 360, fontScale = 1.3f)
+@Composable
+internal fun PreviewAccountLoggedInMultiProfile() {
+    val sampleProfiles =
+        listOf(
+            AccountProfile(name = "Adrián", email = "adrian@example.com", pageId = "p1"),
+            AccountProfile(name = "Estudio Melo", channelHandle = "@melo", pageId = "p2"),
+        )
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
+        Box(modifier = Modifier.fillMaxWidth().background(MeloColors.surface1).padding(16.dp)) {
+            PreviewCategoryPane(
+                category = SettingsCategory.ACCOUNT,
+                isLoggedIn = true,
+                profiles = sampleProfiles,
+                activePageId = "p1",
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 360)
+@Composable
+internal fun PreviewIntegrationsWithDiscordCard() {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(MeloColors.surface1).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            DiscordPresencePreviewCard(enabled = true)
+            PreviewCategoryPane(
+                category = SettingsCategory.INTEGRATIONS,
+                platformType = PlatformType.DESKTOP,
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 360)
+@Composable
+internal fun PreviewGeneralSettingsCategory() {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
+        Box(modifier = Modifier.fillMaxWidth().background(MeloColors.surface1).padding(16.dp)) {
+            PreviewCategoryPane(category = SettingsCategory.GENERAL)
+        }
+    }
+}
+
+@Preview(widthDp = 360)
+@Composable
+internal fun PreviewDesktopSidebarSettings() {
+    MeloTheme(state = AppearanceState(), isDarkTheme = true) {
+        Box(modifier = Modifier.fillMaxWidth().background(MeloColors.surface1).padding(16.dp)) {
+            PreviewCategoryPane(
+                category = SettingsCategory.APPEARANCE,
+                settings = Settings(sidebarStartupBehavior = SidebarStartupBehavior.COLLAPSED),
+                platformType = PlatformType.DESKTOP,
+            )
+        }
     }
 }

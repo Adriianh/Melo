@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.repository.OfflineRepository
@@ -59,7 +60,7 @@ import com.github.adriianh.melo.ui.components.drag.TrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDragGhostOverlay
 import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSplashScreen
-import com.github.adriianh.melo.ui.components.layout.AmbientCanvas
+import com.github.adriianh.melo.ui.components.layout.BackgroundLayerHost
 import com.github.adriianh.melo.ui.dock.DockInsetsHolder
 import com.github.adriianh.melo.ui.dock.LocalAppAccent
 import com.github.adriianh.melo.ui.dock.LocalDockInsets
@@ -77,6 +78,7 @@ import com.github.adriianh.melo.ui.resolveSidebarGlowFactor
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
+import com.github.adriianh.melo.ui.settings.appearance.AppearanceViewModel
 import com.github.adriianh.melo.ui.settings.hasAvailableUpdate
 import com.github.adriianh.melo.ui.share.LocalOnOpenShare
 import com.github.adriianh.melo.ui.share.ShareViewModel
@@ -113,6 +115,7 @@ fun App(
     val sidebarViewModel: SidebarViewModel = koinViewModel()
     val mergeReviewViewModel: MergeReviewViewModel = koinViewModel()
     val shareViewModel: ShareViewModel = koinViewModel()
+    val appearanceViewModel: AppearanceViewModel = koinViewModel()
     val getSettingsUseCase: GetSettingsUseCase = koinInject()
     val updateSettingsUseCase: UpdateSettingsUseCase = koinInject()
     val offlineRepository: OfflineRepository = koinInject()
@@ -126,6 +129,13 @@ fun App(
             .map { it.currentTrack != null }
             .distinctUntilChanged()
     }.collectAsState(initial = playerViewModel.playbackState.value.currentTrack != null)
+    val initialTrack = playerViewModel.playbackState.value.currentTrack
+    val initialArtworkUrl = initialTrack?.artworkUrl
+    val currentArtworkUrl by remember(playerViewModel) {
+        playerViewModel.playbackState
+            .map { it.currentTrack?.artworkUrl }
+            .distinctUntilChanged()
+    }.collectAsState(initial = initialArtworkUrl)
     val isPlaying by remember(playerViewModel) {
         playerViewModel.playbackState
             .map { it.isPlaying }
@@ -147,20 +157,31 @@ fun App(
 
     val isSystemDark = isSystemInDarkTheme()
     val isDarkTheme = settings.themeMode.resolveDarkTheme(isSystemDark)
+    val appearanceUiState by appearanceViewModel.uiState.collectAsState()
+    val windowSizeClass = rememberMeloWindowSizeClass()
+    val appState = rememberAppState()
+    val appearanceState =
+        if (appState.showSettingsSheet && appearanceUiState.isPeekingApp) {
+            appearanceUiState.activePreviewState
+        } else {
+            settings.resolvedAppearance()
+        }
     val themeAccent = remember(settings.theme) { settings.theme.toAccentColor() }
     val savedAccent: Color? =
         remember(settings.lastAccentColor) {
             settings.lastAccentColor?.let { Color(it.toULong()) }
         }
-    val finalAccent =
+    val runtimeAccent =
         when {
-            settings.dynamicColor && hasTrack -> accentPalette.dominant
-            settings.dynamicColor && savedAccent != null -> savedAccent
+            hasTrack -> accentPalette.dominant
+            savedAccent != null -> savedAccent
             else -> themeAccent
         }
-
-    val windowSizeClass = rememberMeloWindowSizeClass()
-    val appState = rememberAppState()
+    val finalAccent =
+        when (val source = appearanceState.accentSource) {
+            AccentSource.AutoFromCover -> runtimeAccent
+            is AccentSource.FixedColor -> Color(source.argb)
+        }
 
     val onToggleTheme: () -> Unit =
         remember(coroutineScope, updateSettingsUseCase, isSystemDark) {
@@ -197,9 +218,9 @@ fun App(
 
     ProvideAppLocale(appLanguage = settings.appLanguage) {
         MeloTheme(
-            accentColor = finalAccent,
+            state = appearanceState,
+            runtimeAccent = runtimeAccent,
             isDarkTheme = isDarkTheme,
-            reduceTransparency = settings.reduceTransparency,
         ) {
             val focusManager = LocalFocusManager.current
             val keyboardController = LocalSoftwareKeyboardController.current
@@ -318,11 +339,13 @@ fun App(
                 LocalAppAccent provides themeAccent,
                 LocalOnOpenShare provides shareViewModel::open,
             ) {
-                AmbientCanvas(
+                BackgroundLayerHost(
                     accentColor = finalAccent,
                     modifier = Modifier.fillMaxSize(),
+                    appearance = appearanceState,
+                    artworkUrl = currentArtworkUrl,
                     enabled = appState.isAmbientCanvasEnabled,
-                    animate = settings.ambientMotion && isPlaying,
+                    animateOrbs = settings.ambientMotion && isPlaying,
                 ) {
                     var localSidebarToggleTick by remember { mutableIntStateOf(0) }
                     val likedMusicLabel = stringResource(Res.string.sidebar_liked_music)
@@ -443,6 +466,7 @@ fun App(
                             playerViewModel = playerViewModel,
                             loginViewModel = loginViewModel,
                             updateViewModel = updateViewModel,
+                            appearanceViewModel = appearanceViewModel,
                             updateSettingsUseCase = updateSettingsUseCase,
                             offlineRepository = offlineRepository,
                             onToggleTheme = onToggleTheme,

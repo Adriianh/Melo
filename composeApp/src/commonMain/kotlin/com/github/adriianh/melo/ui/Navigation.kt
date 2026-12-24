@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.dock.DockCornerRadius
 import com.github.adriianh.melo.ui.dock.DockHorizontalMargin
 import com.github.adriianh.melo.ui.dock.DockNavigationHeight
@@ -36,7 +37,8 @@ internal fun FloatingNavigationBar(
     reduceMotion: Boolean = false,
 ) {
     val meloColors = LocalMeloColors.current
-    val effectiveReduceMotion = reduceMotion || rememberPrefersReducedMotion()
+    val effectiveReduceMotion =
+        reduceMotion || LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
     val accent = MaterialTheme.colorScheme.primary
 
     Box(
