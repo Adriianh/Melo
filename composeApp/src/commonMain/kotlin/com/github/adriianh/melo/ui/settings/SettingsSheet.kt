@@ -269,8 +269,8 @@ internal fun SettingsDialogSurface(
     Surface(
         modifier =
             Modifier
-                .fillMaxWidth(0.9f)
-                .widthIn(max = 860.dp)
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 980.dp)
                 .height(dialogHeight)
                 .clip(dialogShape)
                 .semantics { paneTitle = "Ajustes" }

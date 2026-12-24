@@ -15,15 +15,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AppearanceState
 import com.github.adriianh.core.domain.model.BackgroundMode
@@ -65,7 +64,6 @@ import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BackgroundModeThumbnailGrid(
     state: AppearanceState,
@@ -78,31 +76,44 @@ internal fun BackgroundModeThumbnailGrid(
     onHoverPreview: (AppearanceState?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        BackgroundMode.entries.forEach { mode ->
-            val previewState = remember(state, mode) { state.copy(backgroundMode = mode) }
-            AppearanceOptionThumbnailCard(
-                label = mode.uiLabel(),
-                selected = state.backgroundMode == mode,
-                previewState = previewState,
-                runtimeAccent = runtimeAccent,
-                isDarkTheme = isDarkTheme,
-                isCompactLayout = isCompactLayout,
-                sharedThumbBitmap = sharedThumbBitmap,
-                sidebarConfig = sidebarConfig,
-                cardWidth = if (isCompactLayout) 82.dp else 104.dp,
-                onSelect = { onSelect(mode) },
-                onHoverPreview = onHoverPreview,
-            )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().selectableGroup()) {
+        val columns = if (maxWidth >= 460.dp) 5 else 3
+        val rows = remember(columns) { BackgroundMode.entries.chunked(columns) }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            rows.forEach { rowModes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    rowModes.forEach { mode ->
+                        val previewState = remember(state, mode) { state.copy(backgroundMode = mode) }
+                        AppearanceOptionThumbnailCard(
+                            label = mode.uiLabel(),
+                            selected = state.backgroundMode == mode,
+                            previewState = previewState,
+                            runtimeAccent = runtimeAccent,
+                            isDarkTheme = isDarkTheme,
+                            isCompactLayout = isCompactLayout,
+                            sharedThumbBitmap = sharedThumbBitmap,
+                            sidebarConfig = sidebarConfig,
+                            onSelect = { onSelect(mode) },
+                            onHoverPreview = onHoverPreview,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(columns - rowModes.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SurfaceStyleThumbnailRow(
     state: AppearanceState,
@@ -114,10 +125,9 @@ internal fun SurfaceStyleThumbnailRow(
     onHoverPreview: (AppearanceState?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
+    Row(
         modifier = modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         SurfaceStyle.entries.forEach { style ->
             val previewState = remember(state, style) { state.copy(surfaceStyle = style) }
@@ -130,15 +140,14 @@ internal fun SurfaceStyleThumbnailRow(
                 isCompactLayout = false,
                 sharedThumbBitmap = sharedThumbBitmap,
                 sidebarConfig = sidebarConfig,
-                cardWidth = 112.dp,
                 onSelect = { onSelect(style) },
                 onHoverPreview = onHoverPreview,
+                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CornerShapeThumbnailRow(
     state: AppearanceState,
@@ -150,10 +159,9 @@ internal fun CornerShapeThumbnailRow(
     onHoverPreview: (AppearanceState?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
+    Row(
         modifier = modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         CornerShape.entries.forEach { shape ->
             val previewState = remember(state, shape) { state.copy(cornerShape = shape) }
@@ -166,15 +174,14 @@ internal fun CornerShapeThumbnailRow(
                 isCompactLayout = false,
                 sharedThumbBitmap = sharedThumbBitmap,
                 sidebarConfig = sidebarConfig,
-                cardWidth = 104.dp,
                 onSelect = { onSelect(shape) },
                 onHoverPreview = onHoverPreview,
+                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DensityThumbnailRow(
     state: AppearanceState,
@@ -186,10 +193,9 @@ internal fun DensityThumbnailRow(
     onHoverPreview: (AppearanceState?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
+    Row(
         modifier = modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         UiDensity.entries.forEach { density ->
             val previewState = remember(state, density) { state.copy(density = density) }
@@ -202,9 +208,9 @@ internal fun DensityThumbnailRow(
                 isCompactLayout = false,
                 sharedThumbBitmap = sharedThumbBitmap,
                 sidebarConfig = sidebarConfig,
-                cardWidth = 104.dp,
                 onSelect = { onSelect(density) },
                 onHoverPreview = onHoverPreview,
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -220,9 +226,9 @@ private fun AppearanceOptionThumbnailCard(
     isCompactLayout: Boolean,
     sharedThumbBitmap: ImageBitmap?,
     sidebarConfig: MiniSidebarConfig,
-    cardWidth: Dp,
     onSelect: () -> Unit,
     onHoverPreview: (AppearanceState?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val interactionSource = remember { MutableInteractionSource() }
@@ -236,7 +242,7 @@ private fun AppearanceOptionThumbnailCard(
         }
     val miniDesc = stringResource(Res.string.appearance_a11y_mini_preview, label)
     val thumbShape = RoundedCornerShape(12.dp)
-    val aspect = if (isCompactLayout) 0.55f else 1.55f
+    val aspect = if (isCompactLayout) 0.65f else 1.55f
 
     LaunchedEffect(isHovered, previewState) {
         onHoverPreview(if (isHovered) previewState else null)
@@ -244,8 +250,7 @@ private fun AppearanceOptionThumbnailCard(
 
     Column(
         modifier =
-            Modifier
-                .width(cardWidth)
+            modifier
                 .hoverable(interactionSource)
                 .semantics(mergeDescendants = true) { contentDescription = a11yLabel }
                 .selectable(
@@ -295,6 +300,7 @@ private fun AppearanceOptionThumbnailCard(
                         isCompactLayout = isCompactLayout,
                         backgroundBitmap = sharedThumbBitmap,
                         animateOrbs = false,
+                        consumePointerEvents = false,
                         sidebarConfig = sidebarConfig,
                         contentDescription = miniDesc,
                         modifier = Modifier.fillMaxSize(),

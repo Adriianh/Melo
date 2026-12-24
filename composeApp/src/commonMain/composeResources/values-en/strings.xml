@@ -1759,4 +1759,11 @@
     <string name="settings_preview_discord_a11y">Discord Rich Presence preview</string>
     <string name="settings_preview_now_playing_a11y">Now Playing preview</string>
     <string name="settings_preview_dock_hidden_startup">Hidden on startup</string>
+    <string name="appearance_draft_save">Save</string>
+    <string name="appearance_draft_discard">Discard</string>
+    <string name="appearance_draft_peek">Peek in app</string>
+    <string name="appearance_draft_saved_snackbar">Appearance changes saved</string>
+    <string name="appearance_draft_discard_title">Discard appearance changes?</string>
+    <string name="appearance_draft_discard_message">You have unsaved appearance changes. Closing now will restore your previous theme.</string>
+    <string name="appearance_section_design">Design and surface</string>
 </resources>

@@ -596,9 +596,110 @@ private fun SettingsPreviewCategoryHost(
         }
         SettingsCategory.NOW_PLAYING -> {
             var previewCollapsed by rememberSaveable { mutableStateOf(false) }
-            var pinnedMode by rememberSaveable { mutableStateOf<NowPlayingPreviewMode?>(null) }
+            var activeMode by rememberSaveable { mutableStateOf(NowPlayingPreviewMode.BACKDROP) }
             val scrollState = rememberScrollState()
-            val autoMode =
+
+            val backdropSnapshot =
+                remember(
+                    settings.nowPlayingBlur,
+                    settings.nowPlayingBlurIntensity,
+                    settings.nowPlayingBackdropScrim,
+                    settings.artworkCornerStyle,
+                    settings.artworkCustomCornerRadiusDp,
+                    settings.nowPlayingInitialPanel,
+                    settings.playerShowRemainingTime,
+                ) {
+                    listOf(
+                        settings.nowPlayingBlur,
+                        settings.nowPlayingBlurIntensity,
+                        settings.nowPlayingBackdropScrim,
+                        settings.artworkCornerStyle,
+                        settings.artworkCustomCornerRadiusDp,
+                        settings.nowPlayingInitialPanel,
+                        settings.playerShowRemainingTime,
+                    )
+                }
+            val lyricsSnapshot =
+                remember(
+                    settings.lyricsFontScale,
+                    settings.lyricsCustomFontScale,
+                    settings.lyricsLineSpacing,
+                    settings.lyricsCustomLineSpacingDp,
+                    settings.lyricsActiveLineWeight,
+                    settings.lyricsActiveLineZoom,
+                    settings.lyricsActiveLineColor,
+                    settings.lyricsInactiveOpacity,
+                    settings.lyricsCustomInactiveOpacity,
+                    settings.lyricsBlurEnabled,
+                    settings.lyricsAlignment,
+                    settings.lyricsAnchorPosition,
+                    settings.lyricsShowSourceBadge,
+                    settings.lyricsShowInstrumentalBreaks,
+                    settings.lyricsShowCompactPreviewLine,
+                    settings.lyricsAutoTranslate,
+                ) {
+                    listOf(
+                        settings.lyricsFontScale,
+                        settings.lyricsCustomFontScale,
+                        settings.lyricsLineSpacing,
+                        settings.lyricsCustomLineSpacingDp,
+                        settings.lyricsActiveLineWeight,
+                        settings.lyricsActiveLineZoom,
+                        settings.lyricsActiveLineColor,
+                        settings.lyricsInactiveOpacity,
+                        settings.lyricsCustomInactiveOpacity,
+                        settings.lyricsBlurEnabled,
+                        settings.lyricsAlignment,
+                        settings.lyricsAnchorPosition,
+                        settings.lyricsShowSourceBadge,
+                        settings.lyricsShowInstrumentalBreaks,
+                        settings.lyricsShowCompactPreviewLine,
+                        settings.lyricsAutoTranslate,
+                    )
+                }
+            val dockSnapshot =
+                remember(
+                    settings.dockShowOnStartup,
+                    settings.dockInitialTab,
+                    settings.dockExpandQueueByDefault,
+                    settings.dockShowSuggestions,
+                    settings.dockCollapsedArtworkMode,
+                ) {
+                    listOf(
+                        settings.dockShowOnStartup,
+                        settings.dockInitialTab,
+                        settings.dockExpandQueueByDefault,
+                        settings.dockShowSuggestions,
+                        settings.dockCollapsedArtworkMode,
+                    )
+                }
+
+            var prevBackdrop by remember { mutableStateOf(backdropSnapshot) }
+            var prevLyrics by remember { mutableStateOf(lyricsSnapshot) }
+            var prevDock by remember { mutableStateOf(dockSnapshot) }
+
+            LaunchedEffect(backdropSnapshot) {
+                if (backdropSnapshot != prevBackdrop) {
+                    prevBackdrop = backdropSnapshot
+                    activeMode = NowPlayingPreviewMode.BACKDROP
+                }
+            }
+            LaunchedEffect(lyricsSnapshot) {
+                if (lyricsSnapshot != prevLyrics) {
+                    prevLyrics = lyricsSnapshot
+                    activeMode = NowPlayingPreviewMode.LYRICS
+                }
+            }
+            LaunchedEffect(dockSnapshot) {
+                if (dockSnapshot != prevDock) {
+                    prevDock = dockSnapshot
+                    if (platformType == com.github.adriianh.melo.util.PlatformType.DESKTOP) {
+                        activeMode = NowPlayingPreviewMode.DOCKED_PANEL
+                    }
+                }
+            }
+
+            val scrollSection =
                 when {
                     scrollState.maxValue <= 0 -> NowPlayingPreviewMode.BACKDROP
                     platformType == com.github.adriianh.melo.util.PlatformType.DESKTOP &&
@@ -606,7 +707,12 @@ private fun SettingsPreviewCategoryHost(
                     scrollState.value > (scrollState.maxValue * 0.25f).toInt() -> NowPlayingPreviewMode.LYRICS
                     else -> NowPlayingPreviewMode.BACKDROP
                 }
-            val activeMode = pinnedMode ?: autoMode
+            LaunchedEffect(scrollSection) {
+                if (scrollState.isScrollInProgress) {
+                    activeMode = scrollSection
+                }
+            }
+
             SettingsLivePreviewFrame(
                 previewCollapsed = previewCollapsed,
                 onToggleCollapsed = { previewCollapsed = !previewCollapsed },
@@ -618,7 +724,7 @@ private fun SettingsPreviewCategoryHost(
                         settings = settings,
                         platformType = platformType,
                         activeMode = activeMode,
-                        onSelectMode = { pinnedMode = it },
+                        onSelectMode = { activeMode = it },
                     )
                 },
             ) {

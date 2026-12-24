@@ -112,6 +112,17 @@ private val MeloLightColorScheme =
         outlineVariant = LightMeloColors.borderStrong,
     )
 
+private val OUTLINE_DARK_GLASS_SURFACE = Color(0x59161618)
+private val OUTLINE_LIGHT_GLASS_SURFACE = Color(0x59FFFFFF)
+private val OUTLINE_DARK_GLASS_FILL = Color(0x45161618)
+private val OUTLINE_LIGHT_GLASS_FILL = Color(0x45FFFFFF)
+private val OUTLINE_DARK_BORDER = Color(0x59FFFFFF)
+private val OUTLINE_LIGHT_BORDER = Color(0x4D000000)
+private val OUTLINE_DARK_PLAYER_FILL = Color(0x73141416)
+private val OUTLINE_LIGHT_PLAYER_FILL = Color(0x73FFFFFF)
+private val OUTLINE_DARK_PILL_FILL = Color(0x5218181B)
+private val OUTLINE_LIGHT_PILL_FILL = Color(0x45FFFFFF)
+
 private data class SurfaceColorTargets(
     val surface0: Color,
     val glassSurface: Color,
@@ -119,6 +130,7 @@ private data class SurfaceColorTargets(
     val glassBorder: Color,
     val playerBarFill: Color,
     val chromePillFill: Color,
+    val chromePillBorder: Color,
 )
 
 private fun resolveSurfaceColorTargets(
@@ -141,6 +153,7 @@ private fun resolveSurfaceColorTargets(
                 glassBorder = targetColors.glassBorder,
                 playerBarFill = targetColors.playerBarFill,
                 chromePillFill = targetColors.chromePillFill,
+                chromePillBorder = targetColors.chromePillBorder,
             )
         SurfaceStyle.SOLID ->
             SurfaceColorTargets(
@@ -150,15 +163,17 @@ private fun resolveSurfaceColorTargets(
                 glassBorder = targetColors.glassBorder,
                 playerBarFill = if (isDarkTheme) targetColors.surface2 else targetColors.surface1,
                 chromePillFill = targetColors.surface2,
+                chromePillBorder = targetColors.chromePillBorder,
             )
         SurfaceStyle.OUTLINE ->
             SurfaceColorTargets(
                 surface0 = surface0,
-                glassSurface = if (isDarkTheme) Color(0x261C1C1E) else Color(0x26FFFFFF),
-                glassFill = Color.Transparent,
-                glassBorder = if (isDarkTheme) Color(0x4DFFFFFF) else Color(0x4D000000),
-                playerBarFill = if (isDarkTheme) Color(0x331C1C1E) else Color(0x33FFFFFF),
-                chromePillFill = Color.Transparent,
+                glassSurface = if (isDarkTheme) OUTLINE_DARK_GLASS_SURFACE else OUTLINE_LIGHT_GLASS_SURFACE,
+                glassFill = if (isDarkTheme) OUTLINE_DARK_GLASS_FILL else OUTLINE_LIGHT_GLASS_FILL,
+                glassBorder = if (isDarkTheme) OUTLINE_DARK_BORDER else OUTLINE_LIGHT_BORDER,
+                playerBarFill = if (isDarkTheme) OUTLINE_DARK_PLAYER_FILL else OUTLINE_LIGHT_PLAYER_FILL,
+                chromePillFill = if (isDarkTheme) OUTLINE_DARK_PILL_FILL else OUTLINE_LIGHT_PILL_FILL,
+                chromePillBorder = if (isDarkTheme) OUTLINE_DARK_BORDER else OUTLINE_LIGHT_BORDER,
             )
     }
 }
@@ -228,7 +243,7 @@ fun MeloTheme(
     val playerBarBorder by animateColorAsState(targetColors.playerBarBorder, colorAnimSpec, label = "playerBarBorder")
     val chromePillFill by animateColorAsState(surfaceTargets.chromePillFill, colorAnimSpec, label = "chromePillFill")
     val chromePillBorder by animateColorAsState(
-        targetColors.chromePillBorder,
+        surfaceTargets.chromePillBorder,
         colorAnimSpec,
         label = "chromePillBorder",
     )

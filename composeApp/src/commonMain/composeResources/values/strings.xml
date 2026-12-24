@@ -1759,4 +1759,11 @@
     <string name="settings_preview_discord_a11y">Vista previa de Discord Rich Presence</string>
     <string name="settings_preview_now_playing_a11y">Vista previa de Reproducción</string>
     <string name="settings_preview_dock_hidden_startup">Oculto al iniciar</string>
+    <string name="appearance_draft_save">Guardar</string>
+    <string name="appearance_draft_discard">Descartar</string>
+    <string name="appearance_draft_peek">Ver en la app</string>
+    <string name="appearance_draft_saved_snackbar">Cambios de apariencia guardados</string>
+    <string name="appearance_draft_discard_title">¿Descartar cambios de apariencia?</string>
+    <string name="appearance_draft_discard_message">Tienes cambios de apariencia sin guardar. Si cierras ahora, se restaurará tu tema anterior.</string>
+    <string name="appearance_section_design">Diseño y superficie</string>
 </resources>

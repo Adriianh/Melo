@@ -113,6 +113,14 @@ class AppearanceViewModelTest {
             vm1.selectDensity(UiDensity.COMPACT)
             advanceUntilIdle()
 
+            // Draft edits stay in memory until explicitly saved
+            assertTrue(vm1.uiState.value.hasUnsavedChanges)
+            assertEquals(SurfaceStyle.GLASS, repo.getSettingsSync().resolvedAppearance().surfaceStyle)
+
+            vm1.saveChanges()
+            advanceUntilIdle()
+            assertFalse(vm1.uiState.value.hasUnsavedChanges)
+
             // Re-instantiate ViewModel simulating app restart after source file was moved/deleted
             val vm2 =
                 AppearanceViewModel(
@@ -220,6 +228,7 @@ class AppearanceViewModelTest {
             vm.selectAccentSource(AccentSource.FixedColor(0xFF39D98A))
             vm.toggleHomeSection(HomeSectionType.VIDEOS, visible = false)
             vm.moveHomeSection(fromIndex = 0, toIndex = 2)
+            vm.saveChanges()
             advanceUntilIdle()
 
             val savedSettings = repo.getSettingsSync()
@@ -244,9 +253,60 @@ class AppearanceViewModelTest {
             assertFalse(vm.uiState.value.activePreviewState.isReducedMotion)
 
             vm.selectMotion(MotionPreference.REDUCED)
+            vm.saveChanges()
             advanceUntilIdle()
 
             assertTrue(vm.uiState.value.activePreviewState.isReducedMotion)
             assertTrue(repo.getSettingsSync().reduceMotion)
+        }
+
+    @Test
+    fun discardDraftRevertsStateCleansTempImagesAndExitsPeek() =
+        runTest(testDispatcher) {
+            val repo = FakeSettingsRepository()
+            val storedFiles = mutableSetOf<String>()
+            val vm =
+                AppearanceViewModel(
+                    getSettingsUseCase = GetSettingsUseCase(repo),
+                    updateSettingsUseCase = UpdateSettingsUseCase(repo),
+                    storageOps =
+                        BackgroundImageStorageOps(
+                            importFromRef = { _, slot ->
+                                val name = "bg_${slot.prefix}_temp.jpg"
+                                storedFiles += name
+                                Result.success(
+                                    ImportedBackgroundImage(
+                                        fileName = name,
+                                        displayName = "temp.jpg",
+                                        widthPx = 1280,
+                                        heightPx = 720,
+                                        sizeBytes = 90_000L,
+                                        meanLuminance = 0.25f,
+                                    ),
+                                )
+                            },
+                            loadBitmap = { _, _, _ -> null },
+                            deleteFile = { it?.let(storedFiles::remove) },
+                            listFiles = { storedFiles.toList() },
+                        ),
+                )
+
+            vm.importPickedImage("/tmp/temp.jpg", BackgroundImageSlot.WIDE)
+            vm.selectSurfaceStyle(SurfaceStyle.OUTLINE)
+            vm.setPeekingApp(true)
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.hasUnsavedChanges)
+            assertTrue(vm.uiState.value.isPeekingApp)
+            assertTrue("bg_wide_temp.jpg" in storedFiles)
+
+            vm.discardChanges()
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.hasUnsavedChanges)
+            assertFalse(vm.uiState.value.isPeekingApp)
+            assertEquals(BackgroundMode.DYNAMIC, vm.uiState.value.appearance.backgroundMode)
+            assertEquals(SurfaceStyle.GLASS, vm.uiState.value.appearance.surfaceStyle)
+            assertFalse("bg_wide_temp.jpg" in storedFiles)
         }
 }

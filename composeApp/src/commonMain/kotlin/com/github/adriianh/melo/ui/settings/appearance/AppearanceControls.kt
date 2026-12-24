@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,13 +32,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
@@ -57,13 +59,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.AppearanceContrastMath
 import com.github.adriianh.core.domain.model.AppearanceState
@@ -124,12 +131,10 @@ import com.github.adriianh.melo.resources.appearance_orbs_over_bg_desc
 import com.github.adriianh.melo.resources.appearance_scrim_auto_adjusted
 import com.github.adriianh.melo.resources.appearance_scrim_label
 import com.github.adriianh.melo.resources.appearance_scrim_min_note
-import com.github.adriianh.melo.resources.appearance_section_accent
 import com.github.adriianh.melo.resources.appearance_section_accent_hint
 import com.github.adriianh.melo.resources.appearance_section_home
 import com.github.adriianh.melo.resources.appearance_section_home_hint
 import com.github.adriianh.melo.resources.appearance_section_motion
-import com.github.adriianh.melo.resources.appearance_section_themes
 import com.github.adriianh.melo.resources.appearance_shape_round
 import com.github.adriianh.melo.resources.appearance_shape_soft
 import com.github.adriianh.melo.resources.appearance_shape_straight
@@ -143,6 +148,8 @@ import com.github.adriianh.melo.resources.common_action_cancel
 import com.github.adriianh.melo.resources.stats_date_picker_apply
 import com.github.adriianh.melo.theme.LocalMeloDensity
 import com.github.adriianh.melo.ui.components.controls.SegmentedControl
+import com.github.adriianh.melo.ui.settings.SettingsRowDivider
+import com.github.adriianh.melo.ui.settings.SettingsSection
 import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -655,9 +662,10 @@ internal fun AccentColorSection(
     var showCustomDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AppearanceSectionHeader(
-            title = stringResource(Res.string.appearance_section_accent),
-            hint = stringResource(Res.string.appearance_section_accent_hint),
+        Text(
+            text = stringResource(Res.string.appearance_section_accent_hint),
+            style = MeloType.labelSmall,
+            color = MeloColors.textMuted,
         )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -904,79 +912,167 @@ internal fun HomeSectionsOrderControl(
     onMoveSection: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppearanceSectionHeader(
-            title = stringResource(Res.string.appearance_section_home),
-            hint = stringResource(Res.string.appearance_section_home_hint),
+    val latestSections by rememberUpdatedState(sections)
+    var draggingType by remember { mutableStateOf<HomeSectionType?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var rowHeightPx by remember { mutableFloatStateOf(120f) }
+
+    SettingsSection(
+        caption = stringResource(Res.string.appearance_section_home),
+        modifier = modifier,
+    ) {
+        Text(
+            text = stringResource(Res.string.appearance_section_home_hint),
+            style = MeloType.labelSmall,
+            color = MeloColors.textMuted,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
         )
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MeloColors.surface2.copy(alpha = 0.55f),
-            border = BorderStroke(1.dp, MeloColors.border),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                sections.forEachIndexed { index, pref ->
-                    val label = pref.type.uiLabel()
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        IconButton(
-                            onClick = { onMoveSection(index, index - 1) },
-                            enabled = index > 0,
-                            modifier = Modifier.size(44.dp),
-                        ) {
-                            val upTint =
-                                if (index > 0) {
-                                    MeloColors.textSecondary
-                                } else {
-                                    MeloColors.textMuted.copy(alpha = 0.35f)
-                                }
-                            Icon(
-                                imageVector = Icons.Default.ArrowUpward,
-                                contentDescription = stringResource(Res.string.appearance_move_up, label),
-                                tint = upTint,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = { onMoveSection(index, index + 1) },
-                            enabled = index < sections.lastIndex,
-                            modifier = Modifier.size(44.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowDownward,
-                                contentDescription = stringResource(Res.string.appearance_move_down, label),
-                                tint =
-                                    if (index < sections.lastIndex) {
-                                        MeloColors.textSecondary
-                                    } else {
-                                        MeloColors.textMuted.copy(alpha = 0.35f)
-                                    },
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Text(
-                            text = label,
-                            style = MeloType.labelMedium,
-                            color = MeloColors.textPrimary,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Switch(
-                            checked = pref.visible,
-                            onCheckedChange = { onToggleSection(pref.type, it) },
-                        )
+        sections.forEachIndexed { index, pref ->
+            if (index > 0) {
+                SettingsRowDivider()
+            }
+            val isDragging = draggingType == pref.type
+            HomeSectionReorderRow(
+                pref = pref,
+                index = index,
+                lastIndex = sections.lastIndex,
+                isDragging = isDragging,
+                dragOffsetY = dragOffsetY,
+                onMeasuredHeight = { height -> rowHeightPx = height },
+                onDragStart = {
+                    draggingType = pref.type
+                    dragOffsetY = 0f
+                },
+                onDragEndOrCancel = {
+                    draggingType = null
+                    dragOffsetY = 0f
+                },
+                onVerticalDrag = { dragAmount ->
+                    dragOffsetY += dragAmount
+                    val currentList = latestSections
+                    val currentIdx = currentList.indexOfFirst { it.type == pref.type }
+                    val threshold = (rowHeightPx * 0.55f).coerceAtLeast(24f)
+                    val canMoveDown = currentIdx >= 0 && currentIdx < currentList.lastIndex
+                    if (canMoveDown && dragOffsetY > threshold) {
+                        onMoveSection(currentIdx, currentIdx + 1)
+                        dragOffsetY -= rowHeightPx
+                    } else if (currentIdx > 0 && dragOffsetY < -threshold) {
+                        onMoveSection(currentIdx, currentIdx - 1)
+                        dragOffsetY += rowHeightPx
                     }
-                }
+                },
+                onMoveUp = { onMoveSection(index, index - 1) },
+                onMoveDown = { onMoveSection(index, index + 1) },
+                onToggleVisible = { onToggleSection(pref.type, it) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeSectionReorderRow(
+    pref: HomeSectionPreference,
+    index: Int,
+    lastIndex: Int,
+    isDragging: Boolean,
+    dragOffsetY: Float,
+    onMeasuredHeight: (Float) -> Unit,
+    onDragStart: () -> Unit,
+    onDragEndOrCancel: () -> Unit,
+    onVerticalDrag: (Float) -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onToggleVisible: (Boolean) -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val label = pref.type.uiLabel()
+    val canMoveUp = index > 0
+    val canMoveDown = index < lastIndex
+    val latestOnVerticalDrag by rememberUpdatedState(onVerticalDrag)
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .zIndex(if (isDragging) 1f else 0f)
+                .onSizeChanged { if (it.height > 0) onMeasuredHeight(it.height.toFloat()) }
+                .graphicsLayer {
+                    translationY = if (isDragging) dragOffsetY else 0f
+                    scaleX = if (isDragging) 1.015f else 1f
+                    scaleY = if (isDragging) 1.015f else 1f
+                }.background(if (isDragging) primary.copy(alpha = 0.14f) else Color.Transparent)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .pointerInput(pref.type) {
+                        detectVerticalDragGestures(
+                            onDragStart = { onDragStart() },
+                            onDragEnd = { onDragEndOrCancel() },
+                            onDragCancel = { onDragEndOrCancel() },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                latestOnVerticalDrag(dragAmount)
+                            },
+                        )
+                    },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.DragIndicator,
+                contentDescription = null,
+                tint = if (isDragging) primary else MeloColors.textMuted,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        Text(
+            text = label,
+            style = MeloType.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = if (pref.visible) MeloColors.textPrimary else MeloColors.textMuted,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = onMoveUp,
+                enabled = canMoveUp,
+                modifier = Modifier.size(34.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowUp,
+                    contentDescription = stringResource(Res.string.appearance_move_up, label),
+                    tint = if (canMoveUp) MeloColors.textSecondary else MeloColors.textMuted.copy(alpha = 0.25f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            IconButton(
+                onClick = onMoveDown,
+                enabled = canMoveDown,
+                modifier = Modifier.size(34.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(Res.string.appearance_move_down, label),
+                    tint = if (canMoveDown) MeloColors.textSecondary else MeloColors.textMuted.copy(alpha = 0.25f),
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
+
+        Switch(
+            checked = pref.visible,
+            onCheckedChange = onToggleVisible,
+        )
     }
 }
 
@@ -986,40 +1082,37 @@ internal fun ThemeImportExportSection(
     onImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AppearanceSectionHeader(title = stringResource(Res.string.appearance_section_themes))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        OutlinedButton(
+            onClick = onExport,
+            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MeloColors.textPrimary),
+            border = BorderStroke(1.dp, MeloColors.borderStrong),
         ) {
-            OutlinedButton(
-                onClick = onExport,
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MeloColors.textPrimary),
-                border = BorderStroke(1.dp, MeloColors.borderStrong),
-            ) {
-                Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(Res.string.appearance_theme_export),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            OutlinedButton(
-                onClick = onImport,
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MeloColors.textPrimary),
-                border = BorderStroke(1.dp, MeloColors.borderStrong),
-            ) {
-                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(Res.string.appearance_theme_import),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(Res.string.appearance_theme_export),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        OutlinedButton(
+            onClick = onImport,
+            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MeloColors.textPrimary),
+            border = BorderStroke(1.dp, MeloColors.borderStrong),
+        ) {
+            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(Res.string.appearance_theme_import),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -86,6 +86,7 @@ fun MiniApp(
     modifier: Modifier = Modifier,
     backgroundBitmap: ImageBitmap? = null,
     animateOrbs: Boolean = false,
+    consumePointerEvents: Boolean = true,
     sidebarConfig: MiniSidebarConfig = MiniSidebarConfig(),
     sampleTracks: List<MiniAppSampleTrack> = DEFAULT_MINI_APP_TRACKS,
 ) {
@@ -96,7 +97,10 @@ fun MiniApp(
         modifier =
             modifier
                 .clipToBounds()
-                .nonInteractivePreview(contentDescription),
+                .nonInteractivePreview(
+                    contentDescription = contentDescription,
+                    consumePointerEvents = consumePointerEvents,
+                ),
         content = {
             Box(modifier = Modifier.size(designWidth, designHeight)) {
                 MiniAppDesignCanvas(

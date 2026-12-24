@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -60,22 +61,31 @@ import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
-private val SPLIT_PREVIEW_MIN_WIDTH = 620.dp
+private val SPLIT_PREVIEW_MIN_WIDTH = 600.dp
 
 /**
- * Blocks all pointer events, removes descendants from focus traversal, and collapses
- * accessibility semantics into a single descriptive node so live previews never trap
- * focus or screen readers.
+ * Removes descendants from focus traversal and collapses accessibility semantics into a single
+ * descriptive node. When [consumePointerEvents] is true, pointer input is also consumed at the
+ * initial pass so nothing inside can be clicked; set it to false inside clickable thumbnails.
  */
-fun Modifier.nonInteractivePreview(contentDescription: String): Modifier =
+fun Modifier.nonInteractivePreview(
+    contentDescription: String,
+    consumePointerEvents: Boolean = true,
+): Modifier =
     this
-        .pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        .then(
+            if (consumePointerEvents) {
+                Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
+                    }
                 }
-            }
-        }.focusProperties { canFocus = false }
+            } else {
+                Modifier
+            },
+        ).focusProperties { canFocus = false }
         .clearAndSetSemantics { this.contentDescription = contentDescription }
 
 @Composable
@@ -86,9 +96,10 @@ internal fun SettingsLivePreviewFrame(
     modifier: Modifier = Modifier,
     previewTitle: String = stringResource(Res.string.appearance_preview_title),
     previewSubtitle: String = stringResource(Res.string.appearance_preview_live_hint),
-    stickyColumnWidth: Dp = 320.dp,
+    stickyColumnWidth: Dp = 300.dp,
     optionsScrollState: ScrollState = rememberScrollState(),
     horizontalPadding: Dp = 0.dp,
+    bottomSpacerHeight: Dp = 24.dp,
     optionsContent: @Composable ColumnScope.() -> Unit,
 ) {
     val effectiveReduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
@@ -96,6 +107,7 @@ internal fun SettingsLivePreviewFrame(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useSideBySide = maxWidth >= SPLIT_PREVIEW_MIN_WIDTH
+        val maxViewportHeight = maxHeight
 
         if (useSideBySide) {
             Row(
@@ -108,45 +120,54 @@ internal fun SettingsLivePreviewFrame(
                             .weight(1f)
                             .fillMaxHeight()
                             .verticalScroll(optionsScrollState),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     optionsContent()
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(bottomSpacerHeight))
                 }
 
-                Surface(
+                Box(
                     modifier =
                         Modifier
                             .width(stickyColumnWidth)
                             .fillMaxHeight()
                             .padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MeloColors.surface2.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MeloColors.border),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    val previewScroll = rememberScrollState()
-                    Column(
+                    Surface(
                         modifier =
                             Modifier
-                                .fillMaxSize()
-                                .verticalScroll(previewScroll)
-                                .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                .fillMaxWidth()
+                                .wrapContentHeight()
+                                .heightIn(max = maxViewportHeight - 16.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MeloColors.surface2.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MeloColors.border),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = previewTitle,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MeloColors.textPrimary,
-                            )
-                            Text(
-                                text = previewSubtitle,
-                                style = MeloType.labelSmall,
-                                color = MeloColors.textMuted,
-                            )
+                        val previewScroll = rememberScrollState()
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(previewScroll)
+                                    .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = previewTitle,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MeloColors.textPrimary,
+                                )
+                                Text(
+                                    text = previewSubtitle,
+                                    style = MeloType.labelSmall,
+                                    color = MeloColors.textMuted,
+                                )
+                            }
+                            previewContent()
                         }
-                        previewContent()
                     }
                 }
             }
@@ -158,7 +179,7 @@ internal fun SettingsLivePreviewFrame(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    color = MeloColors.surface2.copy(alpha = 0.6f),
+                    color = MeloColors.surface2.copy(alpha = 0.55f),
                     border = BorderStroke(1.dp, MeloColors.border),
                 ) {
                     Column(
@@ -224,10 +245,10 @@ internal fun SettingsLivePreviewFrame(
                             .weight(1f)
                             .fillMaxWidth()
                             .verticalScroll(optionsScrollState),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     optionsContent()
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(bottomSpacerHeight))
                 }
             }
         }

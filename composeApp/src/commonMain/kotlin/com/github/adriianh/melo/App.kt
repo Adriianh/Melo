@@ -78,6 +78,7 @@ import com.github.adriianh.melo.ui.resolveSidebarGlowFactor
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsCategory
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
+import com.github.adriianh.melo.ui.settings.appearance.AppearanceViewModel
 import com.github.adriianh.melo.ui.settings.hasAvailableUpdate
 import com.github.adriianh.melo.ui.share.LocalOnOpenShare
 import com.github.adriianh.melo.ui.share.ShareViewModel
@@ -114,6 +115,7 @@ fun App(
     val sidebarViewModel: SidebarViewModel = koinViewModel()
     val mergeReviewViewModel: MergeReviewViewModel = koinViewModel()
     val shareViewModel: ShareViewModel = koinViewModel()
+    val appearanceViewModel: AppearanceViewModel = koinViewModel()
     val getSettingsUseCase: GetSettingsUseCase = koinInject()
     val updateSettingsUseCase: UpdateSettingsUseCase = koinInject()
     val offlineRepository: OfflineRepository = koinInject()
@@ -155,7 +157,15 @@ fun App(
 
     val isSystemDark = isSystemInDarkTheme()
     val isDarkTheme = settings.themeMode.resolveDarkTheme(isSystemDark)
-    val appearanceState = remember(settings) { settings.resolvedAppearance() }
+    val appearanceUiState by appearanceViewModel.uiState.collectAsState()
+    val windowSizeClass = rememberMeloWindowSizeClass()
+    val appState = rememberAppState()
+    val appearanceState =
+        if (appState.showSettingsSheet) {
+            appearanceUiState.activePreviewState
+        } else {
+            settings.resolvedAppearance()
+        }
     val themeAccent = remember(settings.theme) { settings.theme.toAccentColor() }
     val savedAccent: Color? =
         remember(settings.lastAccentColor) {
@@ -172,9 +182,6 @@ fun App(
             AccentSource.AutoFromCover -> runtimeAccent
             is AccentSource.FixedColor -> Color(source.argb)
         }
-
-    val windowSizeClass = rememberMeloWindowSizeClass()
-    val appState = rememberAppState()
 
     val onToggleTheme: () -> Unit =
         remember(coroutineScope, updateSettingsUseCase, isSystemDark) {
@@ -459,6 +466,7 @@ fun App(
                             playerViewModel = playerViewModel,
                             loginViewModel = loginViewModel,
                             updateViewModel = updateViewModel,
+                            appearanceViewModel = appearanceViewModel,
                             updateSettingsUseCase = updateSettingsUseCase,
                             offlineRepository = offlineRepository,
                             onToggleTheme = onToggleTheme,

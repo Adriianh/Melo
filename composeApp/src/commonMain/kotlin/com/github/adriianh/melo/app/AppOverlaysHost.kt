@@ -19,11 +19,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,6 +40,9 @@ import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.domain.usecase.stats.ClearListeningHistoryUseCase
 import com.github.adriianh.core.util.MeloVersion
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.appearance_draft_discard
+import com.github.adriianh.melo.resources.appearance_draft_discard_message
+import com.github.adriianh.melo.resources.appearance_draft_discard_title
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.merge_review_appended_snackbar
 import com.github.adriianh.melo.resources.merge_review_created_snackbar
@@ -65,8 +72,11 @@ import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
 import com.github.adriianh.melo.ui.playlist.merge.PlaylistBatchSelectionBar
 import com.github.adriianh.melo.ui.settings.ChangelogDialog
 import com.github.adriianh.melo.ui.settings.SettingsCategory
+import com.github.adriianh.melo.ui.settings.SettingsConfirmDialog
 import com.github.adriianh.melo.ui.settings.SettingsModal
 import com.github.adriianh.melo.ui.settings.UpdateViewModel
+import com.github.adriianh.melo.ui.settings.appearance.AppearancePeekOverlayBar
+import com.github.adriianh.melo.ui.settings.appearance.AppearanceViewModel
 import com.github.adriianh.melo.ui.settings.rememberSettingsActions
 import com.github.adriianh.melo.ui.share.ShareDialogHost
 import com.github.adriianh.melo.ui.wrapped.WrappedScreen
@@ -86,6 +96,7 @@ internal fun AppOverlaysHost(
     playerViewModel: PlayerViewModel,
     loginViewModel: LoginViewModel,
     updateViewModel: UpdateViewModel,
+    appearanceViewModel: AppearanceViewModel,
     updateSettingsUseCase: UpdateSettingsUseCase,
     offlineRepository: OfflineRepository,
     onToggleTheme: () -> Unit,
@@ -109,14 +120,52 @@ internal fun AppOverlaysHost(
     )
 
     if (appState.showSettingsSheet) {
-        SettingsModalOverlay(
-            appState = appState,
-            overlayState = overlayState,
-            coroutineScope = coroutineScope,
-            loginViewModel = loginViewModel,
-            updateSettingsUseCase = updateSettingsUseCase,
-            offlineRepository = offlineRepository,
-        )
+        val appearanceUiState by appearanceViewModel.uiState.collectAsState()
+        var confirmDiscardAppearance by remember { mutableStateOf(false) }
+
+        if (appearanceUiState.isPeekingApp) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(bottom = 24.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                AppearancePeekOverlayBar(
+                    onReturnToSettings = { appearanceViewModel.setPeekingApp(false) },
+                    onDiscard = { appearanceViewModel.discardChanges() },
+                    onSave = { appearanceViewModel.saveChanges() },
+                )
+            }
+        } else {
+            SettingsModalOverlay(
+                appState = appState,
+                overlayState = overlayState,
+                coroutineScope = coroutineScope,
+                loginViewModel = loginViewModel,
+                updateSettingsUseCase = updateSettingsUseCase,
+                offlineRepository = offlineRepository,
+                onRequestClose = {
+                    if (appearanceUiState.hasUnsavedChanges) {
+                        confirmDiscardAppearance = true
+                    } else {
+                        appState.closeSettings()
+                    }
+                },
+            )
+        }
+
+        if (confirmDiscardAppearance) {
+            SettingsConfirmDialog(
+                title = stringResource(Res.string.appearance_draft_discard_title),
+                message = stringResource(Res.string.appearance_draft_discard_message),
+                confirmText = stringResource(Res.string.appearance_draft_discard),
+                icon = Icons.Default.RestartAlt,
+                onConfirm = {
+                    confirmDiscardAppearance = false
+                    appearanceViewModel.discardChanges()
+                    appState.closeSettings()
+                },
+                onDismiss = { confirmDiscardAppearance = false },
+            )
+        }
     }
 
     if (appState.showCommandPalette) {
@@ -370,6 +419,7 @@ private fun SettingsModalOverlay(
     loginViewModel: LoginViewModel,
     updateSettingsUseCase: UpdateSettingsUseCase,
     offlineRepository: OfflineRepository,
+    onRequestClose: () -> Unit,
 ) {
     val clearListeningHistoryUseCase: ClearListeningHistoryUseCase = koinInject()
     val settingsActions =
@@ -400,7 +450,7 @@ private fun SettingsModalOverlay(
         actions = settingsActions,
         initialCategory = appState.settingsInitialCategory,
         highlightedSettingId = appState.highlightedSettingId,
-        onDismiss = appState::closeSettings,
+        onDismiss = onRequestClose,
     )
 }
 

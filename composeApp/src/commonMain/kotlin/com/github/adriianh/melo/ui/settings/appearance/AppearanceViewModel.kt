@@ -49,7 +49,6 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
-private const val SLIDER_PERSIST_DEBOUNCE_MS = 150L
 private const val HOVER_DEBOUNCE_MS = 60L
 private const val MAX_BLUR_THUMB_CACHE_ENTRIES = 4
 private const val LARGE_PREVIEW_MAX_PX = 512
@@ -65,6 +64,8 @@ sealed interface AppearanceEvent {
         val mode: BackgroundMode,
         val canUndo: Boolean,
     ) : AppearanceEvent
+
+    data object ChangesSaved : AppearanceEvent
 
     data class ThemeImported(
         val name: String,
@@ -84,14 +85,19 @@ enum class ThemeImportFailureReason {
 }
 
 data class AppearanceUiState(
-    val appearance: AppearanceState = AppearanceState(),
+    val savedAppearance: AppearanceState = AppearanceState(),
+    val appearance: AppearanceState = savedAppearance,
     val hoveredPreview: AppearanceState? = null,
     val sharedBlurredThumb: ImageBitmap? = null,
     val largePreviewBitmap: ImageBitmap? = null,
     val isImportingImage: Boolean = false,
+    val isPeekingApp: Boolean = false,
     val undoSnapshot: AppearanceState? = null,
     val pendingEvent: AppearanceEvent? = null,
 ) {
+    val hasUnsavedChanges: Boolean
+        get() = appearance != savedAppearance
+
     val activePreviewState: AppearanceState
         get() = hoveredPreview ?: appearance
 }
@@ -122,14 +128,18 @@ class AppearanceViewModel(
     private val clock: Clock = Clock.System,
     private val storageOps: BackgroundImageStorageOps = BackgroundImageStorageOps(),
 ) : ViewModel() {
+    private val initialAppearance = getSettingsUseCase.getInitial().resolvedAppearance()
     private val _uiState =
         MutableStateFlow(
-            AppearanceUiState(appearance = getSettingsUseCase.getInitial().resolvedAppearance()),
+            AppearanceUiState(
+                savedAppearance = initialAppearance,
+                appearance = initialAppearance,
+            ),
         )
     val uiState: StateFlow<AppearanceUiState> = _uiState.asStateFlow()
 
     private val thumbCache = LinkedHashMap<BlurCacheKey, ImageBitmap>()
-    private var persistJob: Job? = null
+    private val pendingImportedFiles = mutableSetOf<String>()
     private var hoverDebounceJob: Job? = null
     private var bitmapLoadJob: Job? = null
 
@@ -142,21 +152,27 @@ class AppearanceViewModel(
         viewModelScope.launch {
             getSettingsUseCase().drop(1).collect { settings ->
                 val resolved = settings.resolvedAppearance()
-                if (persistJob?.isActive != true) {
-                    _uiState.update { it.copy(appearance = resolved) }
+                _uiState.update { current ->
+                    val keepDraft = current.hasUnsavedChanges
+                    current.copy(
+                        savedAppearance = resolved,
+                        appearance = if (keepDraft) current.appearance else resolved,
+                    )
                 }
-                refreshPreviewBitmaps(resolved)
+                refreshPreviewBitmaps(_uiState.value.appearance)
             }
         }
     }
 
     private fun sweepOrphanedBackgrounds() {
         viewModelScope.launch {
-            val current = _uiState.value.appearance
+            val state = _uiState.value
             val referenced =
                 setOfNotNull(
-                    current.backgroundImage.storedPath,
-                    current.compactBackgroundImage?.storedPath,
+                    state.savedAppearance.backgroundImage.storedPath,
+                    state.savedAppearance.compactBackgroundImage?.storedPath,
+                    state.appearance.backgroundImage.storedPath,
+                    state.appearance.compactBackgroundImage?.storedPath,
                 )
             storageOps.listFiles().forEach { fileName ->
                 if (fileName !in referenced) {
@@ -174,7 +190,7 @@ class AppearanceViewModel(
                 backgroundMode = mode,
                 scrimAlpha = previous.copy(backgroundMode = mode).effectiveGuardedScrimAlpha(isCompact = false),
             )
-        applyImmediate(
+        applyDraft(
             updated = updated,
             undoSnapshot = previous,
             event = AppearanceEvent.BackgroundChanged(mode = mode, canUndo = true),
@@ -205,14 +221,22 @@ class AppearanceViewModel(
         imported: ImportedBackgroundImage,
         slot: BackgroundImageSlot,
     ) {
-        val latest = _uiState.value.appearance
+        val state = _uiState.value
+        val latest = state.appearance
+        pendingImportedFiles += imported.fileName
         val oldPath =
             when (slot) {
                 BackgroundImageSlot.WIDE -> latest.backgroundImage.storedPath
                 BackgroundImageSlot.COMPACT -> latest.compactBackgroundImage?.storedPath
             }
-        if (oldPath != null && oldPath != imported.fileName) {
+        val savedPaths =
+            setOfNotNull(
+                state.savedAppearance.backgroundImage.storedPath,
+                state.savedAppearance.compactBackgroundImage?.storedPath,
+            )
+        if (oldPath != null && oldPath != imported.fileName && oldPath !in savedPaths) {
             storageOps.deleteFile(oldPath)
+            pendingImportedFiles -= oldPath
         }
         val newConfig =
             BackgroundImageConfig(
@@ -242,7 +266,7 @@ class AppearanceViewModel(
                     )
             }
         _uiState.update { it.copy(isImportingImage = false) }
-        applyImmediate(
+        applyDraft(
             updated = updated,
             undoSnapshot = latest,
             event = AppearanceEvent.BackgroundChanged(BackgroundMode.OWN_IMAGE, canUndo = true),
@@ -253,19 +277,14 @@ class AppearanceViewModel(
         val previous = _uiState.value.appearance
         val updated =
             when (slot) {
-                BackgroundImageSlot.WIDE -> {
-                    storageOps.deleteFile(previous.backgroundImage.storedPath)
+                BackgroundImageSlot.WIDE ->
                     previous.copy(
                         backgroundMode = BackgroundMode.DYNAMIC,
                         backgroundImage = BackgroundImageConfig(),
                     )
-                }
-                BackgroundImageSlot.COMPACT -> {
-                    storageOps.deleteFile(previous.compactBackgroundImage?.storedPath)
-                    previous.copy(compactBackgroundImage = null)
-                }
+                BackgroundImageSlot.COMPACT -> previous.copy(compactBackgroundImage = null)
             }
-        applyImmediate(
+        applyDraft(
             updated = updated,
             undoSnapshot = previous,
             event = AppearanceEvent.BackgroundChanged(updated.backgroundMode, canUndo = true),
@@ -274,7 +293,7 @@ class AppearanceViewModel(
 
     fun updateBlurPx(blurPx: Float) {
         val clamped = blurPx.coerceIn(0f, MAX_BACKGROUND_BLUR_PX)
-        applyDebounced { it.copy(blurPx = clamped) }
+        applyDraft(_uiState.value.appearance.copy(blurPx = clamped))
     }
 
     fun updateScrimAlpha(
@@ -284,7 +303,7 @@ class AppearanceViewModel(
         val current = _uiState.value.appearance
         val minRequired = current.minimumRequiredScrim(isCompact)
         val clamped = scrimAlpha.coerceIn(maxOf(MIN_BACKGROUND_SCRIM, minRequired), MAX_BACKGROUND_SCRIM)
-        applyDebounced { it.copy(scrimAlpha = clamped) }
+        applyDraft(current.copy(scrimAlpha = clamped))
     }
 
     fun updateImageCrop(
@@ -294,14 +313,15 @@ class AppearanceViewModel(
     ) {
         val x = cropX.coerceIn(0f, 1f)
         val y = cropY.coerceIn(0f, 1f)
-        applyDebounced { current ->
-            val compact = current.compactBackgroundImage
+        val current = _uiState.value.appearance
+        val compact = current.compactBackgroundImage
+        val updated =
             if (isCompact && compact?.hasImage == true) {
                 current.copy(compactBackgroundImage = compact.copy(cropX = x, cropY = y))
             } else {
                 current.copy(backgroundImage = current.backgroundImage.copy(cropX = x, cropY = y))
             }
-        }
+        applyDraft(updated)
     }
 
     fun updateImageZoom(
@@ -309,25 +329,26 @@ class AppearanceViewModel(
         isCompact: Boolean = false,
     ) {
         val clamped = zoom.coerceIn(1.0f, 2.5f)
-        applyDebounced { current ->
-            val compact = current.compactBackgroundImage
+        val current = _uiState.value.appearance
+        val compact = current.compactBackgroundImage
+        val updated =
             if (isCompact && compact?.hasImage == true) {
                 current.copy(compactBackgroundImage = compact.copy(zoom = clamped))
             } else {
                 current.copy(backgroundImage = current.backgroundImage.copy(zoom = clamped))
             }
-        }
+        applyDraft(updated)
     }
 
     fun setOrbsOverBackground(enabled: Boolean) {
-        applyImmediate(_uiState.value.appearance.copy(orbsOverBackground = enabled))
+        applyDraft(_uiState.value.appearance.copy(orbsOverBackground = enabled))
     }
 
     fun setGradientColors(
         startArgb: Long,
         endArgb: Long,
     ) {
-        applyImmediate(
+        applyDraft(
             _uiState.value.appearance.copy(
                 gradientStartArgb = startArgb,
                 gradientEndArgb = endArgb,
@@ -336,23 +357,23 @@ class AppearanceViewModel(
     }
 
     fun selectAccentSource(source: AccentSource) {
-        applyImmediate(_uiState.value.appearance.copy(accentSource = source))
+        applyDraft(_uiState.value.appearance.copy(accentSource = source))
     }
 
     fun selectSurfaceStyle(style: SurfaceStyle) {
-        applyImmediate(_uiState.value.appearance.copy(surfaceStyle = style))
+        applyDraft(_uiState.value.appearance.copy(surfaceStyle = style))
     }
 
     fun selectCornerShape(shape: CornerShape) {
-        applyImmediate(_uiState.value.appearance.copy(cornerShape = shape))
+        applyDraft(_uiState.value.appearance.copy(cornerShape = shape))
     }
 
     fun selectDensity(density: UiDensity) {
-        applyImmediate(_uiState.value.appearance.copy(density = density))
+        applyDraft(_uiState.value.appearance.copy(density = density))
     }
 
     fun selectMotion(motion: MotionPreference) {
-        applyImmediate(_uiState.value.appearance.copy(motion = motion))
+        applyDraft(_uiState.value.appearance.copy(motion = motion))
     }
 
     fun toggleHomeSection(
@@ -365,7 +386,7 @@ class AppearanceViewModel(
                 .map { pref ->
                     if (pref.type == type) pref.copy(visible = visible) else pref
                 }
-        applyImmediate(_uiState.value.appearance.copy(homeSections = sections))
+        applyDraft(_uiState.value.appearance.copy(homeSections = sections))
     }
 
     fun moveHomeSection(
@@ -379,7 +400,7 @@ class AppearanceViewModel(
         if (fromIndex !in mutable.indices || toIndex !in mutable.indices || fromIndex == toIndex) return
         val moved = mutable.removeAt(fromIndex)
         mutable.add(toIndex, moved)
-        applyImmediate(_uiState.value.appearance.copy(homeSections = mutable))
+        applyDraft(_uiState.value.appearance.copy(homeSections = mutable))
     }
 
     fun setHoveredPreview(preview: AppearanceState?) {
@@ -395,9 +416,71 @@ class AppearanceViewModel(
             }
     }
 
+    fun setPeekingApp(peeking: Boolean) {
+        _uiState.update { it.copy(isPeekingApp = peeking, hoveredPreview = null) }
+    }
+
+    fun saveChanges() {
+        val state = _uiState.value
+        val draft = state.appearance
+        val keepPaths =
+            setOfNotNull(
+                draft.backgroundImage.storedPath,
+                draft.compactBackgroundImage?.storedPath,
+            )
+        val previousPaths =
+            setOfNotNull(
+                state.savedAppearance.backgroundImage.storedPath,
+                state.savedAppearance.compactBackgroundImage?.storedPath,
+            ) + pendingImportedFiles
+        previousPaths.forEach { path ->
+            if (path !in keepPaths) {
+                storageOps.deleteFile(path)
+            }
+        }
+        pendingImportedFiles.clear()
+        _uiState.update {
+            it.copy(
+                savedAppearance = draft,
+                appearance = draft,
+                hoveredPreview = null,
+                isPeekingApp = false,
+                undoSnapshot = null,
+                pendingEvent = AppearanceEvent.ChangesSaved,
+            )
+        }
+        viewModelScope.launch {
+            updateSettingsUseCase { current -> current.withAppearance(draft) }
+        }
+    }
+
+    fun discardChanges() {
+        val saved = _uiState.value.savedAppearance
+        val savedPaths =
+            setOfNotNull(
+                saved.backgroundImage.storedPath,
+                saved.compactBackgroundImage?.storedPath,
+            )
+        pendingImportedFiles.forEach { path ->
+            if (path !in savedPaths) {
+                storageOps.deleteFile(path)
+            }
+        }
+        pendingImportedFiles.clear()
+        _uiState.update {
+            it.copy(
+                appearance = saved,
+                hoveredPreview = null,
+                isPeekingApp = false,
+                undoSnapshot = null,
+            )
+        }
+        refreshPreviewBitmaps(saved)
+    }
+
     fun undoLastBackgroundChange() {
         val snapshot = _uiState.value.undoSnapshot ?: return
-        applyImmediate(updated = snapshot, undoSnapshot = null, event = null)
+        applyDraft(updated = snapshot, undoSnapshot = null, event = null)
     }
 
     fun consumePendingEvent() {
@@ -406,9 +489,7 @@ class AppearanceViewModel(
 
     fun resetAppearance() {
         val previous = _uiState.value.appearance
-        storageOps.deleteFile(previous.backgroundImage.storedPath)
-        storageOps.deleteFile(previous.compactBackgroundImage?.storedPath)
-        applyImmediate(
+        applyDraft(
             updated = AppearanceState(),
             undoSnapshot = previous,
             event = AppearanceEvent.BackgroundChanged(BackgroundMode.DYNAMIC, canUndo = true),
@@ -451,7 +532,7 @@ class AppearanceViewModel(
                             name = envelope.name,
                             current = nextAppearance,
                         )
-                    applyImmediate(
+                    applyDraft(
                         updated = nextAppearance,
                         undoSnapshot = previous,
                         event = AppearanceEvent.ThemeImported(envelope.name),
@@ -486,6 +567,7 @@ class AppearanceViewModel(
         return if (imported == null) {
             current
         } else {
+            pendingImportedFiles += imported.fileName
             val guard = AppearanceContrastMath.minimumScrimForContrast(imported.meanLuminance)
             val newScrim = maxOf(current.effectiveScrimAlpha, guard)
             when (slot) {
@@ -521,7 +603,7 @@ class AppearanceViewModel(
         }
     }
 
-    private fun applyImmediate(
+    private fun applyDraft(
         updated: AppearanceState,
         undoSnapshot: AppearanceState? = _uiState.value.undoSnapshot,
         event: AppearanceEvent? = _uiState.value.pendingEvent,
@@ -534,25 +616,6 @@ class AppearanceViewModel(
             )
         }
         refreshPreviewBitmaps(updated)
-        persistJob?.cancel()
-        persistJob =
-            viewModelScope.launch {
-                val latest = _uiState.value.appearance
-                updateSettingsUseCase { current -> current.withAppearance(latest) }
-            }
-    }
-
-    private fun applyDebounced(transform: (AppearanceState) -> AppearanceState) {
-        val updated = transform(_uiState.value.appearance)
-        _uiState.update { it.copy(appearance = updated) }
-        refreshPreviewBitmaps(updated)
-        persistJob?.cancel()
-        persistJob =
-            viewModelScope.launch {
-                delay(SLIDER_PERSIST_DEBOUNCE_MS)
-                val latest = _uiState.value.appearance
-                updateSettingsUseCase { current -> current.withAppearance(latest) }
-            }
     }
 
     private fun refreshPreviewBitmaps(state: AppearanceState) {
