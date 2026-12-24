@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.DockedCollapsedArtworkMode
@@ -78,6 +79,7 @@ import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
 import org.jetbrains.compose.resources.stringResource
 
 enum class NowPlayingPreviewMode {
@@ -97,7 +99,8 @@ private val SAMPLE_LYRICS_LINES =
         SyncedLine(timeMs = 21_000L, text = "Guardamos el ritmo para regresar"),
     )
 
-private val NOW_PLAYING_PREVIEW_HEIGHT = 228.dp
+private val NOW_PLAYING_WIDE_PREVIEW_HEIGHT = 228.dp
+private val NOW_PLAYING_COMPACT_PREVIEW_HEIGHT = 188.dp
 
 @Composable
 internal fun NowPlayingSettingsLivePreview(
@@ -116,6 +119,8 @@ internal fun NowPlayingSettingsLivePreview(
             }
         }
     val resolvedMode = if (activeMode in availableModes) activeMode else NowPlayingPreviewMode.BACKDROP
+    val isCompact = rememberMeloWindowSizeClass().isCompact
+    val previewHeight = if (isCompact) NOW_PLAYING_COMPACT_PREVIEW_HEIGHT else NOW_PLAYING_WIDE_PREVIEW_HEIGHT
     val reduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
     val labels =
         mapOf(
@@ -127,7 +132,7 @@ internal fun NowPlayingSettingsLivePreview(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SegmentedControl(
             options = availableModes,
@@ -141,7 +146,7 @@ internal fun NowPlayingSettingsLivePreview(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(NOW_PLAYING_PREVIEW_HEIGHT)
+                    .height(previewHeight)
                     .nonInteractivePreview(a11yDesc),
         ) {
             Crossfade(
@@ -152,9 +157,17 @@ internal fun NowPlayingSettingsLivePreview(
             ) { mode ->
                 when (mode) {
                     NowPlayingPreviewMode.BACKDROP ->
-                        MiniNowPlayingPreview(settings = settings, modifier = Modifier.fillMaxSize())
+                        MiniNowPlayingPreview(
+                            settings = settings,
+                            previewHeight = previewHeight,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     NowPlayingPreviewMode.LYRICS ->
-                        MiniLyricsPreview(settings = settings, modifier = Modifier.fillMaxSize())
+                        MiniLyricsPreview(
+                            settings = settings,
+                            previewHeight = previewHeight,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     NowPlayingPreviewMode.DOCKED_PANEL ->
                         MiniDockedPanelPreview(settings = settings, modifier = Modifier.fillMaxSize())
                 }
@@ -167,6 +180,7 @@ internal fun NowPlayingSettingsLivePreview(
 internal fun MiniNowPlayingPreview(
     settings: Settings,
     modifier: Modifier = Modifier,
+    previewHeight: Dp = NOW_PLAYING_WIDE_PREVIEW_HEIGHT,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val cornerDp = (settings.resolvedArtworkCornerRadiusDp() * 0.65f).dp
@@ -179,7 +193,7 @@ internal fun MiniNowPlayingPreview(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(NOW_PLAYING_PREVIEW_HEIGHT)
+                .height(previewHeight)
                 .clip(RoundedCornerShape(14.dp))
                 .border(1.dp, MeloColors.borderStrong, RoundedCornerShape(14.dp)),
     ) {
@@ -194,8 +208,11 @@ internal fun MiniNowPlayingPreview(
         // Simulated blurred artwork backdrop wash so blur intensity + scrim differences are clearly visible
         MiniBackdropWashOverlay(blur = effectiveBlur, scrim = scrim, accent = primary)
 
+        val isCompactPreview = previewHeight < NOW_PLAYING_WIDE_PREVIEW_HEIGHT
+        val innerPadding = if (isCompactPreview) 10.dp else 14.dp
+        val artworkSize = if (isCompactPreview) 62.dp else 84.dp
         Column(
-            modifier = Modifier.matchParentSize().padding(14.dp),
+            modifier = Modifier.matchParentSize().padding(innerPadding),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -226,7 +243,7 @@ internal fun MiniNowPlayingPreview(
             Box(
                 modifier =
                     Modifier
-                        .size(84.dp)
+                        .size(artworkSize)
                         .clip(RoundedCornerShape(cornerDp))
                         .background(
                             Brush.linearGradient(
@@ -337,6 +354,7 @@ private fun MiniBackdropWashOverlay(
 internal fun MiniLyricsPreview(
     settings: Settings,
     modifier: Modifier = Modifier,
+    previewHeight: Dp = NOW_PLAYING_WIDE_PREVIEW_HEIGHT,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val fontScale = settings.resolvedLyricsFontScale()
@@ -359,7 +377,7 @@ internal fun MiniLyricsPreview(
     val topAnchorSpacer = if (settings.lyricsAnchorPosition == LyricsAnchorPosition.CENTER) 14.dp else 4.dp
 
     Column(
-        modifier = modifier.fillMaxWidth().height(NOW_PLAYING_PREVIEW_HEIGHT),
+        modifier = modifier.fillMaxWidth().height(previewHeight),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(

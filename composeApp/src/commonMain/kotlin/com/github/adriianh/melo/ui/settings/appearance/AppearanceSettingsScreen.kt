@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,6 +78,7 @@ import com.github.adriianh.melo.resources.appearance_draft_peek
 import com.github.adriianh.melo.resources.appearance_draft_save
 import com.github.adriianh.melo.resources.appearance_image_import_error
 import com.github.adriianh.melo.resources.appearance_image_picker_error
+import com.github.adriianh.melo.resources.appearance_preview_fullscreen
 import com.github.adriianh.melo.resources.appearance_preview_return
 import com.github.adriianh.melo.resources.appearance_reset_action
 import com.github.adriianh.melo.resources.appearance_section_accent
@@ -212,6 +214,19 @@ internal fun AppearanceSettingsScreen(
             optionsScrollState = optionsScrollState,
             horizontalPadding = horizontalPadding,
             bottomSpacerHeight = if (uiState.hasUnsavedChanges) 88.dp else 24.dp,
+            compactHeaderActions = {
+                IconButton(
+                    onClick = { showFullscreenDraft = true },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ZoomOutMap,
+                        contentDescription = stringResource(Res.string.appearance_preview_fullscreen),
+                        tint = MeloColors.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            },
             modifier = Modifier.fillMaxSize(),
             previewContent = {
                 AppearanceLivePreview(
@@ -222,7 +237,6 @@ internal fun AppearanceSettingsScreen(
                     largeBitmap = uiState.largePreviewBitmap ?: uiState.sharedBlurredThumb,
                     sidebarConfig = sidebarConfig,
                     onCropChange = { x, y -> viewModel?.updateImageCrop(x, y, isCompact) },
-                    onOpenFullscreen = { showFullscreenDraft = true },
                 )
             },
         ) {

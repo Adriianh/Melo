@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -24,11 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.OpenWith
-import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +45,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -75,7 +73,6 @@ internal fun AppearanceLivePreview(
     largeBitmap: ImageBitmap?,
     sidebarConfig: MiniSidebarConfig,
     onCropChange: (Float, Float) -> Unit,
-    onOpenFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val effectiveReduceMotion = previewState.isReducedMotion || rememberPrefersReducedMotion()
@@ -90,13 +87,17 @@ internal fun AppearanceLivePreview(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val previewBoxSizeModifier =
+            if (isCompact) {
+                Modifier.fillMaxWidth().height(152.dp)
+            } else {
+                Modifier.fillMaxWidth().aspectRatio(1.62f)
+            }
         Box(
             modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(if (isCompact) 1.5f else 1.62f)
+                previewBoxSizeModifier
                     .clip(RoundedCornerShape(14.dp))
                     .border(1.dp, MeloColors.borderStrong, RoundedCornerShape(14.dp))
                     .onSizeChanged { boxSize = it }
@@ -179,29 +180,7 @@ internal fun AppearanceLivePreview(
             }
         }
 
-        if (isCompact) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
-                OutlinedButton(
-                    onClick = onOpenFullscreen,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                    border = BorderStroke(1.dp, MeloColors.borderStrong),
-                ) {
-                    Icon(Icons.Default.ZoomOutMap, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(Res.string.appearance_preview_fullscreen),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        } else {
-            LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
-        }
+        LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
     }
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,11 +39,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +112,8 @@ internal fun SettingsLivePreviewFrame(
     optionsScrollState: ScrollState = rememberScrollState(),
     horizontalPadding: Dp = 0.dp,
     bottomSpacerHeight: Dp = 24.dp,
+    autoCollapseOnScroll: Boolean = true,
+    compactHeaderActions: (@Composable RowScope.() -> Unit)? = null,
     optionsContent: @Composable ColumnScope.() -> Unit,
 ) {
     val effectiveReduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
@@ -172,9 +186,17 @@ internal fun SettingsLivePreviewFrame(
                 }
             }
         } else {
+            val collapseState =
+                rememberCompactScrollCollapseState(
+                    previewCollapsed = previewCollapsed,
+                    onToggleCollapsed = onToggleCollapsed,
+                    optionsScrollState = optionsScrollState,
+                    enabled = autoCollapseOnScroll,
+                )
+
             Column(
                 modifier = Modifier.fillMaxSize().padding(horizontal = horizontalPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -183,8 +205,8 @@ internal fun SettingsLivePreviewFrame(
                     border = BorderStroke(1.dp, MeloColors.border),
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -197,33 +219,39 @@ internal fun SettingsLivePreviewFrame(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MeloColors.textPrimary,
                             )
-                            TextButton(
-                                onClick = onToggleCollapsed,
-                                modifier = Modifier.heightIn(min = minTouchTarget),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Text(
-                                    text =
-                                        stringResource(
+                                compactHeaderActions?.invoke(this)
+                                TextButton(
+                                    onClick = collapseState.onManualToggle,
+                                    modifier = Modifier.heightIn(min = minTouchTarget),
+                                ) {
+                                    Text(
+                                        text =
+                                            stringResource(
+                                                if (previewCollapsed) {
+                                                    Res.string.appearance_preview_show
+                                                } else {
+                                                    Res.string.appearance_preview_hide
+                                                },
+                                            ),
+                                        style = MeloType.labelSmall,
+                                        color = MeloColors.textSecondary,
+                                    )
+                                    Icon(
+                                        imageVector =
                                             if (previewCollapsed) {
-                                                Res.string.appearance_preview_show
+                                                Icons.Default.KeyboardArrowDown
                                             } else {
-                                                Res.string.appearance_preview_hide
+                                                Icons.Default.KeyboardArrowUp
                                             },
-                                        ),
-                                    style = MeloType.labelSmall,
-                                    color = MeloColors.textSecondary,
-                                )
-                                Icon(
-                                    imageVector =
-                                        if (previewCollapsed) {
-                                            Icons.Default.KeyboardArrowDown
-                                        } else {
-                                            Icons.Default.KeyboardArrowUp
-                                        },
-                                    contentDescription = null,
-                                    tint = MeloColors.textSecondary,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                        contentDescription = null,
+                                        tint = MeloColors.textSecondary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
 
@@ -244,6 +272,7 @@ internal fun SettingsLivePreviewFrame(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
+                            .nestedScroll(collapseState.connection)
                             .verticalScroll(optionsScrollState),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
@@ -252,5 +281,72 @@ internal fun SettingsLivePreviewFrame(
                 }
             }
         }
+    }
+}
+
+private class CompactScrollCollapseState(
+    val connection: NestedScrollConnection,
+    val onManualToggle: () -> Unit,
+)
+
+@Composable
+private fun rememberCompactScrollCollapseState(
+    previewCollapsed: Boolean,
+    onToggleCollapsed: () -> Unit,
+    optionsScrollState: ScrollState,
+    enabled: Boolean,
+): CompactScrollCollapseState {
+    val collapseThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val expandThresholdPx = with(LocalDensity.current) { 28.dp.toPx() }
+    var autoCollapsedByScroll by remember { mutableStateOf(false) }
+    var downwardDragPx by remember { mutableFloatStateOf(0f) }
+    var topPullUpPx by remember { mutableFloatStateOf(0f) }
+    val latestCollapsed by rememberUpdatedState(previewCollapsed)
+    val latestOnToggle by rememberUpdatedState(onToggleCollapsed)
+
+    val connection =
+        remember(optionsScrollState, enabled, collapseThresholdPx, expandThresholdPx) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (!enabled || source != NestedScrollSource.UserInput) return Offset.Zero
+                    val dy = available.y
+                    if (dy < 0f && !latestCollapsed) {
+                        topPullUpPx = 0f
+                        downwardDragPx += -dy
+                        if (downwardDragPx >= collapseThresholdPx && optionsScrollState.maxValue > 0) {
+                            downwardDragPx = 0f
+                            autoCollapsedByScroll = true
+                            latestOnToggle()
+                        }
+                    } else if (dy > 0f) {
+                        downwardDragPx = 0f
+                        val canExpandAtTop = latestCollapsed && autoCollapsedByScroll && optionsScrollState.value == 0
+                        if (canExpandAtTop) {
+                            topPullUpPx += dy
+                            if (topPullUpPx >= expandThresholdPx) {
+                                topPullUpPx = 0f
+                                autoCollapsedByScroll = false
+                                latestOnToggle()
+                            }
+                        }
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
+
+    return remember(connection) {
+        CompactScrollCollapseState(
+            connection = connection,
+            onManualToggle = {
+                autoCollapsedByScroll = false
+                downwardDragPx = 0f
+                topPullUpPx = 0f
+                latestOnToggle()
+            },
+        )
     }
 }
