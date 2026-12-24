@@ -54,6 +54,7 @@ import com.github.adriianh.melo.resources.appearance_preview_live_hint
 import com.github.adriianh.melo.resources.appearance_preview_show
 import com.github.adriianh.melo.resources.appearance_preview_title
 import com.github.adriianh.melo.theme.LocalAppearanceState
+import com.github.adriianh.melo.theme.LocalMeloDensity
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -91,6 +92,7 @@ internal fun SettingsLivePreviewFrame(
     optionsContent: @Composable ColumnScope.() -> Unit,
 ) {
     val effectiveReduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
+    val minTouchTarget = LocalMeloDensity.current.minTouchTarget
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useSideBySide = maxWidth >= SPLIT_PREVIEW_MIN_WIDTH
@@ -176,7 +178,7 @@ internal fun SettingsLivePreviewFrame(
                             )
                             TextButton(
                                 onClick = onToggleCollapsed,
-                                modifier = Modifier.heightIn(min = 44.dp),
+                                modifier = Modifier.heightIn(min = minTouchTarget),
                             ) {
                                 Text(
                                     text =

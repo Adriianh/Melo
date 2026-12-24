@@ -43,6 +43,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -79,6 +82,9 @@ internal fun AppearanceLivePreview(
     val canDragCrop = previewState.backgroundMode == BackgroundMode.OWN_IMAGE && activeImage.hasImage
     val primary = MaterialTheme.colorScheme.primary
     val previewTitle = stringResource(Res.string.appearance_preview_title)
+    val cropHintLabel = stringResource(Res.string.appearance_image_crop_hint)
+    val cropStateDesc =
+        "${(activeImage.clampedCropX * 100f).roundToInt()} %, ${(activeImage.clampedCropY * 100f).roundToInt()} %"
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
     Column(
@@ -95,20 +101,24 @@ internal fun AppearanceLivePreview(
                     .onSizeChanged { boxSize = it }
                     .then(
                         if (canDragCrop) {
-                            Modifier.pointerInput(isCompact, activeImage.storedPath) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    if (boxSize.width > 0 && boxSize.height > 0) {
-                                        val nextX =
-                                            (activeImage.clampedCropX + dragAmount.x / boxSize.width.toFloat())
-                                                .coerceIn(0f, 1f)
-                                        val nextY =
-                                            (activeImage.clampedCropY + dragAmount.y / boxSize.height.toFloat())
-                                                .coerceIn(0f, 1f)
-                                        onCropChange(nextX, nextY)
+                            Modifier
+                                .semantics {
+                                    contentDescription = cropHintLabel
+                                    stateDescription = cropStateDesc
+                                }.pointerInput(isCompact, activeImage.storedPath) {
+                                    detectDragGestures { change, dragAmount ->
+                                        change.consume()
+                                        if (boxSize.width > 0 && boxSize.height > 0) {
+                                            val nextX =
+                                                (activeImage.clampedCropX + dragAmount.x / boxSize.width.toFloat())
+                                                    .coerceIn(0f, 1f)
+                                            val nextY =
+                                                (activeImage.clampedCropY + dragAmount.y / boxSize.height.toFloat())
+                                                    .coerceIn(0f, 1f)
+                                            onCropChange(nextX, nextY)
+                                        }
                                     }
                                 }
-                            }
                         } else {
                             Modifier
                         },

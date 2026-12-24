@@ -141,6 +141,7 @@ import com.github.adriianh.melo.resources.appearance_theme_import
 import com.github.adriianh.melo.resources.appearance_zoom_label
 import com.github.adriianh.melo.resources.common_action_cancel
 import com.github.adriianh.melo.resources.stats_date_picker_apply
+import com.github.adriianh.melo.theme.LocalMeloDensity
 import com.github.adriianh.melo.ui.components.controls.SegmentedControl
 import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.MeloColors
@@ -446,6 +447,10 @@ internal fun BackgroundSlidersBlock(
                 valueRange = MIN_BACKGROUND_SCRIM..MAX_BACKGROUND_SCRIM,
                 onValueChange = { raw -> onScrimChange(raw.coerceAtLeast(minGuard)) },
             )
+            ScrimGuardTickBar(
+                minGuard = minGuard,
+                accent = primary,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -507,6 +512,39 @@ internal fun BackgroundSlidersBlock(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ScrimGuardTickBar(
+    minGuard: Float,
+    accent: Color,
+) {
+    val span = (MAX_BACKGROUND_SCRIM - MIN_BACKGROUND_SCRIM).coerceAtLeast(0.01f)
+    val guardFraction = ((minGuard - MIN_BACKGROUND_SCRIM) / span).coerceIn(0f, 1f)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "mín. 35 %",
+            style = MeloType.labelSmall,
+            color = MeloColors.textMuted,
+        )
+        if (guardFraction > 0.02f) {
+            Text(
+                text = "AA ${(minGuard * 100f).roundToInt()} %",
+                style = MeloType.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+            )
+        }
+        Text(
+            text = "95 %",
+            style = MeloType.labelSmall,
+            color = MeloColors.textMuted,
+        )
     }
 }
 
@@ -673,13 +711,14 @@ private fun AutoAccentCircle(
     onSelect: () -> Unit,
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val minTouch = LocalMeloDensity.current.minTouchTarget
     val autoLabel = stringResource(Res.string.appearance_accent_auto)
     val autoA11y =
         if (isSelected) stringResource(Res.string.appearance_a11y_option_selected, autoLabel) else autoLabel
     Box(
         modifier =
             Modifier
-                .size(44.dp)
+                .size(minTouch)
                 .clip(CircleShape)
                 .background(
                     Brush.sweepGradient(
@@ -724,6 +763,7 @@ private fun PresetAccentCircle(
     isSelected: Boolean,
     onSelect: () -> Unit,
 ) {
+    val minTouch = LocalMeloDensity.current.minTouchTarget
     val swatchLabel = "Color ${index + 1}"
     val a11y =
         if (isSelected) {
@@ -734,7 +774,7 @@ private fun PresetAccentCircle(
     Box(
         modifier =
             Modifier
-                .size(44.dp)
+                .size(minTouch)
                 .clip(CircleShape)
                 .background(Color(argb))
                 .border(
@@ -765,11 +805,12 @@ private fun CustomAccentCircle(
     customColor: Color?,
     onClick: () -> Unit,
 ) {
+    val minTouch = LocalMeloDensity.current.minTouchTarget
     val isCustomSelected = customColor != null
     Box(
         modifier =
             Modifier
-                .size(44.dp)
+                .size(minTouch)
                 .clip(CircleShape)
                 .background(customColor ?: MeloColors.surface2)
                 .border(

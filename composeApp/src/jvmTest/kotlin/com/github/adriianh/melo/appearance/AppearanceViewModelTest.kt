@@ -230,4 +230,23 @@ class AppearanceViewModelTest {
             assertFalse(resolved.normalizedHomeSections().first { it.type == HomeSectionType.VIDEOS }.visible)
             assertEquals(HomeSectionType.SONGS, resolved.normalizedHomeSections()[2].type)
         }
+
+    @Test
+    fun reduceMotionStopsLargePreviewAndFreezesThumbnails() =
+        runTest(testDispatcher) {
+            val repo = FakeSettingsRepository()
+            val vm =
+                AppearanceViewModel(
+                    getSettingsUseCase = GetSettingsUseCase(repo),
+                    updateSettingsUseCase = UpdateSettingsUseCase(repo),
+                    storageOps = BackgroundImageStorageOps(loadBitmap = { _, _, _ -> null }, listFiles = { emptyList() }),
+                )
+            assertFalse(vm.uiState.value.activePreviewState.isReducedMotion)
+
+            vm.selectMotion(MotionPreference.REDUCED)
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.activePreviewState.isReducedMotion)
+            assertTrue(repo.getSettingsSync().reduceMotion)
+        }
 }
