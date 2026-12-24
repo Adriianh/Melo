@@ -100,6 +100,7 @@ import com.github.adriianh.melo.resources.a11y_previous
 import com.github.adriianh.melo.resources.a11y_repeat
 import com.github.adriianh.melo.resources.a11y_shuffle
 import com.github.adriianh.melo.resources.a11y_unmute
+import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
 import com.github.adriianh.melo.ui.components.controls.MeloSlider
 import com.github.adriianh.melo.ui.player.PlayerViewModel
@@ -760,9 +761,10 @@ private fun IsolatedPlayerProgressBar(
 private fun rememberAnimatedPlayerAccent(state: PlayerUiState): State<Color> {
     val targetAccent =
         if (state.accentColor != MeloColors.textMuted) state.accentColor else MaterialTheme.colorScheme.primary
+    val reduceMotion = LocalAppearanceState.current.isReducedMotion
     return animateColorAsState(
         targetValue = targetAccent,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = 650, easing = FastOutSlowInEasing),
         label = "PlayerBarAccent",
     )
 }

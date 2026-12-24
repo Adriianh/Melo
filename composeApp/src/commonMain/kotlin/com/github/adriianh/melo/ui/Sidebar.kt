@@ -40,6 +40,7 @@ import com.github.adriianh.core.domain.model.SidebarPlaylistSort
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.sidebar_liked_music
 import com.github.adriianh.melo.resources.sidebar_nav_landmark
+import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.library.components.PlaylistDeleteDialog
 import com.github.adriianh.melo.ui.library.components.PlaylistLocalOnlyDeleteDialog
 import com.github.adriianh.melo.ui.navigation.MainTab
@@ -92,7 +93,8 @@ internal fun MainSidebar(
 ) {
     val state by viewModel.uiState.collectAsState()
     val meloColors = LocalMeloColors.current
-    val effectiveReduceMotion = reduceMotion || rememberPrefersReducedMotion()
+    val effectiveReduceMotion =
+        reduceMotion || LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
     val likedMusicTitle = stringResource(Res.string.sidebar_liked_music)
     var playlistPendingDelete by remember { mutableStateOf<SidebarPlaylistEntry?>(null) }
 

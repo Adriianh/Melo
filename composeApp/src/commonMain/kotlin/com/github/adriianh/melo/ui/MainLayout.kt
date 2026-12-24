@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.DockedInitialTab
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
+import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.dock.DOCK_NAV_VISIBILITY_ANIM_MS
 import com.github.adriianh.melo.ui.dock.DockBottomMargin
 import com.github.adriianh.melo.ui.dock.DockInsets
@@ -380,7 +381,8 @@ private fun MobileMainLayout(
     currentDestinationKey: Any? = selectedTab,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val effectiveReduceMotion = reduceMotion || rememberPrefersReducedMotion()
+    val effectiveReduceMotion =
+        reduceMotion || LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
     val dockScrollState = rememberDockScrollState()
 
     LaunchedEffect(selectedTab, currentDestinationKey) {

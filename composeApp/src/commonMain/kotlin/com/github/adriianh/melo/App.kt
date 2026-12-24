@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.repository.OfflineRepository
@@ -147,16 +148,22 @@ fun App(
 
     val isSystemDark = isSystemInDarkTheme()
     val isDarkTheme = settings.themeMode.resolveDarkTheme(isSystemDark)
+    val appearanceState = remember(settings) { settings.resolvedAppearance() }
     val themeAccent = remember(settings.theme) { settings.theme.toAccentColor() }
     val savedAccent: Color? =
         remember(settings.lastAccentColor) {
             settings.lastAccentColor?.let { Color(it.toULong()) }
         }
-    val finalAccent =
+    val runtimeAccent =
         when {
-            settings.dynamicColor && hasTrack -> accentPalette.dominant
-            settings.dynamicColor && savedAccent != null -> savedAccent
+            hasTrack -> accentPalette.dominant
+            savedAccent != null -> savedAccent
             else -> themeAccent
+        }
+    val finalAccent =
+        when (val source = appearanceState.accentSource) {
+            AccentSource.AutoFromCover -> runtimeAccent
+            is AccentSource.FixedColor -> Color(source.argb)
         }
 
     val windowSizeClass = rememberMeloWindowSizeClass()
@@ -197,9 +204,9 @@ fun App(
 
     ProvideAppLocale(appLanguage = settings.appLanguage) {
         MeloTheme(
-            accentColor = finalAccent,
+            state = appearanceState,
+            runtimeAccent = runtimeAccent,
             isDarkTheme = isDarkTheme,
-            reduceTransparency = settings.reduceTransparency,
         ) {
             val focusManager = LocalFocusManager.current
             val keyboardController = LocalSoftwareKeyboardController.current
