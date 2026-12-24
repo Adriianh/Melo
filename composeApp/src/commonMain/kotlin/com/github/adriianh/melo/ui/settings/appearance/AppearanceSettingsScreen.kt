@@ -624,6 +624,7 @@ internal fun AppearanceOptionsColumn(
                     sidebarConfig = sidebarConfig,
                     onSelect = onSelectSurfaceStyle,
                     onHoverPreview = onHoverPreview,
+                    isCompactLayout = isCompact,
                 )
             }
             SettingsRowDivider()
@@ -643,6 +644,7 @@ internal fun AppearanceOptionsColumn(
                     sidebarConfig = sidebarConfig,
                     onSelect = onSelectCornerShape,
                     onHoverPreview = onHoverPreview,
+                    isCompactLayout = isCompact,
                 )
             }
             SettingsRowDivider()
@@ -662,6 +664,7 @@ internal fun AppearanceOptionsColumn(
                     sidebarConfig = sidebarConfig,
                     onSelect = onSelectDensity,
                     onHoverPreview = onHoverPreview,
+                    isCompactLayout = isCompact,
                 )
             }
             SettingsRowDivider()

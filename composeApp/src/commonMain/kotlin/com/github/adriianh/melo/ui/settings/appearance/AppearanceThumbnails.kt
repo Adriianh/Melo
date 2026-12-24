@@ -124,6 +124,7 @@ internal fun SurfaceStyleThumbnailRow(
     onSelect: (SurfaceStyle) -> Unit,
     onHoverPreview: (AppearanceState?) -> Unit,
     modifier: Modifier = Modifier,
+    isCompactLayout: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().selectableGroup(),
@@ -137,7 +138,7 @@ internal fun SurfaceStyleThumbnailRow(
                 previewState = previewState,
                 runtimeAccent = runtimeAccent,
                 isDarkTheme = isDarkTheme,
-                isCompactLayout = false,
+                isCompactLayout = isCompactLayout,
                 sharedThumbBitmap = sharedThumbBitmap,
                 sidebarConfig = sidebarConfig,
                 onSelect = { onSelect(style) },
@@ -158,6 +159,7 @@ internal fun CornerShapeThumbnailRow(
     onSelect: (CornerShape) -> Unit,
     onHoverPreview: (AppearanceState?) -> Unit,
     modifier: Modifier = Modifier,
+    isCompactLayout: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().selectableGroup(),
@@ -171,7 +173,7 @@ internal fun CornerShapeThumbnailRow(
                 previewState = previewState,
                 runtimeAccent = runtimeAccent,
                 isDarkTheme = isDarkTheme,
-                isCompactLayout = false,
+                isCompactLayout = isCompactLayout,
                 sharedThumbBitmap = sharedThumbBitmap,
                 sidebarConfig = sidebarConfig,
                 onSelect = { onSelect(shape) },
@@ -192,6 +194,7 @@ internal fun DensityThumbnailRow(
     onSelect: (UiDensity) -> Unit,
     onHoverPreview: (AppearanceState?) -> Unit,
     modifier: Modifier = Modifier,
+    isCompactLayout: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().selectableGroup(),
@@ -205,7 +208,7 @@ internal fun DensityThumbnailRow(
                 previewState = previewState,
                 runtimeAccent = runtimeAccent,
                 isDarkTheme = isDarkTheme,
-                isCompactLayout = false,
+                isCompactLayout = isCompactLayout,
                 sharedThumbBitmap = sharedThumbBitmap,
                 sidebarConfig = sidebarConfig,
                 onSelect = { onSelect(density) },
@@ -242,7 +245,7 @@ private fun AppearanceOptionThumbnailCard(
         }
     val miniDesc = stringResource(Res.string.appearance_a11y_mini_preview, label)
     val thumbShape = RoundedCornerShape(12.dp)
-    val aspect = if (isCompactLayout) 0.65f else 1.55f
+    val aspect = if (isCompactLayout) 0.58f else 1.55f
 
     LaunchedEffect(isHovered, previewState) {
         onHoverPreview(if (isHovered) previewState else null)

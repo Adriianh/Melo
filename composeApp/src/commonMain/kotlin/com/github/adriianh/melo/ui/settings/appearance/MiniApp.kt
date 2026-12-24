@@ -52,8 +52,8 @@ import kotlin.math.roundToInt
 
 private val WIDE_DESIGN_WIDTH = 360.dp
 private val WIDE_DESIGN_HEIGHT = 220.dp
-private val COMPACT_DESIGN_WIDTH = 180.dp
-private val COMPACT_DESIGN_HEIGHT = 360.dp
+private val COMPACT_DESIGN_WIDTH = 200.dp
+private val COMPACT_DESIGN_HEIGHT = 344.dp
 
 data class MiniSidebarConfig(
     val collapsed: Boolean = false,
@@ -120,11 +120,15 @@ fun MiniApp(
         val scale = min(availW.toFloat() / designW.toFloat(), availH.toFloat() / designH.toFloat()).coerceAtLeast(0.05f)
 
         val placeable = measurables.first().measure(Constraints.fixed(designW, designH))
-        val outW = (designW * scale).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
-        val outH = (designH * scale).roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
+        val scaledW = (designW * scale).roundToInt()
+        val scaledH = (designH * scale).roundToInt()
+        val outW = scaledW.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val outH = scaledH.coerceIn(constraints.minHeight, constraints.maxHeight)
+        val offsetX = ((outW - scaledW) / 2f).roundToInt()
+        val offsetY = ((outH - scaledH) / 2f).roundToInt()
 
         layout(outW, outH) {
-            placeable.placeRelativeWithLayer(0, 0) {
+            placeable.placeRelativeWithLayer(offsetX, offsetY) {
                 scaleX = scale
                 scaleY = scale
                 transformOrigin = TransformOrigin(0f, 0f)

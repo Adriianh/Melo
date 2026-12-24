@@ -78,6 +78,90 @@ internal fun AppearanceLivePreview(
     val effectiveReduceMotion = previewState.isReducedMotion || rememberPrefersReducedMotion()
     val activeImage = previewState.activeBackgroundImage(isCompact)
     val canDragCrop = previewState.backgroundMode == BackgroundMode.OWN_IMAGE && activeImage.hasImage
+    val cropHintLabel = stringResource(Res.string.appearance_image_crop_hint)
+
+    if (isCompact) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            AppearanceLivePreviewFrame(
+                previewState = previewState,
+                runtimeAccent = runtimeAccent,
+                isDarkTheme = isDarkTheme,
+                isCompact = true,
+                largeBitmap = largeBitmap,
+                sidebarConfig = sidebarConfig,
+                effectiveReduceMotion = effectiveReduceMotion,
+                canDragCrop = canDragCrop,
+                showOverlayHint = false,
+                onCropChange = onCropChange,
+                modifier = Modifier.width(88.dp).height(152.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
+                if (canDragCrop) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.OpenWith,
+                            contentDescription = null,
+                            tint = MeloColors.textSecondary,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = cropHintLabel,
+                            style = MeloType.labelSmall,
+                            color = MeloColors.textSecondary,
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AppearanceLivePreviewFrame(
+                previewState = previewState,
+                runtimeAccent = runtimeAccent,
+                isDarkTheme = isDarkTheme,
+                isCompact = false,
+                largeBitmap = largeBitmap,
+                sidebarConfig = sidebarConfig,
+                effectiveReduceMotion = effectiveReduceMotion,
+                canDragCrop = canDragCrop,
+                showOverlayHint = true,
+                onCropChange = onCropChange,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1.62f),
+            )
+            LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
+        }
+    }
+}
+
+@Composable
+private fun AppearanceLivePreviewFrame(
+    previewState: AppearanceState,
+    runtimeAccent: Color?,
+    isDarkTheme: Boolean,
+    isCompact: Boolean,
+    largeBitmap: ImageBitmap?,
+    sidebarConfig: MiniSidebarConfig,
+    effectiveReduceMotion: Boolean,
+    canDragCrop: Boolean,
+    showOverlayHint: Boolean,
+    onCropChange: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeImage = previewState.activeBackgroundImage(isCompact)
     val primary = MaterialTheme.colorScheme.primary
     val previewTitle = stringResource(Res.string.appearance_preview_title)
     val cropHintLabel = stringResource(Res.string.appearance_image_crop_hint)
@@ -85,74 +169,65 @@ internal fun AppearanceLivePreview(
         "${(activeImage.clampedCropX * 100f).roundToInt()} %, ${(activeImage.clampedCropY * 100f).roundToInt()} %"
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val previewBoxSizeModifier =
-            if (isCompact) {
-                Modifier.fillMaxWidth().height(152.dp)
-            } else {
-                Modifier.fillMaxWidth().aspectRatio(1.62f)
-            }
-        Box(
-            modifier =
-                previewBoxSizeModifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(1.dp, MeloColors.borderStrong, RoundedCornerShape(14.dp))
-                    .onSizeChanged { boxSize = it }
-                    .then(
-                        if (canDragCrop) {
-                            Modifier
-                                .semantics {
-                                    contentDescription = cropHintLabel
-                                    stateDescription = cropStateDesc
-                                }.pointerInput(isCompact, activeImage.storedPath) {
-                                    detectDragGestures { change, dragAmount ->
-                                        change.consume()
-                                        if (boxSize.width > 0 && boxSize.height > 0) {
-                                            val nextX =
-                                                (activeImage.clampedCropX + dragAmount.x / boxSize.width.toFloat())
-                                                    .coerceIn(0f, 1f)
-                                            val nextY =
-                                                (activeImage.clampedCropY + dragAmount.y / boxSize.height.toFloat())
-                                                    .coerceIn(0f, 1f)
-                                            onCropChange(nextX, nextY)
-                                        }
+    Box(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, MeloColors.borderStrong, RoundedCornerShape(14.dp))
+                .onSizeChanged { boxSize = it }
+                .then(
+                    if (canDragCrop) {
+                        Modifier
+                            .semantics {
+                                contentDescription = cropHintLabel
+                                stateDescription = cropStateDesc
+                            }.pointerInput(isCompact, activeImage.storedPath) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    if (boxSize.width > 0 && boxSize.height > 0) {
+                                        val nextX =
+                                            (activeImage.clampedCropX + dragAmount.x / boxSize.width.toFloat())
+                                                .coerceIn(0f, 1f)
+                                        val nextY =
+                                            (activeImage.clampedCropY + dragAmount.y / boxSize.height.toFloat())
+                                                .coerceIn(0f, 1f)
+                                        onCropChange(nextX, nextY)
                                     }
                                 }
-                        } else {
-                            Modifier
-                        },
-                    ),
-        ) {
-            MeloTheme(
-                state = previewState,
-                runtimeAccent = runtimeAccent,
-                isDarkTheme = isDarkTheme,
-            ) {
-                MiniApp(
-                    isCompactLayout = false,
-                    backgroundBitmap = largeBitmap,
-                    animateOrbs = !effectiveReduceMotion,
-                    sidebarConfig = sidebarConfig,
-                    contentDescription = previewTitle,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            if (canDragCrop && boxSize.width > 0 && boxSize.height > 0) {
-                val markerX = (activeImage.clampedCropX * boxSize.width).roundToInt()
-                val markerY = (activeImage.clampedCropY * boxSize.height).roundToInt()
-                Box(
-                    modifier =
+                            }
+                    } else {
                         Modifier
-                            .offset { IntOffset(markerX - 10, markerY - 10) }
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(primary.copy(alpha = 0.85f))
-                            .border(2.dp, Color.White, CircleShape),
-                )
+                    },
+                ),
+    ) {
+        MeloTheme(
+            state = previewState,
+            runtimeAccent = runtimeAccent,
+            isDarkTheme = isDarkTheme,
+        ) {
+            MiniApp(
+                isCompactLayout = isCompact,
+                backgroundBitmap = largeBitmap,
+                animateOrbs = !effectiveReduceMotion,
+                sidebarConfig = sidebarConfig,
+                contentDescription = previewTitle,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        if (canDragCrop && boxSize.width > 0 && boxSize.height > 0) {
+            val markerX = (activeImage.clampedCropX * boxSize.width).roundToInt()
+            val markerY = (activeImage.clampedCropY * boxSize.height).roundToInt()
+            Box(
+                modifier =
+                    Modifier
+                        .offset { IntOffset(markerX - 10, markerY - 10) }
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(primary.copy(alpha = 0.85f))
+                        .border(2.dp, Color.White, CircleShape),
+            )
+            if (showOverlayHint) {
                 Surface(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
                     shape = RoundedCornerShape(999.dp),
@@ -171,7 +246,7 @@ internal fun AppearanceLivePreview(
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
-                            text = stringResource(Res.string.appearance_image_crop_hint),
+                            text = cropHintLabel,
                             style = MeloType.labelSmall,
                             color = Color.White,
                         )
@@ -179,8 +254,6 @@ internal fun AppearanceLivePreview(
                 }
             }
         }
-
-        LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
     }
 }
 
