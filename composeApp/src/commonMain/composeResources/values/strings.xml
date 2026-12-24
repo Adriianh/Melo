@@ -1702,7 +1702,6 @@
     <string name="appearance_section_accent_hint">Automático sigue la carátula</string>
     <string name="appearance_accent_auto">Auto (carátula)</string>
     <string name="appearance_accent_custom">Color personalizado</string>
-    <string name="appearance_accent_custom_title">Elegir color de acento</string>
     <string name="appearance_accent_hue_label">Matiz</string>
     <string name="appearance_accent_tone_vibrant">Vibrante</string>
     <string name="appearance_accent_tone_soft">Suave</string>
@@ -1737,9 +1736,6 @@
     <string name="appearance_section_themes">Temas</string>
     <string name="appearance_theme_export">Exportar tema</string>
     <string name="appearance_theme_import">Importar tema</string>
-    <string name="appearance_theme_exported">Tema exportado</string>
-    <string name="appearance_theme_exported_no_image">Tema exportado sin imagen (supera el límite de 2 MB)</string>
-    <string name="appearance_theme_imported">Tema «%1$s» aplicado</string>
     <string name="appearance_theme_import_too_large">El archivo supera el límite de 2 MB</string>
     <string name="appearance_theme_import_unsupported_version">Este tema requiere una versión más nueva de Melo</string>
     <string name="appearance_theme_import_invalid">El archivo de tema no es válido</string>
@@ -1751,7 +1747,6 @@
     <string name="appearance_preview_fullscreen">Ver a pantalla completa</string>
     <string name="appearance_preview_return">Volver a ajustes</string>
     <string name="appearance_legibility_badge">Texto legible · %1$s</string>
-    <string name="appearance_bg_changed_snackbar">Fondo cambiado a %1$s</string>
     <string name="appearance_a11y_option_selected">%1$s, seleccionada</string>
     <string name="appearance_a11y_mini_preview">Vista previa de %1$s</string>
     <string name="settings_preview_now_playing_backdrop">Fondo</string>
@@ -1765,7 +1760,6 @@
     <string name="appearance_draft_save">Guardar</string>
     <string name="appearance_draft_discard">Descartar</string>
     <string name="appearance_draft_peek">Ver en la app</string>
-    <string name="appearance_draft_saved_snackbar">Cambios de apariencia guardados</string>
     <string name="appearance_draft_discard_title">¿Descartar cambios de apariencia?</string>
     <string name="appearance_draft_discard_message">Tienes cambios de apariencia sin guardar. Si cierras ahora, se restaurará tu tema anterior.</string>
     <string name="appearance_section_design">Diseño y superficie</string>

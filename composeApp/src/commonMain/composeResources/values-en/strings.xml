@@ -1702,7 +1702,6 @@
     <string name="appearance_section_accent_hint">Auto follows current cover art</string>
     <string name="appearance_accent_auto">Auto (cover art)</string>
     <string name="appearance_accent_custom">Custom color</string>
-    <string name="appearance_accent_custom_title">Choose accent color</string>
     <string name="appearance_accent_hue_label">Hue</string>
     <string name="appearance_accent_tone_vibrant">Vibrant</string>
     <string name="appearance_accent_tone_soft">Soft</string>
@@ -1737,9 +1736,6 @@
     <string name="appearance_section_themes">Themes</string>
     <string name="appearance_theme_export">Export theme</string>
     <string name="appearance_theme_import">Import theme</string>
-    <string name="appearance_theme_exported">Theme exported</string>
-    <string name="appearance_theme_exported_no_image">Theme exported without image (exceeds 2 MB limit)</string>
-    <string name="appearance_theme_imported">Applied theme "%1$s"</string>
     <string name="appearance_theme_import_too_large">Theme file exceeds the 2 MB limit</string>
     <string name="appearance_theme_import_unsupported_version">This theme requires a newer version of Melo</string>
     <string name="appearance_theme_import_invalid">Invalid theme file</string>
@@ -1751,7 +1747,6 @@
     <string name="appearance_preview_fullscreen">View full screen</string>
     <string name="appearance_preview_return">Back to settings</string>
     <string name="appearance_legibility_badge">Legible text · %1$s</string>
-    <string name="appearance_bg_changed_snackbar">Background changed to %1$s</string>
     <string name="appearance_a11y_option_selected">%1$s, selected</string>
     <string name="appearance_a11y_mini_preview">Preview of %1$s</string>
     <string name="settings_preview_now_playing_backdrop">Backdrop</string>
@@ -1765,7 +1760,6 @@
     <string name="appearance_draft_save">Save</string>
     <string name="appearance_draft_discard">Discard</string>
     <string name="appearance_draft_peek">Peek in app</string>
-    <string name="appearance_draft_saved_snackbar">Appearance changes saved</string>
     <string name="appearance_draft_discard_title">Discard appearance changes?</string>
     <string name="appearance_draft_discard_message">You have unsaved appearance changes. Closing now will restore your previous theme.</string>
     <string name="appearance_section_design">Design and surface</string>
