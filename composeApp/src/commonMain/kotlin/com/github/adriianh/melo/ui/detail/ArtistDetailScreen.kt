@@ -63,6 +63,7 @@ import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
+import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
 import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
@@ -154,6 +155,7 @@ fun ArtistDetailScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                modifier = Modifier.padding(top = LocalBannerTopInset.current),
                 title = {
                     Text(
                         effectiveName,

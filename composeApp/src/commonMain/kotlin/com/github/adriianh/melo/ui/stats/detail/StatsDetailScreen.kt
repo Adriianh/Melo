@@ -86,6 +86,7 @@ import com.github.adriianh.melo.resources.stats_detail_playlist_created_in
 import com.github.adriianh.melo.resources.stats_detail_playlist_scope_a11y
 import com.github.adriianh.melo.resources.stats_detail_playlist_scope_note
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
+import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.share.LocalOnOpenShare
 import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.CompactPeriodMenuChip
@@ -172,6 +173,7 @@ fun StatsDetailScreen(
                     Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
+                        .padding(top = LocalBannerTopInset.current)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = horizontalPad, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
