@@ -1,11 +1,18 @@
 package com.github.adriianh.melo.ui.playlist.editor
 
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.toBitmap
 import com.github.adriianh.core.domain.model.MAX_PINNED_PLAYLISTS
 import com.github.adriianh.core.domain.model.MAX_PLAYLIST_NAME_LENGTH
 import com.github.adriianh.core.domain.model.MAX_PLAYLIST_TAGS
 import com.github.adriianh.core.domain.model.Playlist
+import com.github.adriianh.core.domain.model.PlaylistAccent
 import com.github.adriianh.core.domain.model.PlaylistCoverMode
 import com.github.adriianh.core.domain.model.PlaylistDestination
+import com.github.adriianh.core.domain.model.PlaylistIcon
 import com.github.adriianh.core.domain.model.PlaylistIdentity
 import com.github.adriianh.core.domain.model.PlaylistTrackEntry
 import com.github.adriianh.core.domain.model.Track
@@ -15,8 +22,10 @@ import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteRemotePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.UpdatePlaylistIdentityUseCase
 import com.github.adriianh.core.domain.usecase.library.UpsertRemotePlaylistIdentityUseCase
+import com.github.adriianh.core.platform.PlatformFileSystem
 import com.github.adriianh.melo.util.CoverCropTransform
 import com.github.adriianh.melo.util.PickedCoverImageResult
+import com.github.adriianh.melo.util.resolveJvmImageModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -24,8 +33,14 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.awt.Color
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaylistEditorStateTest {
@@ -159,6 +174,90 @@ class PlaylistEditorStateTest {
             advanceUntilIdle()
             assertTrue(controller.state.value.saveError != null)
             assertTrue("file:///covers/new_cover.jpg" in deletedCovers)
+        }
+
+    @Test
+    fun `useAutoCover clears selected icon while preserving accent and selectIcon overrides custom cover`() =
+        runTest {
+            val fakeRepo = FakePlaylistRepository()
+            val controller =
+                PlaylistEditorController(
+                    initialState =
+                        PlaylistEditorState.fromTarget(
+                            target = PlaylistEditorTarget.Create("Mix"),
+                            isLoggedIn = false,
+                            existingNames = emptyList(),
+                            totalPinnedCount = 0,
+                        ),
+                    scope = this,
+                    createPlaylistUseCase = CreatePlaylistUseCase(fakeRepo),
+                    updatePlaylistIdentityUseCase = UpdatePlaylistIdentityUseCase(fakeRepo),
+                    deletePlaylistUseCase = DeletePlaylistUseCase(fakeRepo),
+                    upsertRemoteIdentityUseCase = UpsertRemotePlaylistIdentityUseCase(fakeRepo),
+                    deleteRemoteIdentityUseCase = DeleteRemotePlaylistIdentityUseCase(fakeRepo),
+                    saveCover = { _, _ -> Result.success("file:///covers/custom.jpg") },
+                )
+
+            val presetAccent = PlaylistAccent.Preset("emerald")
+            val icon = PlaylistIcon.Vector("music_note")
+            controller.onSelectAccent(presetAccent)
+            controller.onSelectIcon(icon)
+            assertEquals(icon, controller.state.value.icon)
+            assertEquals(presetAccent, controller.state.value.accent)
+
+            controller.onUseAutoCover()
+            assertEquals(PlaylistCoverMode.AUTO, controller.state.value.coverMode)
+            assertNull(controller.state.value.coverUri)
+            assertNull(controller.state.value.icon)
+            assertEquals(presetAccent, controller.state.value.accent)
+
+            controller.onCoverPicked(
+                PickedCoverImageResult.Success("src.png", "src.png", "image/png", 1024L),
+            )
+            controller.onApplyCrop()
+            advanceUntilIdle()
+            assertEquals(PlaylistCoverMode.CUSTOM, controller.state.value.coverMode)
+            assertNull(controller.state.value.icon)
+
+            controller.onSelectIcon(icon)
+            assertEquals(PlaylistCoverMode.AUTO, controller.state.value.coverMode)
+            assertNull(controller.state.value.coverUri)
+            assertEquals(icon, controller.state.value.icon)
+        }
+
+    @Test
+    fun `resolveJvmImageModel lets Coil load local file URI produced by PlatformFileSystem`() =
+        runTest {
+            val tempDir = Files.createTempDirectory("melo cover test ").toFile()
+            val tempFile = File(tempDir, "cover_sample.jpg")
+            try {
+                val img = BufferedImage(32, 32, BufferedImage.TYPE_INT_RGB)
+                val g = img.createGraphics()
+                g.color = Color(220, 40, 80)
+                g.fillRect(0, 0, 32, 32)
+                g.dispose()
+                ImageIO.write(img, "jpg", tempFile)
+
+                val fileUri = PlatformFileSystem.toFileUri(tempFile.absolutePath)
+                val resolved = resolveJvmImageModel(fileUri)
+                assertTrue(resolved is File)
+                assertEquals(tempFile.canonicalFile, (resolved as File).canonicalFile)
+
+                val loader = ImageLoader.Builder(PlatformContext.INSTANCE).build()
+                val request =
+                    ImageRequest
+                        .Builder(PlatformContext.INSTANCE)
+                        .data(resolved)
+                        .build()
+                val result = loader.execute(request)
+                assertTrue("Expected Coil SuccessResult but got $result", result is SuccessResult)
+                val bitmap = (result as SuccessResult).image.toBitmap()
+                assertEquals(32, bitmap.width)
+                assertEquals(32, bitmap.height)
+            } finally {
+                tempFile.delete()
+                tempDir.delete()
+            }
         }
 }
 

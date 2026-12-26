@@ -62,7 +62,19 @@ internal class PlaylistEditorController(
 
     fun onSelectAccent(accent: PlaylistAccent) = _state.update { it.copy(accent = accent) }
 
-    fun onSelectIcon(icon: PlaylistIcon?) = _state.update { it.copy(icon = icon) }
+    fun onSelectIcon(icon: PlaylistIcon?) =
+        _state.update { current ->
+            if (icon != null && current.coverMode == PlaylistCoverMode.CUSTOM) {
+                current.copy(
+                    coverMode = PlaylistCoverMode.AUTO,
+                    coverUri = null,
+                    icon = icon,
+                    coverError = null,
+                )
+            } else {
+                current.copy(icon = icon)
+            }
+        }
 
     fun onTogglePin(enabled: Boolean) = _state.update { it.withToggledPin(enabled) }
 
@@ -70,7 +82,12 @@ internal class PlaylistEditorController(
 
     fun onUseAutoCover() =
         _state.update {
-            it.copy(coverMode = PlaylistCoverMode.AUTO, coverUri = null, coverError = null)
+            it.copy(
+                coverMode = PlaylistCoverMode.AUTO,
+                coverUri = null,
+                icon = null,
+                coverError = null,
+            )
         }
 
     fun onCoverPicked(result: PickedCoverImageResult) {
@@ -116,6 +133,7 @@ internal class PlaylistEditorController(
                         it.copy(
                             coverMode = PlaylistCoverMode.CUSTOM,
                             coverUri = newUri,
+                            icon = null,
                             step = PlaylistEditorStep.Form,
                             coverError = null,
                         )
