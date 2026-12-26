@@ -48,6 +48,7 @@ import com.github.adriianh.melo.ui.components.picker.SuggestTrackPickerRow
 import com.github.adriianh.melo.ui.components.picker.SuggestionPickerItem
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -64,6 +65,7 @@ fun EmptyPlaylistSuggestionsSection(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val isCompact = rememberMeloWindowSizeClass().isCompact
 
     Column(
         modifier = modifier.fillMaxWidth().padding(top = 8.dp),
@@ -171,8 +173,8 @@ fun EmptyPlaylistSuggestionsSection(
                                     isAddedUndo = suggestion.track.id in state.addedUndoTrackIds,
                                 ),
                             isPlaying = playingTrackId == suggestion.track.id,
-                            showReasonAsChip = true,
-                            showDuration = true,
+                            showReasonAsChip = !isCompact,
+                            showDuration = !isCompact,
                             onPreviewClick = { onPreviewTrack(suggestion.track) },
                             onAddClick = { onAddSuggestion(suggestion) },
                             onUndoAddClick = { onUndoAdd(suggestion) },
