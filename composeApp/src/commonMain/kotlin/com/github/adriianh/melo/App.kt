@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,11 +24,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.network.NetworkMonitor
@@ -58,6 +63,7 @@ import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDragGhostOverlay
+import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSplashScreen
 import com.github.adriianh.melo.ui.components.layout.BackgroundLayerHost
@@ -413,33 +419,53 @@ fun App(
                                     currentDestinationKey = appState.currentScreen,
                                     onToggleTheme = onToggleTheme,
                                 ) { _, paddingValues ->
-                                    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                                        AppBanners(
-                                            isOfflineMode = isOfflineMode,
-                                            isManualOffline = settings.offlineMode,
-                                            updateState = updateState,
-                                            dismissedUpdateVersion = dismissedUpdateVersion,
-                                            onDisableManualOffline = {
-                                                coroutineScope.launch {
-                                                    updateSettingsUseCase { it.copy(offlineMode = false) }
-                                                    appState.snackbarState.show(
-                                                        UiText.Resource(Res.string.app_offline_disabled_snackbar),
-                                                    )
-                                                }
-                                            },
-                                            onRetryNetwork = {
-                                                coroutineScope.launch { networkMonitor.checkNow() }
-                                            },
-                                            onOpenSettingsForUpdate = { appState.showSettingsSheet = true },
-                                            onDismissUpdateBanner = { version -> dismissedUpdateVersion = version },
-                                        )
-                                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                            AppNavigationHost(
-                                                currentScreen = appState.currentScreen,
-                                                isCompact = windowSizeClass.isCompact,
-                                                paddingValues = paddingValues,
-                                                appState = appState,
-                                                settings = settings,
+                                    Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                                        var bannerHeightPx by remember { mutableIntStateOf(0) }
+                                        val bannerTopDp = with(LocalDensity.current) { bannerHeightPx.toDp() }
+                                        val contentTopPadding = if (appState.isDetailScreen) 0.dp else bannerTopDp
+
+                                        CompositionLocalProvider(LocalBannerTopInset provides bannerTopDp) {
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxSize()
+                                                        .padding(top = contentTopPadding),
+                                            ) {
+                                                AppNavigationHost(
+                                                    currentScreen = appState.currentScreen,
+                                                    isCompact = windowSizeClass.isCompact,
+                                                    paddingValues = paddingValues,
+                                                    appState = appState,
+                                                    settings = settings,
+                                                )
+                                            }
+                                        }
+
+                                        Column(
+                                            modifier =
+                                                Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .fillMaxWidth()
+                                                    .onSizeChanged { bannerHeightPx = it.height },
+                                        ) {
+                                            AppBanners(
+                                                isOfflineMode = isOfflineMode,
+                                                isManualOffline = settings.offlineMode,
+                                                updateState = updateState,
+                                                dismissedUpdateVersion = dismissedUpdateVersion,
+                                                onDisableManualOffline = {
+                                                    coroutineScope.launch {
+                                                        updateSettingsUseCase { it.copy(offlineMode = false) }
+                                                        appState.snackbarState.show(
+                                                            UiText.Resource(Res.string.app_offline_disabled_snackbar),
+                                                        )
+                                                    }
+                                                },
+                                                onRetryNetwork = {
+                                                    coroutineScope.launch { networkMonitor.checkNow() }
+                                                },
+                                                onOpenSettingsForUpdate = { appState.showSettingsSheet = true },
+                                                onDismissUpdateBanner = { version -> dismissedUpdateVersion = version },
                                             )
                                         }
                                     }

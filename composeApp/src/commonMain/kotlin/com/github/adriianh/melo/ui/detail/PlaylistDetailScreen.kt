@@ -88,6 +88,7 @@ import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.resources.selection_count
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
+import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
 import com.github.adriianh.melo.ui.components.track.BatchSelectionBottomBar
@@ -411,6 +412,7 @@ fun PlaylistDetailScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                modifier = Modifier.padding(top = LocalBannerTopInset.current),
                 title = {
                     Text(
                         if (isSelectionMode) {

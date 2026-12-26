@@ -1,6 +1,10 @@
+@file:Suppress("FunctionNaming", "LongParameterList", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.components.feedback
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ButtonDefaults
@@ -27,19 +30,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.SurfaceStyle
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_dismiss
+import com.github.adriianh.melo.theme.LocalAppearanceState
+import com.github.adriianh.melo.theme.LocalMeloShapes
+import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
+
+val LocalBannerTopInset = staticCompositionLocalOf { 0.dp }
 
 @Composable
 fun MeloBanner(
@@ -53,22 +63,28 @@ fun MeloBanner(
     onAction: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
 ) {
+    val appearance = LocalAppearanceState.current
+    val shapes = LocalMeloShapes.current
+    val colors = MeloColors
+    val reduceMotion = appearance.isReducedMotion || rememberPrefersReducedMotion()
+
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut(),
+        enter = if (reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
+        exit = if (reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut(),
     ) {
-        val shape = RoundedCornerShape(14.dp)
+        val shape = shapes.cardShape
+        val containerColor = if (colors.reduceTransparency) colors.surface1 else colors.glassFill
+        val borderWidth = if (appearance.surfaceStyle == SurfaceStyle.OUTLINE) 1.5.dp else 1.dp
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .shadow(8.dp, shape)
                     .clip(shape)
-                    .background(MeloColors.playerBarFill)
-                    .border(0.5.dp, MeloColors.playerBarBorder, shape)
+                    .background(containerColor)
+                    .border(borderWidth, colors.glassBorder, shape)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -82,6 +98,7 @@ fun MeloBanner(
                 MeloBannerAction(
                     label = actionLabel,
                     accentColor = accentColor,
+                    shape = shapes.controlShape,
                     onClick = onAction,
                 )
             }
@@ -129,12 +146,13 @@ private fun RowScope.MeloBannerText(
 private fun MeloBannerAction(
     label: String,
     accentColor: Color,
+    shape: Shape,
     onClick: () -> Unit,
 ) {
     Spacer(modifier = Modifier.width(8.dp))
     OutlinedButton(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = shape,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.6f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = accentColor),
