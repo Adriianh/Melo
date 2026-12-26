@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -62,6 +65,7 @@ import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.formatDuration
 import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 @Composable
 fun SuggestTrackPickerRow(
@@ -104,36 +108,49 @@ fun SuggestTrackPickerRow(
             modifier = a11yModifier,
         )
     } else {
-        val dismissState =
-            rememberSwipeToDismissBoxState(
-                confirmValueChange = { value ->
-                    if (value == SwipeToDismissBoxValue.EndToStart) {
-                        onDismissClick()
-                        true
-                    } else {
-                        false
-                    }
-                },
-            )
+        val density = LocalDensity.current
+        val dismissState = rememberSwipeToDismissBoxState()
         SwipeToDismissBox(
             state = dismissState,
             enableDismissFromStartToEnd = false,
             enableDismissFromEndToStart = true,
+            onDismiss = { direction ->
+                if (direction == SwipeToDismissBoxValue.EndToStart) {
+                    onDismissClick()
+                }
+            },
             backgroundContent = {
+                val revealPx =
+                    if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                        runCatching { abs(dismissState.requireOffset()) }.getOrDefault(0f)
+                    } else {
+                        0f
+                    }
+                val revealWidthDp = with(density) { revealPx.toDp() }
                 Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.16f))
-                            .padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                    )
+                    if (revealWidthDp > 0.dp) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .width(revealWidthDp)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.20f))
+                                    .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            if (revealWidthDp >= 40.dp) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
                 }
             },
             modifier = a11yModifier,
