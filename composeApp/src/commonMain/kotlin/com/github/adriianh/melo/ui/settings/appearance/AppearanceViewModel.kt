@@ -47,6 +47,7 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.roundToInt
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.ExperimentalTime
 
 private const val HOVER_DEBOUNCE_MS = 60L
@@ -142,6 +143,7 @@ class AppearanceViewModel(
     private val pendingImportedFiles = mutableSetOf<String>()
     private var hoverDebounceJob: Job? = null
     private var bitmapLoadJob: Job? = null
+    private var lastLoadedBitmapKey: Pair<String, Int>? = null
 
     init {
         observeSettings()
@@ -411,7 +413,7 @@ class AppearanceViewModel(
         }
         hoverDebounceJob =
             viewModelScope.launch {
-                delay(HOVER_DEBOUNCE_MS)
+                delay(HOVER_DEBOUNCE_MS.milliseconds)
                 _uiState.update { it.copy(hoveredPreview = preview) }
             }
     }
@@ -621,10 +623,19 @@ class AppearanceViewModel(
     private fun refreshPreviewBitmaps(state: AppearanceState) {
         val fileName = state.backgroundImage.storedPath
         if (fileName.isNullOrBlank()) {
+            bitmapLoadJob?.cancel()
+            lastLoadedBitmapKey = null
             _uiState.update { it.copy(sharedBlurredThumb = null, largePreviewBitmap = null) }
             return
         }
         val blurBucket = state.effectiveBlurPx.roundToInt()
+            val bitmapKey = fileName to blurBucket
+        if (lastLoadedBitmapKey == bitmapKey &&
+            (bitmapLoadJob?.isActive == true || _uiState.value.largePreviewBitmap != null)
+        ) {
+            return
+        }
+        lastLoadedBitmapKey = bitmapKey
         val accentArgb =
             when (val src = state.accentSource) {
                 AccentSource.AutoFromCover -> 0L

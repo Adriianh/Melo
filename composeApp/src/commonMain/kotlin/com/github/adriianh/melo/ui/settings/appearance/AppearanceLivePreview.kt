@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -157,6 +158,8 @@ private fun AppearanceLivePreviewFrame(
     modifier: Modifier = Modifier,
 ) {
     val activeImage = previewState.activeBackgroundImage(isCompact)
+    val latestActiveImage by rememberUpdatedState(activeImage)
+    val latestOnCropChange by rememberUpdatedState(onCropChange)
     val primary = MaterialTheme.colorScheme.primary
     val previewTitle = stringResource(Res.string.appearance_preview_title)
     val cropHintLabel = stringResource(Res.string.appearance_image_crop_hint)
@@ -177,18 +180,26 @@ private fun AppearanceLivePreviewFrame(
                                 contentDescription = cropHintLabel
                                 stateDescription = cropStateDesc
                             }.pointerInput(isCompact, activeImage.storedPath) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    if (boxSize.width > 0 && boxSize.height > 0) {
-                                        val nextX =
-                                            (activeImage.clampedCropX + dragAmount.x / boxSize.width.toFloat())
-                                                .coerceIn(0f, 1f)
-                                        val nextY =
-                                            (activeImage.clampedCropY + dragAmount.y / boxSize.height.toFloat())
-                                                .coerceIn(0f, 1f)
-                                        onCropChange(nextX, nextY)
-                                    }
-                                }
+                                var dragCropX = latestActiveImage.clampedCropX
+                                var dragCropY = latestActiveImage.clampedCropY
+                                detectDragGestures(
+                                    onDragStart = {
+                                        dragCropX = latestActiveImage.clampedCropX
+                                        dragCropY = latestActiveImage.clampedCropY
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        if (boxSize.width > 0 && boxSize.height > 0) {
+                                            dragCropX =
+                                                (dragCropX + dragAmount.x / boxSize.width.toFloat())
+                                                    .coerceIn(0f, 1f)
+                                            dragCropY =
+                                                (dragCropY + dragAmount.y / boxSize.height.toFloat())
+                                                    .coerceIn(0f, 1f)
+                                            latestOnCropChange(dragCropX, dragCropY)
+                                        }
+                                    },
+                                )
                             }
                     } else {
                         Modifier
@@ -204,6 +215,7 @@ private fun AppearanceLivePreviewFrame(
                 isCompactLayout = isCompact,
                 backgroundBitmap = largeBitmap,
                 animateOrbs = !effectiveReduceMotion,
+                consumePointerEvents = !canDragCrop,
                 sidebarConfig = sidebarConfig,
                 contentDescription = previewTitle,
                 modifier = Modifier.fillMaxSize(),
@@ -216,8 +228,10 @@ private fun AppearanceLivePreviewFrame(
             Box(
                 modifier =
                     Modifier
-                        .offset { IntOffset(markerX - 10, markerY - 10) }
-                        .size(20.dp)
+                        .offset {
+                            val half = 10.dp.roundToPx()
+                            IntOffset(markerX - half, markerY - half)
+                        }.size(20.dp)
                         .clip(CircleShape)
                         .background(primary.copy(alpha = 0.85f))
                         .border(2.dp, Color.White, CircleShape),
