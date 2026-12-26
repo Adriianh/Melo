@@ -151,10 +151,7 @@ fun StatsDetailScreen(
     val eyebrow = detailEyebrowLabel(state.type)
 
     BoxWithConstraints(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MeloColors.surface0),
+        modifier = Modifier.fillMaxSize(),
     ) {
         val isDesktop = maxWidth >= DetailDesktopBreakpoint
         val horizontalPad = if (isDesktop) 28.dp else 16.dp
@@ -165,7 +162,7 @@ fun StatsDetailScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(accent.copy(alpha = 0.28f), MeloColors.surface0),
+                            colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
                             endY = 640f,
                         ),
                     ),

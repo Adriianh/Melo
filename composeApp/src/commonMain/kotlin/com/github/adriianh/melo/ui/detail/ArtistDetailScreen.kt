@@ -151,7 +151,7 @@ fun ArtistDetailScreen(
     )
 
     Scaffold(
-        containerColor = MeloColors.surface0,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -276,7 +276,7 @@ fun ArtistDetailScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(accentColor.copy(alpha = 0.20f), MeloColors.surface0),
+                                listOf(accentColor.copy(alpha = 0.20f), Color.Transparent),
                                 endY = 600f,
                             ),
                         ),
