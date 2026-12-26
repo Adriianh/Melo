@@ -78,7 +78,7 @@ internal class AppState {
                 currentScreen is ScreenRoute.StatsDetail
 
     val isAmbientCanvasEnabled: Boolean
-        get() = !isDetailScreen && !isNowPlayingExpanded
+        get() = !isNowPlayingExpanded
 
     fun selectTab(tab: MainTab) {
         selectedTab = tab
