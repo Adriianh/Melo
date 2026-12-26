@@ -464,7 +464,9 @@ fun App(
                                                 onRetryNetwork = {
                                                     coroutineScope.launch { networkMonitor.checkNow() }
                                                 },
-                                                onOpenSettingsForUpdate = { appState.showSettingsSheet = true },
+                                                onOpenSettingsForUpdate = {
+                                                    appState.openSettings(category = SettingsCategory.UPDATES)
+                                                },
                                                 onDismissUpdateBanner = { version -> dismissedUpdateVersion = version },
                                             )
                                         }
