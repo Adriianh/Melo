@@ -217,8 +217,14 @@ internal fun PlaylistEditorDialog(
             tonalElevation = 6.dp,
             shadowElevation = if (isCompact) 0.dp else 16.dp,
         ) {
+            var lastCropStep by remember { mutableStateOf<PlaylistEditorStep.Crop?>(null) }
+            val currentCropStep = state.step as? PlaylistEditorStep.Crop
+            if (currentCropStep != null) {
+                lastCropStep = currentCropStep
+            }
+
             AnimatedContent(
-                targetState = state.step,
+                targetState = state.step is PlaylistEditorStep.Crop,
                 transitionSpec = {
                     if (effectiveReduceMotion) {
                         fadeIn(snap()) togetherWith fadeOut(snap())
@@ -227,34 +233,34 @@ internal fun PlaylistEditorDialog(
                     }
                 },
                 label = "playlistEditorStep",
-            ) { step ->
-                when (step) {
-                    PlaylistEditorStep.Form ->
-                        if (isCompact) {
-                            CompactEditorForm(
-                                state = state,
-                                resolvedAccent = resolvedAccent,
-                                pinnedPlaylists = pinnedPlaylists,
-                                nameFocusRequester = nameFocusRequester,
-                                controller = controller,
-                                onUploadClick = pickImage,
-                                onCameraClick = takePhoto,
-                                onUnpinPlaylist = onUnpinPlaylist,
-                            )
-                        } else {
-                            ExpandedEditorForm(
-                                state = state,
-                                resolvedAccent = resolvedAccent,
-                                pinnedPlaylists = pinnedPlaylists,
-                                nameFocusRequester = nameFocusRequester,
-                                controller = controller,
-                                onUploadClick = pickImage,
-                                onCameraClick = takePhoto,
-                                onUnpinPlaylist = onUnpinPlaylist,
-                            )
-                        }
-
-                    is PlaylistEditorStep.Crop ->
+            ) { isCropStep ->
+                if (!isCropStep) {
+                    if (isCompact) {
+                        CompactEditorForm(
+                            state = state,
+                            resolvedAccent = resolvedAccent,
+                            pinnedPlaylists = pinnedPlaylists,
+                            nameFocusRequester = nameFocusRequester,
+                            controller = controller,
+                            onUploadClick = pickImage,
+                            onCameraClick = takePhoto,
+                            onUnpinPlaylist = onUnpinPlaylist,
+                        )
+                    } else {
+                        ExpandedEditorForm(
+                            state = state,
+                            resolvedAccent = resolvedAccent,
+                            pinnedPlaylists = pinnedPlaylists,
+                            nameFocusRequester = nameFocusRequester,
+                            controller = controller,
+                            onUploadClick = pickImage,
+                            onCameraClick = takePhoto,
+                            onUnpinPlaylist = onUnpinPlaylist,
+                        )
+                    }
+                } else {
+                    val cropStep = currentCropStep ?: lastCropStep
+                    if (cropStep != null) {
                         Column(
                             modifier =
                                 Modifier
@@ -263,7 +269,7 @@ internal fun PlaylistEditorDialog(
                                     .padding(24.dp),
                         ) {
                             PlaylistCoverCropStep(
-                                step = step,
+                                step = cropStep,
                                 resolvedAccent = resolvedAccent,
                                 isCompact = isCompact,
                                 onUpdateTransform = controller::onUpdateCropTransform,
@@ -271,6 +277,7 @@ internal fun PlaylistEditorDialog(
                                 onApply = controller::onApplyCrop,
                             )
                         }
+                    }
                 }
             }
         }

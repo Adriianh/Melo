@@ -48,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -246,6 +247,8 @@ private fun CropCanvasAndSlider(
     modifier: Modifier = Modifier,
 ) {
     val meloColors = LocalMeloColors.current
+    val latestTransform by rememberUpdatedState(transform)
+    val latestOnUpdateTransform by rememberUpdatedState(onUpdateTransform)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
             contentAlignment = Alignment.Center,
@@ -256,17 +259,23 @@ private fun CropCanvasAndSlider(
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black.copy(alpha = 0.65f))
                     .border(1.dp, meloColors.border, RoundedCornerShape(16.dp))
-                    .pointerInput(transform) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            val factor = 1.6f / size.width.coerceAtLeast(1)
-                            onUpdateTransform(
-                                transform.copy(
-                                    panX = transform.panX + dragAmount.x * factor,
-                                    panY = transform.panY + dragAmount.y * factor,
-                                ),
-                            )
-                        }
+                    .pointerInput(Unit) {
+                        var activeTransform = latestTransform
+                        detectDragGestures(
+                            onDragStart = { activeTransform = latestTransform },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                val factor = 1.6f / size.width.coerceAtLeast(1)
+                                activeTransform =
+                                    activeTransform
+                                        .copy(
+                                            zoom = latestTransform.zoom,
+                                            panX = activeTransform.panX + dragAmount.x * factor,
+                                            panY = activeTransform.panY + dragAmount.y * factor,
+                                        ).normalized()
+                                latestOnUpdateTransform(activeTransform)
+                            },
+                        )
                     },
         ) {
             if (bitmap != null) {

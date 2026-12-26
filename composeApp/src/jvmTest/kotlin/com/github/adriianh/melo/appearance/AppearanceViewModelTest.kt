@@ -1,5 +1,6 @@
 package com.github.adriianh.melo.appearance
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.AppearanceState
 import com.github.adriianh.core.domain.model.BackgroundMode
@@ -308,5 +309,51 @@ class AppearanceViewModelTest {
             assertEquals(BackgroundMode.DYNAMIC, vm.uiState.value.appearance.backgroundMode)
             assertEquals(SurfaceStyle.GLASS, vm.uiState.value.appearance.surfaceStyle)
             assertFalse("bg_wide_temp.jpg" in storedFiles)
+        }
+
+    @Test
+    fun updateImageCropUpdatesCoordinatesWithoutReloadingCachedBitmaps() =
+        runTest(testDispatcher) {
+            val repo = FakeSettingsRepository()
+            var loadCalls = 0
+            val dummyBitmap = ImageBitmap(4, 4)
+            val vm =
+                AppearanceViewModel(
+                    getSettingsUseCase = GetSettingsUseCase(repo),
+                    updateSettingsUseCase = UpdateSettingsUseCase(repo),
+                    storageOps =
+                        BackgroundImageStorageOps(
+                            importFromRef = { _, slot ->
+                                Result.success(
+                                    ImportedBackgroundImage(
+                                        fileName = "bg_${slot.prefix}_crop.jpg",
+                                        displayName = "crop.jpg",
+                                        widthPx = 1920,
+                                        heightPx = 1080,
+                                        sizeBytes = 120_000L,
+                                        meanLuminance = 0.2f,
+                                    ),
+                                )
+                            },
+                            loadBitmap = { _, _, _ ->
+                                loadCalls++
+                                dummyBitmap
+                            },
+                            listFiles = { emptyList() },
+                        ),
+                )
+
+            vm.importPickedImage("/tmp/crop.jpg", BackgroundImageSlot.WIDE)
+            advanceUntilIdle()
+            val loadsAfterImport = loadCalls
+
+            vm.updateImageCrop(0.25f, 0.75f, isCompact = false)
+            vm.updateImageCrop(0.8f, 0.1f, isCompact = false)
+            advanceUntilIdle()
+
+            val bg = vm.uiState.value.appearance.backgroundImage
+            assertEquals(0.8f, bg.cropX)
+            assertEquals(0.1f, bg.cropY)
+            assertEquals(loadsAfterImport, loadCalls)
         }
 }
