@@ -63,7 +63,7 @@ internal actual suspend fun loadCachedArtworkBitmap(
         val request =
             ImageRequest
                 .Builder(PlatformContext.INSTANCE)
-                .data(url)
+                .data(resolveJvmImageModel(url))
                 .size(targetSizePx, targetSizePx)
                 .memoryCachePolicy(CachePolicy.READ_ONLY)
                 .build()
@@ -84,7 +84,7 @@ internal actual suspend fun loadBlurredArtworkBitmap(
             val request =
                 ImageRequest
                     .Builder(PlatformContext.INSTANCE)
-                    .data(url)
+                    .data(resolveJvmImageModel(url))
                     .size(targetSizePx, targetSizePx)
                     .build()
             val result = loader.execute(request) as? SuccessResult
