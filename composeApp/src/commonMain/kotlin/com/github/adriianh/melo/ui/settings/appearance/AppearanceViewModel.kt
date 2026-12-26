@@ -629,7 +629,7 @@ class AppearanceViewModel(
             return
         }
         val blurBucket = state.effectiveBlurPx.roundToInt()
-            val bitmapKey = fileName to blurBucket
+        val bitmapKey = fileName to blurBucket
         if (lastLoadedBitmapKey == bitmapKey &&
             (bitmapLoadJob?.isActive == true || _uiState.value.largePreviewBitmap != null)
         ) {
