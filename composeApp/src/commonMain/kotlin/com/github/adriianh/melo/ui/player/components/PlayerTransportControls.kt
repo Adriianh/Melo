@@ -88,6 +88,10 @@ fun PlayerTransportControls(
     mutedIconTint: Color = MeloColors.textMuted,
 ) {
     val repeatActive = repeatMode != RepeatMode.NONE
+    val sideButtonSize = if (playButtonSize < 60.dp) 40.dp else 48.dp
+    val skipIconSize = if (playButtonSize < 60.dp) 28.dp else 34.dp
+    val secondaryIconSize = if (playButtonSize < 60.dp) 21.dp else 24.dp
+    val playIconSize = if (playButtonSize < 60.dp) 30.dp else 36.dp
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -97,27 +101,27 @@ fun PlayerTransportControls(
             onClick = onToggleShuffle,
             modifier =
                 Modifier
-                    .size(48.dp)
+                    .size(sideButtonSize)
                     .semantics { selected = shuffleEnabled },
         ) {
             Icon(
                 Icons.Default.Shuffle,
                 contentDescription = stringResource(Res.string.a11y_shuffle),
                 tint = if (shuffleEnabled) activeAccent else mutedIconTint,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(secondaryIconSize),
             )
         }
 
         IconButton(
             onClick = onPlayPrevious,
             enabled = hasPrevious,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(sideButtonSize),
         ) {
             Icon(
                 Icons.Default.SkipPrevious,
                 contentDescription = stringResource(Res.string.a11y_previous),
                 tint = if (hasPrevious) primaryIconTint else mutedIconTint.copy(alpha = 0.4f),
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(skipIconSize),
             )
         }
 
@@ -133,7 +137,7 @@ fun PlayerTransportControls(
             Box(contentAlignment = Alignment.Center) {
                 if (isBuffering) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(playIconSize * 0.8f),
                         color = Color.White,
                         strokeWidth = 3.dp,
                     )
@@ -145,7 +149,7 @@ fun PlayerTransportControls(
                                 if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play,
                             ),
                         tint = Color.White,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(playIconSize),
                     )
                 }
             }
@@ -154,13 +158,13 @@ fun PlayerTransportControls(
         IconButton(
             onClick = onPlayNext,
             enabled = hasNext,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(sideButtonSize),
         ) {
             Icon(
                 Icons.Default.SkipNext,
                 contentDescription = stringResource(Res.string.a11y_next),
                 tint = if (hasNext) primaryIconTint else mutedIconTint.copy(alpha = 0.4f),
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(skipIconSize),
             )
         }
 
@@ -168,7 +172,7 @@ fun PlayerTransportControls(
             onClick = onToggleRepeat,
             modifier =
                 Modifier
-                    .size(48.dp)
+                    .size(sideButtonSize)
                     .semantics { selected = repeatActive },
         ) {
             val icon =
@@ -180,7 +184,7 @@ fun PlayerTransportControls(
                 icon,
                 contentDescription = stringResource(Res.string.a11y_repeat),
                 tint = if (repeatActive) activeAccent else mutedIconTint,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(secondaryIconSize),
             )
         }
     }

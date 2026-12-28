@@ -302,6 +302,30 @@ internal fun CompactTrackHeader(
     }
 }
 
+private data class UtilityRowDensity(
+    val iconSize: Dp,
+    val queueIconSize: Dp,
+    val spacing: Dp,
+    val sliderHitTargetHeight: Dp,
+)
+
+private fun resolveUtilityRowDensity(buttonSize: Dp): UtilityRowDensity =
+    if (buttonSize < 44.dp) {
+        UtilityRowDensity(
+            iconSize = 20.dp,
+            queueIconSize = 21.dp,
+            spacing = 4.dp,
+            sliderHitTargetHeight = 26.dp,
+        )
+    } else {
+        UtilityRowDensity(
+            iconSize = 22.dp,
+            queueIconSize = 24.dp,
+            spacing = 8.dp,
+            sliderHitTargetHeight = 32.dp,
+        )
+    }
+
 @Composable
 internal fun ExpandedUtilityRow(
     volume: Float,
@@ -319,6 +343,7 @@ internal fun ExpandedUtilityRow(
     onRefreshAudioOutputs: () -> Unit = {},
     onSelectAudioOutput: (String?) -> Unit = {},
     onAudioOutputMenuOpenChanged: (Boolean) -> Unit = {},
+    buttonSize: Dp = 48.dp,
 ) {
     val volumeIcon =
         when {
@@ -327,15 +352,16 @@ internal fun ExpandedUtilityRow(
             else -> Icons.AutoMirrored.Filled.VolumeUp
         }
     val volumePercent = "${(volume.coerceIn(0f, 1f) * 100f).roundToInt()}%"
+    val density = resolveUtilityRowDensity(buttonSize)
 
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(density.spacing),
     ) {
         IconButton(
             onClick = onToggleMute,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(buttonSize),
         ) {
             Icon(
                 imageVector = volumeIcon,
@@ -344,7 +370,7 @@ internal fun ExpandedUtilityRow(
                         if (volume <= 0.01f) Res.string.a11y_unmute else Res.string.a11y_mute,
                     ),
                 tint = Color.White.copy(alpha = if (volume <= 0.01f) 0.5f else 0.85f),
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(density.iconSize),
             )
         }
 
@@ -358,7 +384,7 @@ internal fun ExpandedUtilityRow(
             trackHeight = 4.dp,
             hoverTrackHeight = 6.dp,
             thumbRadius = 6.dp,
-            hitTargetHeight = 32.dp,
+            hitTargetHeight = density.sliderHitTargetHeight,
             a11yLabel = stringResource(Res.string.a11y_volume),
             a11yValueDescription = volumePercent,
             modifier = Modifier.weight(1f),
@@ -373,8 +399,8 @@ internal fun ExpandedUtilityRow(
                 onSelect = onSelectAudioOutput,
                 onMenuOpenChanged = onAudioOutputMenuOpenChanged,
                 tint = Color.White.copy(alpha = 0.78f),
-                buttonSize = 48.dp,
-                iconSize = 22.dp,
+                buttonSize = buttonSize,
+                iconSize = density.iconSize,
             )
         }
 
@@ -383,7 +409,7 @@ internal fun ExpandedUtilityRow(
             enabled = hasLyrics,
             modifier =
                 Modifier
-                    .size(48.dp)
+                    .size(buttonSize)
                     .semantics { selected = hasLyrics && isLyricsActive },
         ) {
             Icon(
@@ -395,7 +421,7 @@ internal fun ExpandedUtilityRow(
                         isLyricsActive -> activeAccent
                         else -> Color.White.copy(alpha = 0.78f)
                     },
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(density.iconSize),
             )
         }
 
@@ -403,14 +429,14 @@ internal fun ExpandedUtilityRow(
             onClick = onToggleQueue,
             modifier =
                 Modifier
-                    .size(48.dp)
+                    .size(buttonSize)
                     .semantics { selected = isQueueActive },
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                 contentDescription = stringResource(Res.string.a11y_panel_queue),
                 tint = if (isQueueActive) activeAccent else Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(density.queueIconSize),
             )
         }
     }

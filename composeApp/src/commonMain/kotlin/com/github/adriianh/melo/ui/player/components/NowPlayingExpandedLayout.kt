@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.ArtworkCornerStyle
 import com.github.adriianh.core.domain.player.AudioOutputDevice
@@ -66,6 +67,120 @@ private val EXPANDED_LEFT_COLUMN_MAX_WIDTH = 560.dp
 private val EXPANDED_CONTROLS_MAX_WIDTH = 420.dp
 private val EXPANDED_ARTWORK_SIZE = 340.dp
 private val CENTERED_ARTWORK_SIZE = 400.dp
+private val EXPANDED_ARTWORK_MIN_SIZE = 96.dp
+private val EXPANDED_TWO_PANE_NARROW_THRESHOLD = 760.dp
+private val EXPANDED_TWO_PANE_STANDARD_MIN = 700.dp
+private val EXPANDED_TITLE_ROW_ESTIMATED_HEIGHT = 54.dp
+private val EXPANDED_SLIDER_ESTIMATED_HEIGHT = 44.dp
+private val EXPANDED_HINT_ESTIMATED_HEIGHT = 22.dp
+
+internal data class ExpandedNowPlayingMetrics(
+    val leftColumnWidth: Dp,
+    val rightPaneWidth: Dp,
+    val paneGap: Dp,
+    val artworkSize: Dp,
+    val artworkToTitleGap: Dp,
+    val titleToSliderGap: Dp,
+    val sliderToTransportGap: Dp,
+    val transportToUtilityGap: Dp,
+    val playButtonSize: Dp,
+    val utilityButtonSize: Dp,
+)
+
+private data class ExpandedVerticalPreset(
+    val artworkToTitleGap: Dp,
+    val titleToSliderGap: Dp,
+    val sliderToTransportGap: Dp,
+    val transportToUtilityGap: Dp,
+    val playButtonSize: Dp,
+    val utilityButtonSize: Dp,
+)
+
+private val VeryCompactVerticalPreset =
+    ExpandedVerticalPreset(
+        artworkToTitleGap = 8.dp,
+        titleToSliderGap = 4.dp,
+        sliderToTransportGap = 4.dp,
+        transportToUtilityGap = 2.dp,
+        playButtonSize = 48.dp,
+        utilityButtonSize = 36.dp,
+    )
+
+private val CompactVerticalPreset =
+    ExpandedVerticalPreset(
+        artworkToTitleGap = 12.dp,
+        titleToSliderGap = 8.dp,
+        sliderToTransportGap = 6.dp,
+        transportToUtilityGap = 4.dp,
+        playButtonSize = 54.dp,
+        utilityButtonSize = 40.dp,
+    )
+
+private val StandardVerticalPreset =
+    ExpandedVerticalPreset(
+        artworkToTitleGap = 24.dp,
+        titleToSliderGap = 16.dp,
+        sliderToTransportGap = 12.dp,
+        transportToUtilityGap = 10.dp,
+        playButtonSize = 68.dp,
+        utilityButtonSize = 48.dp,
+    )
+
+internal fun resolveExpandedNowPlayingMetrics(
+    containerWidth: Dp,
+    availableHeight: Dp,
+    showRightPane: Boolean,
+    showLyricsUnavailableHint: Boolean,
+): ExpandedNowPlayingMetrics {
+    val paneGap = if (containerWidth < EXPANDED_TWO_PANE_NARROW_THRESHOLD) 20.dp else 40.dp
+    val availableForTwoPanes = (containerWidth - paneGap).coerceAtLeast(0.dp)
+    val (leftColumnWidth, rightPaneWidth) =
+        if (availableForTwoPanes >= EXPANDED_TWO_PANE_STANDARD_MIN) {
+            val right = (containerWidth * 0.52f).coerceIn(360.dp, 640.dp)
+            val left = (containerWidth - right - paneGap).coerceIn(340.dp, EXPANDED_LEFT_COLUMN_MAX_WIDTH)
+            left to right
+        } else {
+            val right = (availableForTwoPanes * 0.50f).coerceIn(220.dp, 360.dp)
+            val left = (availableForTwoPanes - right).coerceIn(220.dp, EXPANDED_LEFT_COLUMN_MAX_WIDTH)
+            left to right
+        }
+
+    val preset =
+        when {
+            availableHeight < 440.dp -> VeryCompactVerticalPreset
+            availableHeight < 600.dp -> CompactVerticalPreset
+            else -> StandardVerticalPreset
+        }
+
+    val hintHeight = if (showLyricsUnavailableHint) EXPANDED_HINT_ESTIMATED_HEIGHT else 0.dp
+    val reservedHeight =
+        EXPANDED_TITLE_ROW_ESTIMATED_HEIGHT +
+            EXPANDED_SLIDER_ESTIMATED_HEIGHT +
+            preset.playButtonSize +
+            preset.utilityButtonSize +
+            preset.artworkToTitleGap +
+            preset.titleToSliderGap +
+            preset.sliderToTransportGap +
+            preset.transportToUtilityGap +
+            hintHeight
+    val preferredMaxArtwork = if (showRightPane) EXPANDED_ARTWORK_SIZE else CENTERED_ARTWORK_SIZE
+    val maxArtworkByHeight = (availableHeight - reservedHeight).coerceAtLeast(EXPANDED_ARTWORK_MIN_SIZE)
+    val maxArtworkByWidth = (leftColumnWidth - 16.dp).coerceAtLeast(EXPANDED_ARTWORK_MIN_SIZE)
+    val artworkSize = minOf(preferredMaxArtwork, maxArtworkByHeight, maxArtworkByWidth)
+
+    return ExpandedNowPlayingMetrics(
+        leftColumnWidth = leftColumnWidth,
+        rightPaneWidth = rightPaneWidth,
+        paneGap = paneGap,
+        artworkSize = artworkSize,
+        artworkToTitleGap = preset.artworkToTitleGap,
+        titleToSliderGap = preset.titleToSliderGap,
+        sliderToTransportGap = preset.sliderToTransportGap,
+        transportToUtilityGap = preset.transportToUtilityGap,
+        playButtonSize = preset.playButtonSize,
+        utilityButtonSize = preset.utilityButtonSize,
+    )
+}
 
 @Composable
 internal fun ExpandedNowPlayingLayout(
@@ -91,11 +206,6 @@ internal fun ExpandedNowPlayingLayout(
 ) {
     val hasLyrics = state.trackLyrics.hasDisplayableLyrics()
     val showRightPane = showQueue || (showLyrics && (hasLyrics || state.isLyricsLoading))
-    val artworkSize by animateDpAsState(
-        targetValue = if (showRightPane) EXPANDED_ARTWORK_SIZE else CENTERED_ARTWORK_SIZE,
-        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 360, easing = FastOutSlowInEasing),
-        label = "FullscreenArtworkSize",
-    )
     var controlsBlockHeightPx by remember { mutableIntStateOf(0) }
     val heroTranslationY by animateFloatAsState(
         targetValue = if (isIdleHidden) controlsBlockHeightPx * 0.5f else 0f,
@@ -129,9 +239,18 @@ internal fun ExpandedNowPlayingLayout(
             contentAlignment = Alignment.Center,
         ) {
             val containerWidth = minOf(maxWidth, EXPANDED_CONTENT_MAX_WIDTH)
-            val rightPaneWidth = (containerWidth * 0.52f).coerceIn(360.dp, 640.dp)
-            val leftColumnWidth =
-                (containerWidth - rightPaneWidth - 40.dp).coerceIn(340.dp, EXPANDED_LEFT_COLUMN_MAX_WIDTH)
+            val metrics =
+                resolveExpandedNowPlayingMetrics(
+                    containerWidth = containerWidth,
+                    availableHeight = maxHeight,
+                    showRightPane = showRightPane,
+                    showLyricsUnavailableHint = !hasLyrics && !state.isLyricsLoading,
+                )
+            val artworkSize by animateDpAsState(
+                targetValue = metrics.artworkSize,
+                animationSpec = tween(durationMillis = if (reducedMotion) 0 else 360, easing = FastOutSlowInEasing),
+                label = "FullscreenArtworkSize",
+            )
             val paneEnterMs = if (reducedMotion) 0 else 360
             val paneExitMs = if (reducedMotion) 0 else 280
 
@@ -146,7 +265,7 @@ internal fun ExpandedNowPlayingLayout(
                 Column(
                     modifier =
                         Modifier
-                            .width(leftColumnWidth)
+                            .width(metrics.leftColumnWidth)
                             .fillMaxHeight(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -167,7 +286,7 @@ internal fun ExpandedNowPlayingLayout(
                             modifier = Modifier.size(artworkSize),
                         )
 
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(metrics.artworkToTitleGap))
 
                         FullscreenTrackTitleRow(
                             title = state.title,
@@ -193,6 +312,7 @@ internal fun ExpandedNowPlayingLayout(
                         selectedAudioOutputId = selectedAudioOutputId,
                         chromeAlpha = chromeAlpha,
                         actions = actions,
+                        metrics = metrics,
                         onHeightChanged = { controlsBlockHeightPx = it },
                     )
                 }
@@ -215,7 +335,7 @@ internal fun ExpandedNowPlayingLayout(
                             fadeOut(tween(paneExitMs, easing = FastOutSlowInEasing)),
                 ) {
                     Row(modifier = Modifier.fillMaxHeight()) {
-                        Spacer(modifier = Modifier.width(40.dp))
+                        Spacer(modifier = Modifier.width(metrics.paneGap))
                         ExpandedRightPane(
                             state = state,
                             positionMs = positionMs,
@@ -230,7 +350,7 @@ internal fun ExpandedNowPlayingLayout(
                             lyricsConfig = lyricsConfig,
                             modifier =
                                 Modifier
-                                    .width(rightPaneWidth)
+                                    .width(metrics.rightPaneWidth)
                                     .fillMaxHeight()
                                     .padding(vertical = 8.dp),
                         )
@@ -335,6 +455,7 @@ private fun ExpandedControlsBlock(
     selectedAudioOutputId: String?,
     chromeAlpha: Float,
     actions: FullscreenPlayerActions,
+    metrics: ExpandedNowPlayingMetrics,
     onHeightChanged: (Int) -> Unit,
 ) {
     Column(
@@ -346,7 +467,7 @@ private fun ExpandedControlsBlock(
                 .alpha(chromeAlpha),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(metrics.titleToSliderGap))
 
         PlayerSlider(
             state = state,
@@ -359,7 +480,7 @@ private fun ExpandedControlsBlock(
             onToggleShowRemainingTime = actions.onToggleShowRemainingTime,
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(metrics.sliderToTransportGap))
 
         PlayerTransportControls(
             isPlaying = state.isPlaying,
@@ -374,12 +495,12 @@ private fun ExpandedControlsBlock(
             onTogglePlayPause = actions.onTogglePlayPause,
             onPlayNext = actions.onPlayNext,
             onToggleRepeat = actions.onToggleRepeat,
-            playButtonSize = 68.dp,
+            playButtonSize = metrics.playButtonSize,
             primaryIconTint = Color.White,
             mutedIconTint = Color.White.copy(alpha = 0.68f),
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(metrics.transportToUtilityGap))
 
         ExpandedUtilityRow(
             volume = volume,
@@ -396,6 +517,7 @@ private fun ExpandedControlsBlock(
             onRefreshAudioOutputs = actions.onRefreshAudioOutputs,
             onSelectAudioOutput = actions.onSelectAudioOutput,
             onAudioOutputMenuOpenChanged = actions.onAudioOutputMenuOpenChanged,
+            buttonSize = metrics.utilityButtonSize,
         )
 
         if (!hasLyrics && !state.isLyricsLoading) {
