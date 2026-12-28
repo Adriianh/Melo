@@ -5,16 +5,21 @@ package com.github.adriianh.melo.ui.search.components
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
 import com.github.adriianh.melo.ui.components.cards.VideoCard
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
+import com.github.adriianh.melo.ui.components.drag.desktopTrackDragSource
 import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
 import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
 import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.ui.search.SearchUiState
+import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.getPlatform
 
 @Composable
 fun AlbumsResultsContent(
@@ -52,6 +57,12 @@ fun AlbumsResultsContent(
             },
             onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
             onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openAlbum(album, anchor) } },
+            dragModifier =
+                Modifier.desktopCollectionDragSource(
+                    ref = albumRef,
+                    artworkUrl = album.artworkUrl,
+                    subtitle = album.author,
+                ),
         )
     }
 }
@@ -128,6 +139,12 @@ fun PlaylistsResultsContent(
             },
             onLongClick = batchSelection?.let { { it.toggle(plRef) } },
             onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openPlaylist(playlist, anchor) } },
+            dragModifier =
+                Modifier.desktopCollectionDragSource(
+                    ref = plRef,
+                    artworkUrl = playlist.artworkUrl,
+                    subtitle = playlist.author,
+                ),
         )
     }
 }
@@ -140,6 +157,7 @@ fun VideosResultsContent(
     modifier: Modifier = Modifier,
     onLoadMore: () -> Unit = {},
 ) {
+    val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     SearchResultsGrid(
         items = uiState.videoResults,
         columns = GridCells.Adaptive(260.dp),
@@ -157,6 +175,7 @@ fun VideosResultsContent(
             subtitle = track.artist,
             artworkUrl = track.artworkUrl,
             onClick = { queueViewModel.playTrack(track) },
+            dragModifier = Modifier.desktopTrackDragSource(track = track, enabled = isDesktop),
         )
     }
 }

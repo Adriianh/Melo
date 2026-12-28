@@ -48,6 +48,7 @@ fun VideoCard(
     modifier: Modifier = Modifier,
     cardWidth: Dp = 260.dp,
     onOpenContextMenu: ((SongMenuAnchor?) -> Unit)? = null,
+    dragModifier: Modifier = Modifier,
 ) {
     val hoverSource = remember { MutableInteractionSource() }
     val isHovered by hoverSource.collectIsHoveredAsState()
@@ -69,7 +70,8 @@ fun VideoCard(
                         onOpenContextMenu?.let { open ->
                             { open(cardBounds?.let { SongMenuAnchor.Bounds(it) }) }
                         },
-                ).padding(4.dp),
+                ).then(dragModifier)
+                .padding(4.dp),
     ) {
         Box(modifier = Modifier.fillMaxWidth().height(146.dp)) {
             MeloAsyncImage(

@@ -42,6 +42,7 @@ import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_available_offline
 import com.github.adriianh.melo.resources.library_albums_empty
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.library.LibraryViewMode
 import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
@@ -101,6 +102,11 @@ fun AlbumsTabContent(
                                     }
                                 },
                                 onLongClick = { batchSelection?.toggle(albumRef) },
+                            ).desktopCollectionDragSource(
+                                ref = albumRef,
+                                artworkUrl = album.artworkUrl,
+                                subtitle = album.author,
+                                enabled = isAvailable,
                             ),
                     shape = RoundedCornerShape(12.dp),
                     colors =
@@ -206,6 +212,11 @@ fun AlbumsTabContent(
                                     }
                                 },
                                 onLongClick = { batchSelection?.toggle(albumRef) },
+                            ).desktopCollectionDragSource(
+                                ref = albumRef,
+                                artworkUrl = album.artworkUrl,
+                                subtitle = album.author,
+                                enabled = isAvailable,
                             ).padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),

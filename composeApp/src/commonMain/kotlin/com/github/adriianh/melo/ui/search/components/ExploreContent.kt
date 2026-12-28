@@ -34,6 +34,7 @@ import com.github.adriianh.melo.resources.search_explore_offline_title
 import com.github.adriianh.melo.resources.section_recently_played
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.CategoryCard
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
 import com.github.adriianh.melo.ui.components.layout.SectionHeader
@@ -181,6 +182,12 @@ fun ExploreContent(
                                         cardWidth = cardWidth,
                                         onOpenContextMenu =
                                             entityMenu?.let { menu -> { anchor -> menu.openPlaylist(item, anchor) } },
+                                        dragModifier =
+                                            Modifier.desktopCollectionDragSource(
+                                                ref = plRef,
+                                                artworkUrl = item.artworkUrl,
+                                                subtitle = item.author,
+                                            ),
                                     )
                                 }
 
@@ -205,6 +212,12 @@ fun ExploreContent(
                                         cardWidth = cardWidth,
                                         onOpenContextMenu =
                                             entityMenu?.let { menu -> { anchor -> menu.openAlbum(item, anchor) } },
+                                        dragModifier =
+                                            Modifier.desktopCollectionDragSource(
+                                                ref = albumRef,
+                                                artworkUrl = item.artworkUrl,
+                                                subtitle = item.author,
+                                            ),
                                     )
                                 }
 

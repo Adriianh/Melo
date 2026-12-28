@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.playlist_batch_selected_count
 import com.github.adriianh.melo.resources.selection_count
 import com.github.adriianh.melo.resources.sidebar_drop_read_only
 import com.github.adriianh.melo.util.LocalMeloColors
@@ -58,7 +60,10 @@ internal fun TrackDragGhostOverlay(
 ) {
     val dragState = controller.state
     val payload = dragState.payload ?: return
-    val track = payload.primaryTrack ?: return
+    if (payload.isEmpty) return
+    val artworkUrl = payload.previewArtworkUrl ?: payload.primaryTrack?.artworkUrl
+    val primaryTitle = payload.previewTitle ?: payload.primaryTrack?.title.orEmpty()
+    val primarySubtitle = payload.previewSubtitle ?: payload.primaryTrack?.artist.orEmpty()
     val meloColors = LocalMeloColors.current
     val accent = MaterialTheme.colorScheme.primary
     val readOnlyColor = MaterialTheme.colorScheme.error
@@ -97,9 +102,9 @@ internal fun TrackDragGhostOverlay(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box {
-                        if (!track.artworkUrl.isNullOrBlank()) {
+                        if (!artworkUrl.isNullOrBlank()) {
                             MeloAsyncImage(
-                                url = track.artworkUrl,
+                                url = artworkUrl,
                                 contentDescription = null,
                                 size = 32.dp,
                                 shape = GhostThumbShape,
@@ -144,12 +149,7 @@ internal fun TrackDragGhostOverlay(
 
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
-                            text =
-                                if (payload.count > 1) {
-                                    pluralStringResource(Res.plurals.selection_count, payload.count, payload.count)
-                                } else {
-                                    track.title
-                                },
+                            text = resolveGhostTitle(payload, primaryTitle),
                             style = MeloType.body.copy(fontSize = 13.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = meloColors.textPrimary,
@@ -157,7 +157,7 @@ internal fun TrackDragGhostOverlay(
                             overflow = TextOverflow.Ellipsis,
                         )
                         val subtitle =
-                            if (payload.count > 1) track.title else track.artist
+                            if (payload.count > 1) primaryTitle else primarySubtitle
                         if (subtitle.isNotBlank()) {
                             Text(
                                 text = subtitle,
@@ -174,6 +174,7 @@ internal fun TrackDragGhostOverlay(
                     DragTargetStatusPill(
                         targetTitle = targetTitle,
                         acceptsDrop = dragState.hoveredTargetAcceptsDrop,
+                        isCollectionDrag = payload.isCollectionDrag,
                         accent = accent,
                         readOnlyColor = readOnlyColor,
                     )
@@ -182,6 +183,19 @@ internal fun TrackDragGhostOverlay(
         }
     }
 }
+
+@Composable
+private fun resolveGhostTitle(
+    payload: TrackDragPayload,
+    primaryTitle: String,
+): String =
+    when {
+        payload.count > 1 && payload.isCollectionDrag ->
+            stringResource(Res.string.playlist_batch_selected_count, payload.count)
+        payload.count > 1 ->
+            pluralStringResource(Res.plurals.selection_count, payload.count, payload.count)
+        else -> primaryTitle
+    }
 
 private fun resolveGhostBorderColor(
     dragState: TrackDragState,
@@ -199,11 +213,18 @@ private fun resolveGhostBorderColor(
 private fun DragTargetStatusPill(
     targetTitle: String,
     acceptsDrop: Boolean,
+    isCollectionDrag: Boolean,
     accent: Color,
     readOnlyColor: Color,
 ) {
     val pillColor = if (acceptsDrop) accent else readOnlyColor
     val pillLabel = if (acceptsDrop) targetTitle else stringResource(Res.string.sidebar_drop_read_only)
+    val pillIcon =
+        when {
+            !acceptsDrop -> Icons.Default.Lock
+            isCollectionDrag -> Icons.AutoMirrored.Filled.PlaylistAdd
+            else -> Icons.Default.Add
+        }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -214,7 +235,7 @@ private fun DragTargetStatusPill(
                 .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Icon(
-            imageVector = if (acceptsDrop) Icons.Default.Add else Icons.Default.Lock,
+            imageVector = pillIcon,
             contentDescription = null,
             tint = pillColor,
             modifier = Modifier.size(13.dp),

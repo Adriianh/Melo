@@ -30,6 +30,7 @@ import com.github.adriianh.melo.resources.search_section_top_songs
 import com.github.adriianh.melo.resources.section_songs
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
 import com.github.adriianh.melo.ui.components.layout.SectionHeader
 import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
@@ -429,6 +430,12 @@ private fun AlbumResultCarousel(
             },
             onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
             onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openAlbum(album, anchor) } },
+            dragModifier =
+                Modifier.desktopCollectionDragSource(
+                    ref = albumRef,
+                    artworkUrl = album.artworkUrl,
+                    subtitle = album.author,
+                ),
         )
     }
 }
@@ -498,6 +505,12 @@ private fun PlaylistResultCarousel(
             },
             onLongClick = batchSelection?.let { { it.toggle(plRef) } },
             onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openPlaylist(playlist, anchor) } },
+            dragModifier =
+                Modifier.desktopCollectionDragSource(
+                    ref = plRef,
+                    artworkUrl = playlist.artworkUrl,
+                    subtitle = playlist.author,
+                ),
         )
     }
 }
@@ -557,6 +570,12 @@ private fun MixedResultSection(
                         },
                         onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
                         onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openAlbum(item, anchor) } },
+                        dragModifier =
+                            Modifier.desktopCollectionDragSource(
+                                ref = albumRef,
+                                artworkUrl = item.artworkUrl,
+                                subtitle = item.author,
+                            ),
                     )
                 }
 
@@ -592,6 +611,12 @@ private fun MixedResultSection(
                         },
                         onLongClick = batchSelection?.let { { it.toggle(plRef) } },
                         onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openPlaylist(item, anchor) } },
+                        dragModifier =
+                            Modifier.desktopCollectionDragSource(
+                                ref = plRef,
+                                artworkUrl = item.artworkUrl,
+                                subtitle = item.author,
+                            ),
                     )
                 }
             }
