@@ -220,7 +220,6 @@ internal fun AppOverlaysHost(
 @Composable
 private fun PlaybackEventFeedbackEffect(appState: AppState) {
     val playbackManager: PlaybackManager = koinInject()
-    val accent = MaterialTheme.colorScheme.primary
 
     LaunchedEffect(playbackManager) {
         playbackManager.events.collect { event ->
@@ -236,7 +235,6 @@ private fun PlaybackEventFeedbackEffect(appState: AppState) {
                         msg = UiText.Resource(msgRes, listOf(event.track.title)),
                         vector = Icons.Default.Lock,
                         action = UiText.Resource(Res.string.playback_age_restricted_action_sign_in),
-                        actionColor = accent,
                         onAction = { appState.showLoginDialog = true },
                     )
                 }

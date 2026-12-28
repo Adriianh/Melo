@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,6 +121,13 @@ fun MeloSnackbarHost(
         modifier = modifier,
     ) {
         val colors = LocalMeloColors.current
+        val accentColor = state.actionColor.value ?: MaterialTheme.colorScheme.primary
+        val borderColor =
+            if (colors.reduceTransparency) {
+                colors.border
+            } else {
+                accentColor.copy(alpha = if (colors.isDark) 0.35f else 0.28f)
+            }
         val dockInsets = LocalDockInsets.current
         val actualBottomPadding =
             bottomPadding
@@ -137,7 +145,7 @@ fun MeloSnackbarHost(
                     .padding(bottom = actualBottomPadding, start = 24.dp, end = 24.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(colors.surface2.copy(alpha = 0.95f))
-                    .border(0.5.dp, colors.glassBorder, RoundedCornerShape(32.dp))
+                    .border(1.dp, borderColor, RoundedCornerShape(32.dp))
                     .padding(horizontal = 24.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -146,7 +154,7 @@ fun MeloSnackbarHost(
                 Icon(
                     imageVector = vector,
                     contentDescription = null,
-                    tint = colors.textPrimary,
+                    tint = accentColor,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
             }
@@ -159,13 +167,12 @@ fun MeloSnackbarHost(
 
             val actionLabel = state.actionLabel.value
             val onActionClick = state.onActionClick.value
-            val actionColor = state.actionColor.value ?: colors.brandAccent
             if (actionLabel != null && onActionClick != null) {
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
                     text = actionLabel.resolve(),
                     style = MeloType.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = actionColor,
+                    color = accentColor,
                     modifier =
                         Modifier
                             .clip(RoundedCornerShape(16.dp))
