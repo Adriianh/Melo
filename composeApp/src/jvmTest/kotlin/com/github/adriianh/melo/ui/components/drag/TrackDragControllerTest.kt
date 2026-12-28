@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerType
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -212,5 +213,57 @@ class TrackDragControllerTest {
                 canScrollForward = true,
             ),
         )
+    }
+
+    @Test
+    fun collectionDrag_rejectsLikedMusicAndSelfDrop_andAcceptsEditableTarget() {
+        var droppedTargetId: String? = null
+        val controller = TrackDragController(onDrop = { _, target -> droppedTargetId = target.id })
+        val liked =
+            TrackDropTarget(
+                id = "LM",
+                title = "Liked",
+                boundsInRoot = Rect(0f, 0f, 200f, 44f),
+                acceptsDrop = true,
+                acceptsCollectionDrop = false,
+            )
+        val selfPl =
+            TrackDropTarget(
+                id = "local:1",
+                title = "Source",
+                boundsInRoot = Rect(0f, 50f, 200f, 94f),
+                acceptsDrop = true,
+                acceptsCollectionDrop = true,
+            )
+        val otherPl =
+            TrackDropTarget(
+                id = "local:2",
+                title = "Target",
+                boundsInRoot = Rect(0f, 100f, 200f, 144f),
+                acceptsDrop = true,
+                acceptsCollectionDrop = true,
+            )
+        controller.registerTarget(liked)
+        controller.registerTarget(selfPl)
+        controller.registerTarget(otherPl)
+
+        val ref = SelectedPlaylistRef(id = "local:1", name = "Source", isLocal = true, localPlaylistId = 1L)
+        val payload = TrackDragPayload(collections = listOf(ref), previewTitle = "Source")
+
+        controller.startDrag(payload, Offset(100f, 20f))
+        assertEquals("LM", controller.state.hoveredTargetId)
+        assertFalse(controller.state.hoveredTargetAcceptsDrop)
+
+        controller.updateDrag(Offset(100f, 70f))
+        assertEquals("local:1", controller.state.hoveredTargetId)
+        assertFalse(controller.state.hoveredTargetAcceptsDrop)
+
+        controller.updateDrag(Offset(100f, 120f))
+        assertEquals("local:2", controller.state.hoveredTargetId)
+        assertTrue(controller.state.hoveredTargetAcceptsDrop)
+
+        val dropped = controller.endDrag()
+        assertNotNull(dropped)
+        assertEquals("local:2", droppedTargetId)
     }
 }

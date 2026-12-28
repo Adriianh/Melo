@@ -54,6 +54,7 @@ fun AlbumCard(
     isSelected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onOpenContextMenu: ((SongMenuAnchor?) -> Unit)? = null,
+    dragModifier: Modifier = Modifier,
 ) {
     val hoverSource = remember { MutableInteractionSource() }
     val isHovered by hoverSource.collectIsHoveredAsState()
@@ -82,7 +83,8 @@ fun AlbumCard(
                         onLongClick ?: onOpenContextMenu?.let { open ->
                             { open(cardBounds?.let { SongMenuAnchor.Bounds(it) }) }
                         },
-                ).padding(4.dp),
+                ).then(dragModifier)
+                .padding(4.dp),
     ) {
         Box(modifier = Modifier.size(cardWidth)) {
             MeloAsyncImage(

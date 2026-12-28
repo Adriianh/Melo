@@ -252,12 +252,52 @@ fun App(
             val animationClock = remember { SharedAnimationClock() }
             SharedAnimationClockDriver(clock = animationClock)
 
+            val playlistBatchSelection =
+                remember(mergeReviewViewModel, loginState.isLoggedIn) {
+                    PlaylistBatchSelectionController(
+                        onOpenMergeReview = { refs ->
+                            mergeReviewViewModel.openWithPlaylistRefs(
+                                refs = refs,
+                                canCreateRemote = loginState.isLoggedIn,
+                            )
+                        },
+                    )
+                }
+
             val trackDragController =
-                remember(sidebarViewModel, coroutineScope, appState.snackbarState, finalAccent) {
+                remember(
+                    sidebarViewModel,
+                    mergeReviewViewModel,
+                    playlistBatchSelection,
+                    loginState.isLoggedIn,
+                    coroutineScope,
+                    appState.snackbarState,
+                    finalAccent,
+                ) {
                     lateinit var controllerRef: TrackDragController
                     controllerRef =
                         TrackDragController(
                             onDrop = { payload, target ->
+                                if (payload.isCollectionDrag) {
+                                    val targetRef = target.toSelectedPlaylistRef()
+                                    val mergedRefs =
+                                        buildList {
+                                            add(targetRef)
+                                            payload.collections.forEach { ref ->
+                                                if (ref.id != targetRef.id) add(ref)
+                                            }
+                                        }
+                                    if (mergedRefs.size > 1) {
+                                        if (payload.clearSelectionAfterDrop) {
+                                            playlistBatchSelection.clear()
+                                        }
+                                        mergeReviewViewModel.openWithPlaylistRefs(
+                                            refs = mergedRefs,
+                                            canCreateRemote = loginState.isLoggedIn,
+                                        )
+                                    }
+                                    return@TrackDragController
+                                }
                                 if (payload.tracks.isEmpty()) return@TrackDragController
                                 coroutineScope.launch {
                                     when (
@@ -317,18 +357,6 @@ fun App(
                             },
                         )
                     controllerRef
-                }
-
-            val playlistBatchSelection =
-                remember(mergeReviewViewModel, loginState.isLoggedIn) {
-                    PlaylistBatchSelectionController(
-                        onOpenMergeReview = { refs ->
-                            mergeReviewViewModel.openWithPlaylistRefs(
-                                refs = refs,
-                                canCreateRemote = loginState.isLoggedIn,
-                            )
-                        },
-                    )
                 }
 
             val dockInsetsHolder = remember { DockInsetsHolder() }

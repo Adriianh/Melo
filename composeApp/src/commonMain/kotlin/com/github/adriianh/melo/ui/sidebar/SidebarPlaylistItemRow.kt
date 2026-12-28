@@ -285,16 +285,33 @@ internal fun SidebarPlaylistItemRow(
     val isBatchMode = batchSelection?.isSelectionMode == true
     val isBatchSelected = !entry.isLikedMusic && batchSelection?.isSelected(entry.id) == true
     val acceptsDrop = entry.isLocal || entry.isLikedMusic || entry.isEditable
-    val isDragging = dragController?.state?.isDragging == true
-    val isDropHovered = dragController?.state?.hoveredTargetId == entry.id
-    val isEditableDropHovered = isDropHovered && acceptsDrop
-    val isReadOnlyDropHovered = isDropHovered && !acceptsDrop
-    val isReadOnlyDuringDrag = isDragging && !acceptsDrop
+    val acceptsCollectionDrop = entry.isLocal || (entry.isEditable && !entry.isLikedMusic)
+    val dragState = dragController?.state
+    val activePayload = dragState?.payload
+    val acceptsCurrentDrag =
+        if (activePayload?.isCollectionDrag == true) {
+            acceptsCollectionDrop && activePayload.collections.any { it.id != entry.id }
+        } else {
+            acceptsDrop
+        }
+    val isDragging = dragState?.isDragging == true
+    val isDropHovered = dragState?.hoveredTargetId == entry.id
+    val isEditableDropHovered = isDropHovered && acceptsCurrentDrag
+    val isReadOnlyDropHovered = isDropHovered && !acceptsCurrentDrag
+    val isReadOnlyDuringDrag = isDragging && !acceptsCurrentDrag
     val readOnlyColor = MaterialTheme.colorScheme.error
     val targetOwner = remember { Any() }
     var rawBounds by remember { mutableStateOf<Rect?>(null) }
 
-    LaunchedEffect(dragController, entry.id, entry.title, acceptsDrop, rawBounds, viewportBounds) {
+    LaunchedEffect(
+        dragController,
+        entry.id,
+        entry.title,
+        acceptsDrop,
+        acceptsCollectionDrop,
+        rawBounds,
+        viewportBounds,
+    ) {
         val bounds = rawBounds ?: return@LaunchedEffect
         dragController?.registerTarget(
             target =
@@ -303,6 +320,10 @@ internal fun SidebarPlaylistItemRow(
                     title = entry.title,
                     boundsInRoot = clipBoundsToViewport(bounds, viewportBounds),
                     acceptsDrop = acceptsDrop,
+                    acceptsCollectionDrop = acceptsCollectionDrop,
+                    isLocal = entry.isLocal,
+                    localPlaylistId = entry.localId,
+                    remotePlaylist = entry.remotePlaylist,
                 ),
             ownerToken = targetOwner,
         )

@@ -50,6 +50,7 @@ import com.github.adriianh.melo.resources.library_playlist_custom_subtitle
 import com.github.adriianh.melo.resources.library_playlist_owned_track_count
 import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.track.songMenuRightClick
 import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
 import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
@@ -153,6 +154,10 @@ fun CustomPlaylistGridCard(
                         }
                     },
                     onLongClick = { batchSelection?.toggle(batchRef) },
+                ).desktopCollectionDragSource(
+                    ref = batchRef,
+                    artworkUrl = playlist.coverUri ?: playlist.artworks.firstOrNull(),
+                    enabled = isAvailable,
                 ),
         shape = RoundedCornerShape(12.dp),
         colors =
@@ -304,6 +309,11 @@ fun RemotePlaylistGridCard(
                         }
                     },
                     onLongClick = { batchSelection?.toggle(batchRef) },
+                ).desktopCollectionDragSource(
+                    ref = batchRef,
+                    artworkUrl = playlist.artworkUrl,
+                    subtitle = playlist.author,
+                    enabled = isAvailable,
                 ),
         shape = RoundedCornerShape(12.dp),
         colors =

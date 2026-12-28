@@ -46,6 +46,7 @@ import com.github.adriianh.melo.resources.library_playlist_create_title
 import com.github.adriianh.melo.resources.library_playlist_owned_track_count
 import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.track.songMenuRightClick
 import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
 import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
@@ -140,6 +141,10 @@ fun CustomPlaylistCompactRow(
                         }
                     },
                     onLongClick = { batchSelection?.toggle(batchRef) },
+                ).desktopCollectionDragSource(
+                    ref = batchRef,
+                    artworkUrl = playlist.coverUri ?: playlist.artworks.firstOrNull(),
+                    enabled = isAvailable,
                 ).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -254,6 +259,11 @@ fun RemotePlaylistCompactRow(
                         }
                     },
                     onLongClick = { batchSelection?.toggle(batchRef) },
+                ).desktopCollectionDragSource(
+                    ref = batchRef,
+                    artworkUrl = playlist.artworkUrl,
+                    subtitle = playlist.author,
+                    enabled = isAvailable,
                 ).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

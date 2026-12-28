@@ -36,6 +36,7 @@ import com.github.adriianh.melo.ui.components.controls.LocalSwipeRevealGroup
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeActions
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeableItem
 import com.github.adriianh.melo.ui.components.controls.rememberSwipeRevealGroup
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.layout.SectionHeader
 import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
 import com.github.adriianh.melo.ui.components.track.TrackRow
@@ -162,6 +163,12 @@ fun CategoryBrowsingContent(
                                     cardWidth = 140.dp,
                                     onOpenContextMenu =
                                         entityMenu?.let { menu -> { anchor -> menu.openAlbum(item, anchor) } },
+                                    dragModifier =
+                                        Modifier.desktopCollectionDragSource(
+                                            ref = albumRef,
+                                            artworkUrl = item.artworkUrl,
+                                            subtitle = item.author,
+                                        ),
                                 )
                             }
 
@@ -199,6 +206,12 @@ fun CategoryBrowsingContent(
                                     cardWidth = 140.dp,
                                     onOpenContextMenu =
                                         entityMenu?.let { menu -> { anchor -> menu.openPlaylist(item, anchor) } },
+                                    dragModifier =
+                                        Modifier.desktopCollectionDragSource(
+                                            ref = plRef,
+                                            artworkUrl = item.artworkUrl,
+                                            subtitle = item.author,
+                                        ),
                                 )
                             }
                         }

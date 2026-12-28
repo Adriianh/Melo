@@ -72,6 +72,7 @@ import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
@@ -88,6 +89,7 @@ import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.ui.share.LocalOnOpenShare
 import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.EntityStatsStrip
@@ -602,6 +604,12 @@ fun AlbumDetailScreen(
                                     artworkUrl = item.artworkUrl,
                                     cardWidth = cardWidth,
                                     onClick = { onAlbumClick(item.id) },
+                                    dragModifier =
+                                        Modifier.desktopCollectionDragSource(
+                                            ref = SelectedPlaylistRef.fromAlbum(item),
+                                            artworkUrl = item.artworkUrl,
+                                            subtitle = item.author,
+                                        ),
                                 )
                             }
                         }

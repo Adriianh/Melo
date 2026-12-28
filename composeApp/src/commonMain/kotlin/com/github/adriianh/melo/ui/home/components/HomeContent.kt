@@ -49,6 +49,8 @@ import com.github.adriianh.melo.resources.home_offline_empty_title
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
 import com.github.adriianh.melo.ui.components.cards.VideoCard
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
+import com.github.adriianh.melo.ui.components.drag.desktopTrackDragSource
 import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
 import com.github.adriianh.melo.ui.components.layout.SectionHeader
 import com.github.adriianh.melo.ui.components.layout.SpeedDialGrid
@@ -61,7 +63,9 @@ import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
 import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.desktopScroll
+import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -275,6 +279,7 @@ fun HomeContent(
                             ) { item, cardWidth ->
                                 val openMenu: ((SongMenuAnchor?) -> Unit)? =
                                     onOpenEntityContextMenu?.let { open -> { anchor -> open(item, anchor) } }
+                                val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
                                 when (item) {
                                     is SearchResult.Song ->
                                         VideoCard(
@@ -284,6 +289,11 @@ fun HomeContent(
                                             cardWidth = cardWidth,
                                             onClick = { queueViewModel.playTrack(item.track) },
                                             onOpenContextMenu = openMenu,
+                                            dragModifier =
+                                                Modifier.desktopTrackDragSource(
+                                                    track = item.track,
+                                                    enabled = isDesktop,
+                                                ),
                                         )
 
                                     is SearchResult.Album ->
@@ -301,6 +311,12 @@ fun HomeContent(
                                                 )
                                             },
                                             onOpenContextMenu = openMenu,
+                                            dragModifier =
+                                                Modifier.desktopCollectionDragSource(
+                                                    ref = SelectedPlaylistRef.fromAlbum(item),
+                                                    artworkUrl = item.artworkUrl,
+                                                    subtitle = item.author,
+                                                ),
                                         )
 
                                     is SearchResult.Playlist ->
@@ -318,6 +334,12 @@ fun HomeContent(
                                                 )
                                             },
                                             onOpenContextMenu = openMenu,
+                                            dragModifier =
+                                                Modifier.desktopCollectionDragSource(
+                                                    ref = SelectedPlaylistRef.fromRemote(item),
+                                                    artworkUrl = item.artworkUrl,
+                                                    subtitle = item.author,
+                                                ),
                                         )
 
                                     is SearchResult.Artist ->
@@ -401,6 +423,7 @@ private fun HomeGridItem(
 ) {
     val openMenu: ((SongMenuAnchor?) -> Unit)? =
         onOpenContextMenu?.let { open -> { anchor -> open(item, anchor) } }
+    val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     when (item) {
         is SearchResult.Album -> {
             val batchSelection = LocalPlaylistBatchSelection.current
@@ -421,6 +444,12 @@ private fun HomeGridItem(
                 },
                 onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
                 onOpenContextMenu = openMenu,
+                dragModifier =
+                    Modifier.desktopCollectionDragSource(
+                        ref = albumRef,
+                        artworkUrl = item.artworkUrl,
+                        subtitle = item.author,
+                    ),
             )
         }
 
@@ -443,6 +472,12 @@ private fun HomeGridItem(
                 },
                 onLongClick = batchSelection?.let { { it.toggle(plRef) } },
                 onOpenContextMenu = openMenu,
+                dragModifier =
+                    Modifier.desktopCollectionDragSource(
+                        ref = plRef,
+                        artworkUrl = item.artworkUrl,
+                        subtitle = item.author,
+                    ),
             )
         }
 
@@ -454,6 +489,11 @@ private fun HomeGridItem(
                 cardWidth = cardWidth,
                 onClick = { onPlayTrack(item.track) },
                 onOpenContextMenu = openMenu,
+                dragModifier =
+                    Modifier.desktopTrackDragSource(
+                        track = item.track,
+                        enabled = isDesktop,
+                    ),
             )
 
         is SearchResult.Artist ->

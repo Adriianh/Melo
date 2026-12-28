@@ -40,9 +40,12 @@ import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.model.search.itemKey
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.search_type_artist
+import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
+import com.github.adriianh.melo.ui.components.drag.desktopTrackDragSource
 import com.github.adriianh.melo.ui.components.track.RowContextMenuButton
 import com.github.adriianh.melo.ui.components.track.SongMenuAnchor
 import com.github.adriianh.melo.ui.components.track.songMenuRightClick
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -174,7 +177,8 @@ private fun SpeedDialRowItem(
                         onItemMoreClick?.let { open ->
                             { open(item, rowBounds?.let { SongMenuAnchor.Bounds(it) }) }
                         },
-                ).padding(8.dp),
+                ).then(speedDialDragModifier(item, isDesktop))
+                .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -210,6 +214,27 @@ private fun SpeedDialRowItem(
         }
     }
 }
+
+private fun speedDialDragModifier(
+    item: SearchResult,
+    isDesktop: Boolean,
+): Modifier =
+    when (item) {
+        is SearchResult.Song -> Modifier.desktopTrackDragSource(track = item.track, enabled = isDesktop)
+        is SearchResult.Album ->
+            Modifier.desktopCollectionDragSource(
+                ref = SelectedPlaylistRef.fromAlbum(item),
+                artworkUrl = item.artworkUrl,
+                subtitle = item.author,
+            )
+        is SearchResult.Playlist ->
+            Modifier.desktopCollectionDragSource(
+                ref = SelectedPlaylistRef.fromRemote(item),
+                artworkUrl = item.artworkUrl,
+                subtitle = item.author,
+            )
+        is SearchResult.Artist -> Modifier
+    }
 
 @Composable
 private fun speedDialDisplayData(item: SearchResult): Triple<String, String, String?> =

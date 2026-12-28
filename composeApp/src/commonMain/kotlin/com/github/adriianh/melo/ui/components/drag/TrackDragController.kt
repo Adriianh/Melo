@@ -1,7 +1,5 @@
 package com.github.adriianh.melo.ui.components.drag
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,31 +12,28 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.search.SearchResult
+import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.hypot
 
 data class TrackDragPayload(
-    val tracks: List<Track>,
+    val tracks: List<Track> = emptyList(),
+    val collections: List<SelectedPlaylistRef> = emptyList(),
     val clearSelectionAfterDrop: Boolean = false,
+    val previewTitle: String? = null,
+    val previewSubtitle: String? = null,
+    val previewArtworkUrl: String? = null,
 ) {
     val primaryTrack: Track? get() = tracks.firstOrNull()
-    val count: Int get() = tracks.size
+    val isCollectionDrag: Boolean get() = collections.isNotEmpty()
+    val count: Int get() = if (isCollectionDrag) collections.size else tracks.size
+    val isEmpty: Boolean get() = tracks.isEmpty() && collections.isEmpty()
 }
 
 data class TrackDropTarget(
@@ -46,7 +41,21 @@ data class TrackDropTarget(
     val title: String,
     val boundsInRoot: Rect,
     val acceptsDrop: Boolean,
-)
+    val acceptsCollectionDrop: Boolean = acceptsDrop,
+    val isLocal: Boolean = id.startsWith("local:"),
+    val localPlaylistId: Long? = id.removePrefix("local:").toLongOrNull(),
+    val remotePlaylist: SearchResult.Playlist? = null,
+) {
+    fun toSelectedPlaylistRef(): SelectedPlaylistRef =
+        SelectedPlaylistRef(
+            id = id,
+            name = title,
+            isLocal = isLocal,
+            localPlaylistId = localPlaylistId,
+            isEditable = acceptsCollectionDrop,
+            remotePlaylist = remotePlaylist,
+        )
+}
 
 data class TrackDropScrollZone(
     val id: String,
@@ -111,7 +120,7 @@ class TrackDragController(
                 state.copy(
                     hoveredTargetId = hovered?.id,
                     hoveredTargetTitle = hovered?.title,
-                    hoveredTargetAcceptsDrop = hovered?.acceptsDrop == true,
+                    hoveredTargetAcceptsDrop = hovered != null && targetAcceptsPayload(hovered, state.payload),
                 )
         }
     }
@@ -130,7 +139,7 @@ class TrackDragController(
                 state.copy(
                     hoveredTargetId = hovered?.id,
                     hoveredTargetTitle = hovered?.title,
-                    hoveredTargetAcceptsDrop = hovered?.acceptsDrop == true,
+                    hoveredTargetAcceptsDrop = hovered != null && targetAcceptsPayload(hovered, state.payload),
                 )
         }
     }
@@ -174,7 +183,7 @@ class TrackDragController(
         payload: TrackDragPayload,
         startInRoot: Offset,
     ) {
-        if (payload.tracks.isEmpty()) return
+        if (payload.isEmpty) return
         val hovered = findHoveredTargetAt(targets.values, startInRoot)
         state =
             TrackDragState(
@@ -182,7 +191,7 @@ class TrackDragController(
                 pointerInRoot = startInRoot,
                 hoveredTargetId = hovered?.id,
                 hoveredTargetTitle = hovered?.title,
-                hoveredTargetAcceptsDrop = hovered?.acceptsDrop == true,
+                hoveredTargetAcceptsDrop = hovered != null && targetAcceptsPayload(hovered, payload),
             )
     }
 
@@ -194,7 +203,7 @@ class TrackDragController(
                 pointerInRoot = pointerInRoot,
                 hoveredTargetId = hovered?.id,
                 hoveredTargetTitle = hovered?.title,
-                hoveredTargetAcceptsDrop = hovered?.acceptsDrop == true,
+                hoveredTargetAcceptsDrop = hovered != null && targetAcceptsPayload(hovered, state.payload),
             )
     }
 
@@ -202,7 +211,9 @@ class TrackDragController(
         val payload = state.payload
         val matched =
             if (payload != null) {
-                findDropTargetAt(targets.values, state.pointerInRoot)
+                targets.values.firstOrNull {
+                    targetAcceptsPayload(it, payload) && it.boundsInRoot.contains(state.pointerInRoot)
+                }
             } else {
                 null
             }
@@ -225,6 +236,16 @@ internal fun findDropTargetAt(
     targets: Collection<TrackDropTarget>,
     point: Offset,
 ): TrackDropTarget? = targets.firstOrNull { it.acceptsDrop && it.boundsInRoot.contains(point) }
+
+internal fun targetAcceptsPayload(
+    target: TrackDropTarget,
+    payload: TrackDragPayload?,
+): Boolean =
+    if (payload?.isCollectionDrag == true) {
+        target.acceptsCollectionDrop && payload.collections.any { it.id != target.id }
+    } else {
+        target.acceptsDrop
+    }
 
 internal fun findHoveredTargetAt(
     targets: Collection<TrackDropTarget>,
@@ -347,146 +368,3 @@ internal fun BindTrackDragScrollZone(
         }
     }
 }
-
-internal fun shouldStartTrackDrag(
-    pointerType: PointerType,
-    isPrimaryPressed: Boolean,
-    isConsumed: Boolean,
-): Boolean = pointerType == PointerType.Mouse && isPrimaryPressed && !isConsumed
-
-private val RowDragThreshold = 10.dp
-private val HandleDragThreshold = 4.dp
-
-fun Modifier.desktopTrackDragSource(
-    track: Track,
-    enabled: Boolean,
-    isSelectionMode: Boolean = false,
-    isSelected: Boolean = false,
-): Modifier =
-    desktopTrackDragPointerInput(
-        track = track,
-        enabled = enabled,
-        isSelectionMode = isSelectionMode,
-        isSelected = isSelected,
-        consumeDownOnPress = false,
-        thresholdDp = RowDragThreshold,
-    )
-
-internal fun Modifier.desktopTrackDragHandle(
-    track: Track,
-    enabled: Boolean,
-    isSelectionMode: Boolean = false,
-    isSelected: Boolean = false,
-): Modifier =
-    desktopTrackDragPointerInput(
-        track = track,
-        enabled = enabled,
-        isSelectionMode = isSelectionMode,
-        isSelected = isSelected,
-        consumeDownOnPress = true,
-        thresholdDp = HandleDragThreshold,
-    )
-
-@Suppress("CyclomaticComplexMethod", "LongMethod")
-private fun Modifier.desktopTrackDragPointerInput(
-    track: Track,
-    enabled: Boolean,
-    isSelectionMode: Boolean,
-    isSelected: Boolean,
-    consumeDownOnPress: Boolean,
-    thresholdDp: Dp,
-): Modifier =
-    if (!enabled) {
-        this
-    } else {
-        composed {
-            val controller = LocalTrackDragController.current ?: return@composed this
-            val density = LocalDensity.current
-            val dragThresholdPx = remember(density, thresholdDp) { with(density) { thresholdDp.toPx() } }
-            val wheelStepPx = remember(density) { with(density) { 64.dp.toPx() } }
-            var originInRoot by remember { mutableStateOf(Offset.Zero) }
-
-            this
-                .onGloballyPositioned { coords ->
-                    originInRoot = coords.positionInRoot()
-                }.pointerInput(
-                    track.id,
-                    controller,
-                    dragThresholdPx,
-                    wheelStepPx,
-                    isSelectionMode,
-                    isSelected,
-                    consumeDownOnPress,
-                ) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = true)
-                        if (
-                            !shouldStartTrackDrag(
-                                pointerType = down.type,
-                                isPrimaryPressed = currentEvent.buttons.isPrimaryPressed,
-                                isConsumed = down.isConsumed,
-                            )
-                        ) {
-                            return@awaitEachGesture
-                        }
-
-                        if (consumeDownOnPress) {
-                            down.consume()
-                        }
-
-                        val downPos = down.position
-                        var dragStarted = false
-                        val pointerId = down.id
-                        var tracking = true
-
-                        while (tracking) {
-                            val event = awaitPointerEvent()
-                            if (dragStarted && event.type == PointerEventType.Scroll) {
-                                val firstChange = event.changes.firstOrNull()
-                                val scrollDeltaY = firstChange?.scrollDelta?.y ?: 0f
-                                if (scrollDeltaY != 0f && controller.scrollAtPointer(scrollDeltaY * wheelStepPx)) {
-                                    event.changes.forEach { it.consume() }
-                                }
-                                continue
-                            }
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                            if (change == null) {
-                                tracking = false
-                            } else if (!change.pressed) {
-                                if (dragStarted) {
-                                    change.consume()
-                                    controller.endDrag()
-                                }
-                                tracking = false
-                            } else if (!dragStarted && !consumeDownOnPress && change.isConsumed) {
-                                tracking = false
-                            } else {
-                                val delta = change.position - downPos
-                                if (!dragStarted && hypot(delta.x.toDouble(), delta.y.toDouble()) >= dragThresholdPx) {
-                                    dragStarted = true
-                                    val batch = controller.activeBatchTracks
-                                    val useBatch = isSelectionMode && isSelected && batch.isNotEmpty()
-                                    val payload =
-                                        if (useBatch) {
-                                            TrackDragPayload(tracks = batch, clearSelectionAfterDrop = true)
-                                        } else {
-                                            TrackDragPayload(tracks = listOf(track))
-                                        }
-                                    controller.startDrag(
-                                        payload = payload,
-                                        startInRoot = originInRoot + change.position,
-                                    )
-                                }
-                                if (dragStarted && change.positionChange() != Offset.Zero) {
-                                    change.consume()
-                                    controller.updateDrag(originInRoot + change.position)
-                                }
-                            }
-                        }
-                        if (dragStarted && controller.state.isDragging) {
-                            controller.cancelDrag()
-                        }
-                    }
-                }
-        }
-    }

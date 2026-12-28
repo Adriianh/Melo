@@ -77,6 +77,7 @@ import com.github.adriianh.melo.resources.sidebar_search_tooltip
 import com.github.adriianh.melo.resources.sidebar_state_collapsed
 import com.github.adriianh.melo.ui.components.drag.BindTrackDragScrollZone
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
+import com.github.adriianh.melo.ui.components.drag.TrackDragPayload
 import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
 import com.github.adriianh.melo.ui.components.drag.clipBoundsToViewport
 import com.github.adriianh.melo.ui.navigation.MainTab
@@ -398,6 +399,7 @@ private fun RailDashedAddButton(
 
 private data class RailDropVisualState(
     val acceptsDrop: Boolean,
+    val acceptsCollectionDrop: Boolean,
     val isEditableHovered: Boolean,
     val isReadOnlyHovered: Boolean,
     val isReadOnlyDuringDrag: Boolean,
@@ -407,12 +409,20 @@ private data class RailDropVisualState(
 private fun resolveRailDropVisualState(
     entry: SidebarPlaylistEntry,
     isDragging: Boolean,
+    payload: TrackDragPayload?,
     hoveredTargetId: String?,
 ): RailDropVisualState {
     val acceptsDrop = entry.isLocal || entry.isLikedMusic || entry.isEditable
+    val acceptsCollectionDrop = entry.isLocal || (entry.isEditable && !entry.isLikedMusic)
+    val acceptsCurrentDrag =
+        if (payload?.isCollectionDrag == true) {
+            acceptsCollectionDrop && payload.collections.any { it.id != entry.id }
+        } else {
+            acceptsDrop
+        }
     val isDropHovered = hoveredTargetId == entry.id
-    val isReadOnlyHovered = isDropHovered && !acceptsDrop
-    val isReadOnlyDuringDrag = isDragging && !acceptsDrop
+    val isReadOnlyHovered = isDropHovered && !acceptsCurrentDrag
+    val isReadOnlyDuringDrag = isDragging && !acceptsCurrentDrag
     val alpha =
         when {
             isReadOnlyHovered -> 0.9f
@@ -421,7 +431,8 @@ private fun resolveRailDropVisualState(
         }
     return RailDropVisualState(
         acceptsDrop = acceptsDrop,
-        isEditableHovered = isDropHovered && acceptsDrop,
+        acceptsCollectionDrop = acceptsCollectionDrop,
+        isEditableHovered = isDropHovered && acceptsCurrentDrag,
         isReadOnlyHovered = isReadOnlyHovered,
         isReadOnlyDuringDrag = isReadOnlyDuringDrag,
         alpha = alpha,
@@ -450,12 +461,21 @@ private fun RailPlaylistItem(
         resolveRailDropVisualState(
             entry = entry,
             isDragging = dragState?.isDragging == true,
+            payload = dragState?.payload,
             hoveredTargetId = dragState?.hoveredTargetId,
         )
     val targetOwner = remember { Any() }
     var rawBounds by remember { mutableStateOf<Rect?>(null) }
 
-    LaunchedEffect(dragController, entry.id, entry.title, dropVisuals.acceptsDrop, rawBounds, viewportBounds) {
+    LaunchedEffect(
+        dragController,
+        entry.id,
+        entry.title,
+        dropVisuals.acceptsDrop,
+        dropVisuals.acceptsCollectionDrop,
+        rawBounds,
+        viewportBounds,
+    ) {
         val bounds = rawBounds ?: return@LaunchedEffect
         dragController?.registerTarget(
             target =
@@ -464,6 +484,10 @@ private fun RailPlaylistItem(
                     title = entry.title,
                     boundsInRoot = clipBoundsToViewport(bounds, viewportBounds),
                     acceptsDrop = dropVisuals.acceptsDrop,
+                    acceptsCollectionDrop = dropVisuals.acceptsCollectionDrop,
+                    isLocal = entry.isLocal,
+                    localPlaylistId = entry.localId,
+                    remotePlaylist = entry.remotePlaylist,
                 ),
             ownerToken = targetOwner,
         )
