@@ -34,6 +34,7 @@ import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.layout.AdaptiveLazyRow
 import com.github.adriianh.melo.ui.components.layout.SectionHeader
 import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
+import com.github.adriianh.melo.ui.components.track.SongMenuAnchor
 import com.github.adriianh.melo.ui.i18n.displayTitle
 import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
@@ -435,6 +436,7 @@ private fun AlbumResultCarousel(
                     ref = albumRef,
                     artworkUrl = album.artworkUrl,
                     subtitle = album.author,
+                    onLongPressRelease = batchSelection?.let { { it.toggle(albumRef) } },
                 ),
         )
     }
@@ -510,6 +512,7 @@ private fun PlaylistResultCarousel(
                     ref = plRef,
                     artworkUrl = playlist.artworkUrl,
                     subtitle = playlist.author,
+                    onLongPressRelease = batchSelection?.let { { it.toggle(plRef) } },
                 ),
         )
     }
@@ -553,29 +556,13 @@ private fun MixedResultSection(
 
                 is SearchResult.Album -> {
                     val entityMenu = LocalEntityContextMenu.current
-                    val batchSelection = LocalPlaylistBatchSelection.current
-                    val albumRef = SelectedPlaylistRef.fromAlbum(item)
-                    AlbumCard(
-                        item.title,
-                        item.author,
-                        item.artworkUrl,
-                        isSelectionMode = batchSelection?.isSelectionMode == true,
-                        isSelected = batchSelection?.isSelected(albumRef.id) == true,
-                        onClick = {
-                            if (batchSelection?.isSelectionMode == true) {
-                                batchSelection.toggle(albumRef)
-                            } else {
-                                onAlbumClick(item.id)
-                            }
-                        },
-                        onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
+                    MixedCollectionCard(
+                        ref = SelectedPlaylistRef.fromAlbum(item),
+                        title = item.title,
+                        subtitle = item.author,
+                        artworkUrl = item.artworkUrl,
+                        onOpen = { onAlbumClick(item.id) },
                         onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openAlbum(item, anchor) } },
-                        dragModifier =
-                            Modifier.desktopCollectionDragSource(
-                                ref = albumRef,
-                                artworkUrl = item.artworkUrl,
-                                subtitle = item.author,
-                            ),
                     )
                 }
 
@@ -589,37 +576,52 @@ private fun MixedResultSection(
 
                 is SearchResult.Playlist -> {
                     val entityMenu = LocalEntityContextMenu.current
-                    val batchSelection = LocalPlaylistBatchSelection.current
-                    val plRef = SelectedPlaylistRef.fromRemote(item)
-                    AlbumCard(
-                        item.title,
-                        item.author,
-                        item.artworkUrl,
-                        isSelectionMode = batchSelection?.isSelectionMode == true,
-                        isSelected = batchSelection?.isSelected(plRef.id) == true,
-                        onClick = {
-                            if (batchSelection?.isSelectionMode == true) {
-                                batchSelection.toggle(plRef)
-                            } else {
-                                onPlaylistClick(
-                                    item.id,
-                                    item.title,
-                                    item.artworkUrl,
-                                    item.author,
-                                )
-                            }
-                        },
-                        onLongClick = batchSelection?.let { { it.toggle(plRef) } },
+                    MixedCollectionCard(
+                        ref = SelectedPlaylistRef.fromRemote(item),
+                        title = item.title,
+                        subtitle = item.author,
+                        artworkUrl = item.artworkUrl,
+                        onOpen = { onPlaylistClick(item.id, item.title, item.artworkUrl, item.author) },
                         onOpenContextMenu = entityMenu?.let { menu -> { anchor -> menu.openPlaylist(item, anchor) } },
-                        dragModifier =
-                            Modifier.desktopCollectionDragSource(
-                                ref = plRef,
-                                artworkUrl = item.artworkUrl,
-                                subtitle = item.author,
-                            ),
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun MixedCollectionCard(
+    ref: SelectedPlaylistRef,
+    title: String,
+    subtitle: String,
+    artworkUrl: String?,
+    onOpen: () -> Unit,
+    onOpenContextMenu: ((SongMenuAnchor?) -> Unit)?,
+) {
+    val batchSelection = LocalPlaylistBatchSelection.current
+    val toggleRef = batchSelection?.let { { it.toggle(ref) } }
+    AlbumCard(
+        title = title,
+        subtitle = subtitle,
+        artworkUrl = artworkUrl,
+        isSelectionMode = batchSelection?.isSelectionMode == true,
+        isSelected = batchSelection?.isSelected(ref.id) == true,
+        onClick = {
+            if (batchSelection?.isSelectionMode == true) {
+                batchSelection.toggle(ref)
+            } else {
+                onOpen()
+            }
+        },
+        onLongClick = toggleRef,
+        onOpenContextMenu = onOpenContextMenu,
+        dragModifier =
+            Modifier.desktopCollectionDragSource(
+                ref = ref,
+                artworkUrl = artworkUrl,
+                subtitle = subtitle,
+                onLongPressRelease = toggleRef,
+            ),
+    )
 }

@@ -63,9 +63,7 @@ import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
 import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
-import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.desktopScroll
-import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -279,7 +277,7 @@ fun HomeContent(
                             ) { item, cardWidth ->
                                 val openMenu: ((SongMenuAnchor?) -> Unit)? =
                                     onOpenEntityContextMenu?.let { open -> { anchor -> open(item, anchor) } }
-                                val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
+                                val openMenuDefault: (() -> Unit)? = openMenu?.let { { it(null) } }
                                 when (item) {
                                     is SearchResult.Song ->
                                         VideoCard(
@@ -292,7 +290,8 @@ fun HomeContent(
                                             dragModifier =
                                                 Modifier.desktopTrackDragSource(
                                                     track = item.track,
-                                                    enabled = isDesktop,
+                                                    enabled = true,
+                                                    onLongPressRelease = openMenuDefault,
                                                 ),
                                         )
 
@@ -316,6 +315,7 @@ fun HomeContent(
                                                     ref = SelectedPlaylistRef.fromAlbum(item),
                                                     artworkUrl = item.artworkUrl,
                                                     subtitle = item.author,
+                                                    onLongPressRelease = openMenuDefault,
                                                 ),
                                         )
 
@@ -339,6 +339,7 @@ fun HomeContent(
                                                     ref = SelectedPlaylistRef.fromRemote(item),
                                                     artworkUrl = item.artworkUrl,
                                                     subtitle = item.author,
+                                                    onLongPressRelease = openMenuDefault,
                                                 ),
                                         )
 
@@ -423,63 +424,28 @@ private fun HomeGridItem(
 ) {
     val openMenu: ((SongMenuAnchor?) -> Unit)? =
         onOpenContextMenu?.let { open -> { anchor -> open(item, anchor) } }
-    val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     when (item) {
-        is SearchResult.Album -> {
-            val batchSelection = LocalPlaylistBatchSelection.current
-            val albumRef = SelectedPlaylistRef.fromAlbum(item)
-            AlbumCard(
+        is SearchResult.Album ->
+            HomeCollectionCard(
+                ref = SelectedPlaylistRef.fromAlbum(item),
                 title = item.title,
                 subtitle = item.author,
                 artworkUrl = item.artworkUrl,
                 cardWidth = cardWidth,
-                isSelectionMode = batchSelection?.isSelectionMode == true,
-                isSelected = batchSelection?.isSelected(albumRef.id) == true,
-                onClick = {
-                    if (batchSelection?.isSelectionMode == true) {
-                        batchSelection.toggle(albumRef)
-                    } else {
-                        onAlbumClick(item.id, item.title, item.artworkUrl, item.author)
-                    }
-                },
-                onLongClick = batchSelection?.let { { it.toggle(albumRef) } },
+                onOpen = { onAlbumClick(item.id, item.title, item.artworkUrl, item.author) },
                 onOpenContextMenu = openMenu,
-                dragModifier =
-                    Modifier.desktopCollectionDragSource(
-                        ref = albumRef,
-                        artworkUrl = item.artworkUrl,
-                        subtitle = item.author,
-                    ),
             )
-        }
 
-        is SearchResult.Playlist -> {
-            val batchSelection = LocalPlaylistBatchSelection.current
-            val plRef = SelectedPlaylistRef.fromRemote(item)
-            AlbumCard(
+        is SearchResult.Playlist ->
+            HomeCollectionCard(
+                ref = SelectedPlaylistRef.fromRemote(item),
                 title = item.title,
                 subtitle = item.author,
                 artworkUrl = item.artworkUrl,
                 cardWidth = cardWidth,
-                isSelectionMode = batchSelection?.isSelectionMode == true,
-                isSelected = batchSelection?.isSelected(plRef.id) == true,
-                onClick = {
-                    if (batchSelection?.isSelectionMode == true) {
-                        batchSelection.toggle(plRef)
-                    } else {
-                        onPlaylistClick(item.id, item.title, item.artworkUrl, item.author)
-                    }
-                },
-                onLongClick = batchSelection?.let { { it.toggle(plRef) } },
+                onOpen = { onPlaylistClick(item.id, item.title, item.artworkUrl, item.author) },
                 onOpenContextMenu = openMenu,
-                dragModifier =
-                    Modifier.desktopCollectionDragSource(
-                        ref = plRef,
-                        artworkUrl = item.artworkUrl,
-                        subtitle = item.author,
-                    ),
             )
-        }
 
         is SearchResult.Song ->
             AlbumCard(
@@ -492,7 +458,8 @@ private fun HomeGridItem(
                 dragModifier =
                     Modifier.desktopTrackDragSource(
                         track = item.track,
-                        enabled = isDesktop,
+                        enabled = true,
+                        onLongPressRelease = openMenu?.let { { it(null) } },
                     ),
             )
 
@@ -505,4 +472,42 @@ private fun HomeGridItem(
                 onOpenContextMenu = openMenu,
             )
     }
+}
+
+@Composable
+private fun HomeCollectionCard(
+    ref: SelectedPlaylistRef,
+    title: String,
+    subtitle: String,
+    artworkUrl: String?,
+    cardWidth: Dp,
+    onOpen: () -> Unit,
+    onOpenContextMenu: ((SongMenuAnchor?) -> Unit)?,
+) {
+    val batchSelection = LocalPlaylistBatchSelection.current
+    val toggleRef = batchSelection?.let { { it.toggle(ref) } }
+    AlbumCard(
+        title = title,
+        subtitle = subtitle,
+        artworkUrl = artworkUrl,
+        cardWidth = cardWidth,
+        isSelectionMode = batchSelection?.isSelectionMode == true,
+        isSelected = batchSelection?.isSelected(ref.id) == true,
+        onClick = {
+            if (batchSelection?.isSelectionMode == true) {
+                batchSelection.toggle(ref)
+            } else {
+                onOpen()
+            }
+        },
+        onLongClick = toggleRef,
+        onOpenContextMenu = onOpenContextMenu,
+        dragModifier =
+            Modifier.desktopCollectionDragSource(
+                ref = ref,
+                artworkUrl = artworkUrl,
+                subtitle = subtitle,
+                onLongPressRelease = toggleRef ?: onOpenContextMenu?.let { { it(null) } },
+            ),
+    )
 }

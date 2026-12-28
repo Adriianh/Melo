@@ -58,6 +58,8 @@ import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformAsyncImage
+import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -135,6 +137,8 @@ fun CustomPlaylistGridCard(
     val isBatchMode = batchSelection?.isSelectionMode == true
     val isBatchSelected = batchSelection?.isSelected(batchRef.id) == true
     val accent = MaterialTheme.colorScheme.primary
+    val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
+    val toggleBatch = { batchSelection?.toggle(batchRef) ?: Unit }
 
     Card(
         modifier =
@@ -153,11 +157,12 @@ fun CustomPlaylistGridCard(
                             onClick()
                         }
                     },
-                    onLongClick = { batchSelection?.toggle(batchRef) },
+                    onLongClick = if (isDesktop) toggleBatch else null,
                 ).desktopCollectionDragSource(
                     ref = batchRef,
                     artworkUrl = playlist.coverUri ?: playlist.artworks.firstOrNull(),
                     enabled = isAvailable,
+                    onLongPressRelease = toggleBatch,
                 ),
         shape = RoundedCornerShape(12.dp),
         colors =
@@ -291,6 +296,8 @@ fun RemotePlaylistGridCard(
     val isBatchMode = batchSelection?.isSelectionMode == true
     val isBatchSelected = batchSelection?.isSelected(batchRef.id) == true
     val accent = MaterialTheme.colorScheme.primary
+    val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
+    val toggleBatch = { batchSelection?.toggle(batchRef) ?: Unit }
 
     Card(
         modifier =
@@ -308,12 +315,13 @@ fun RemotePlaylistGridCard(
                             onClick()
                         }
                     },
-                    onLongClick = { batchSelection?.toggle(batchRef) },
+                    onLongClick = if (isDesktop) toggleBatch else null,
                 ).desktopCollectionDragSource(
                     ref = batchRef,
                     artworkUrl = playlist.artworkUrl,
                     subtitle = playlist.author,
                     enabled = isAvailable,
+                    onLongPressRelease = toggleBatch,
                 ),
         shape = RoundedCornerShape(12.dp),
         colors =

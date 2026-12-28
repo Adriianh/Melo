@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -69,6 +70,7 @@ data class TrackDragState(
     val hoveredTargetId: String? = null,
     val hoveredTargetTitle: String? = null,
     val hoveredTargetAcceptsDrop: Boolean = false,
+    val isTouchDrag: Boolean = false,
 ) {
     val isDragging: Boolean get() = payload != null
 }
@@ -182,6 +184,7 @@ class TrackDragController(
     fun startDrag(
         payload: TrackDragPayload,
         startInRoot: Offset,
+        isTouchDrag: Boolean = false,
     ) {
         if (payload.isEmpty) return
         val hovered = findHoveredTargetAt(targets.values, startInRoot)
@@ -192,6 +195,7 @@ class TrackDragController(
                 hoveredTargetId = hovered?.id,
                 hoveredTargetTitle = hovered?.title,
                 hoveredTargetAcceptsDrop = hovered != null && targetAcceptsPayload(hovered, payload),
+                isTouchDrag = isTouchDrag,
             )
     }
 
@@ -282,6 +286,27 @@ internal fun computeDragAutoScrollStep(
     }
 }
 
+internal fun computeHorizontalDragAutoScrollStep(
+    pointer: Offset,
+    viewport: Rect,
+    edgeZonePx: Float,
+    maxStepPx: Float,
+    canScrollBackward: Boolean,
+    canScrollForward: Boolean,
+): Float {
+    val hasValidArea = viewport.width > 0f && edgeZonePx > 0f && maxStepPx > 0f
+    if (!hasValidArea || !viewport.contains(pointer)) return 0f
+
+    val effectiveEdge = minOf(edgeZonePx, viewport.width * 0.25f)
+    val distFromStart = pointer.x - viewport.left
+    val distFromEnd = viewport.right - pointer.x
+    return when {
+        distFromStart < effectiveEdge && canScrollBackward -> -maxStepPx * (1f - distFromStart / effectiveEdge)
+        distFromEnd < effectiveEdge && canScrollForward -> maxStepPx * (1f - distFromEnd / effectiveEdge)
+        else -> 0f
+    }
+}
+
 val LocalTrackDragController = staticCompositionLocalOf<TrackDragController?> { null }
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
@@ -307,6 +332,7 @@ internal fun BindTrackDragScrollZone(
     canScrollBackward: () -> Boolean,
     canScrollForward: () -> Boolean,
     onScrollBy: suspend (Float) -> Unit,
+    isHorizontal: Boolean = false,
 ) {
     val controller = LocalTrackDragController.current ?: return
     val scope = rememberCoroutineScope()
@@ -338,33 +364,65 @@ internal fun BindTrackDragScrollZone(
     }
 
     val isDragging = controller.state.isDragging
-    LaunchedEffect(controller, isDragging) {
+    LaunchedEffect(controller, isDragging, isHorizontal) {
         if (!isDragging) return@LaunchedEffect
-        val edgeZonePx = with(density) { 40.dp.toPx() }
-        val maxSpeedPxPerSec = with(density) { 360.dp.toPx() }
-        var lastFrameNanos = 0L
-        while (isActive && controller.state.isDragging) {
-            val frameNanos = withFrameNanos { it }
-            val dtSec =
-                if (lastFrameNanos == 0L) {
-                    0f
-                } else {
-                    ((frameNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                }
-            lastFrameNanos = frameNanos
-            val bounds = latestBounds.value ?: continue
-            val step =
+        runDragAutoScrollLoop(
+            controller = controller,
+            isHorizontal = isHorizontal,
+            edgeZonePx = with(density) { 40.dp.toPx() },
+            maxSpeedPxPerSec = with(density) { 360.dp.toPx() },
+            getViewport = { latestBounds.value },
+            canScrollBackward = { latestCanBack.value() },
+            canScrollForward = { latestCanForward.value() },
+            onScrollBy = { step -> latestOnScrollBy.value(step) },
+        )
+    }
+}
+
+@Suppress("LongParameterList")
+private suspend fun runDragAutoScrollLoop(
+    controller: TrackDragController,
+    isHorizontal: Boolean,
+    edgeZonePx: Float,
+    maxSpeedPxPerSec: Float,
+    getViewport: () -> Rect?,
+    canScrollBackward: () -> Boolean,
+    canScrollForward: () -> Boolean,
+    onScrollBy: suspend (Float) -> Unit,
+) {
+    var lastFrameNanos = 0L
+    while (currentCoroutineContext().isActive && controller.state.isDragging) {
+        val frameNanos = withFrameNanos { it }
+        val dtSec =
+            if (lastFrameNanos == 0L) {
+                0f
+            } else {
+                ((frameNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            }
+        lastFrameNanos = frameNanos
+        val bounds = getViewport() ?: continue
+        val step =
+            if (isHorizontal) {
+                computeHorizontalDragAutoScrollStep(
+                    pointer = controller.state.pointerInRoot,
+                    viewport = bounds,
+                    edgeZonePx = edgeZonePx,
+                    maxStepPx = maxSpeedPxPerSec * dtSec,
+                    canScrollBackward = canScrollBackward(),
+                    canScrollForward = canScrollForward(),
+                )
+            } else {
                 computeDragAutoScrollStep(
                     pointer = controller.state.pointerInRoot,
                     viewport = bounds,
                     edgeZonePx = edgeZonePx,
                     maxStepPx = maxSpeedPxPerSec * dtSec,
-                    canScrollBackward = latestCanBack.value(),
-                    canScrollForward = latestCanForward.value(),
+                    canScrollBackward = canScrollBackward(),
+                    canScrollForward = canScrollForward(),
                 )
-            if (step != 0f) {
-                latestOnScrollBy.value(step)
             }
+        if (step != 0f) {
+            onScrollBy(step)
         }
     }
 }

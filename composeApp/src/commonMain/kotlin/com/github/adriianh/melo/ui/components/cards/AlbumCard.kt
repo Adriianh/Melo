@@ -40,6 +40,8 @@ import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.getPlatform
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -58,8 +60,14 @@ fun AlbumCard(
 ) {
     val hoverSource = remember { MutableInteractionSource() }
     val isHovered by hoverSource.collectIsHoveredAsState()
+    val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     var cardBounds by remember { mutableStateOf<Rect?>(null) }
     val accent = MaterialTheme.colorScheme.primary
+    val suppressClickableLongClick = !isDesktop && dragModifier !== Modifier
+    val resolvedLongClick =
+        onLongClick ?: onOpenContextMenu?.let { open ->
+            { open(cardBounds?.let { SongMenuAnchor.Bounds(it) }) }
+        }
 
     Column(
         modifier =
@@ -79,10 +87,7 @@ fun AlbumCard(
                     onOpenMenu = { anchor -> onOpenContextMenu?.invoke(anchor) },
                 ).combinedClickable(
                     onClick = onClick,
-                    onLongClick =
-                        onLongClick ?: onOpenContextMenu?.let { open ->
-                            { open(cardBounds?.let { SongMenuAnchor.Bounds(it) }) }
-                        },
+                    onLongClick = if (suppressClickableLongClick) null else resolvedLongClick,
                 ).then(dragModifier)
                 .padding(4.dp),
     ) {
