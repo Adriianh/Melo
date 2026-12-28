@@ -52,6 +52,8 @@ import com.github.adriianh.melo.resources.a11y_not_selected
 import com.github.adriianh.melo.resources.a11y_selected
 import com.github.adriianh.melo.resources.playlist_batch_merge_action
 import com.github.adriianh.melo.resources.playlist_batch_selected_count
+import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
+import com.github.adriianh.melo.ui.dock.LocalDockInsets
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -169,9 +171,12 @@ fun PlaylistBatchSelectionBar(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val dragState = LocalTrackDragController.current?.state
+    val hideForMobileDrag =
+        dragState?.isDragging == true && (dragState.isTouchDrag || LocalDockInsets.current.dockHeight > 0.dp)
 
     AnimatedVisibility(
-        visible = controller.isSelectionMode,
+        visible = controller.isSelectionMode && !hideForMobileDrag,
         enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
         modifier = modifier,

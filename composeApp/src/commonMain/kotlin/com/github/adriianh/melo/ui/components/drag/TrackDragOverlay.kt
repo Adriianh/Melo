@@ -29,14 +29,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.melo.resources.Res
@@ -69,6 +75,8 @@ internal fun TrackDragGhostOverlay(
     val readOnlyColor = MaterialTheme.colorScheme.error
     val density = LocalDensity.current
     val cursorOffsetPx = with(density) { 14.dp.roundToPx() }
+    val touchClearancePx = with(density) { 32.dp.roundToPx() }
+    var cardSize by remember { mutableStateOf(IntSize.Zero) }
     val surfaceColor = if (meloColors.isDark) meloColors.menuPopupSurface else meloColors.surface1
     val borderColor =
         resolveGhostBorderColor(
@@ -86,10 +94,13 @@ internal fun TrackDragGhostOverlay(
             shadowElevation = 14.dp,
             modifier =
                 Modifier
+                    .onSizeChanged { cardSize = it }
                     .offset {
-                        IntOffset(
-                            x = dragState.pointerInRoot.x.roundToInt() + cursorOffsetPx,
-                            y = dragState.pointerInRoot.y.roundToInt() + cursorOffsetPx,
+                        resolveGhostOffset(
+                            dragState = dragState,
+                            cardSize = cardSize,
+                            cursorOffsetPx = cursorOffsetPx,
+                            touchClearancePx = touchClearancePx,
                         )
                     }.widthIn(max = 260.dp),
         ) {
@@ -101,51 +112,13 @@ internal fun TrackDragGhostOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box {
-                        if (!artworkUrl.isNullOrBlank()) {
-                            MeloAsyncImage(
-                                url = artworkUrl,
-                                contentDescription = null,
-                                size = 32.dp,
-                                shape = GhostThumbShape,
-                            )
-                        } else {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier =
-                                    Modifier
-                                        .size(32.dp)
-                                        .clip(GhostThumbShape)
-                                        .background(meloColors.surface2),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.MusicNote,
-                                    contentDescription = null,
-                                    tint = meloColors.textMuted,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                        if (payload.count > 1) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 5.dp, y = (-5).dp)
-                                        .clip(CircleShape)
-                                        .background(accent)
-                                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                            ) {
-                                Text(
-                                    text = "${payload.count}",
-                                    style = MeloType.labelSmall.copy(fontSize = 10.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black,
-                                )
-                            }
-                        }
-                    }
+                    DragGhostThumbnail(
+                        artworkUrl = artworkUrl,
+                        count = payload.count,
+                        accent = accent,
+                        placeholderBg = meloColors.surface2,
+                        placeholderTint = meloColors.textMuted,
+                    )
 
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
@@ -195,6 +168,79 @@ private fun resolveGhostTitle(
         payload.count > 1 ->
             pluralStringResource(Res.plurals.selection_count, payload.count, payload.count)
         else -> primaryTitle
+    }
+
+@Composable
+private fun DragGhostThumbnail(
+    artworkUrl: String?,
+    count: Int,
+    accent: Color,
+    placeholderBg: Color,
+    placeholderTint: Color,
+) {
+    Box {
+        if (!artworkUrl.isNullOrBlank()) {
+            MeloAsyncImage(
+                url = artworkUrl,
+                contentDescription = null,
+                size = 32.dp,
+                shape = GhostThumbShape,
+            )
+        } else {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .size(32.dp)
+                        .clip(GhostThumbShape)
+                        .background(placeholderBg),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = placeholderTint,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        if (count > 1) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 5.dp, y = (-5).dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = "$count",
+                    style = MeloType.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                )
+            }
+        }
+    }
+}
+
+private fun resolveGhostOffset(
+    dragState: TrackDragState,
+    cardSize: IntSize,
+    cursorOffsetPx: Int,
+    touchClearancePx: Int,
+): IntOffset =
+    if (dragState.isTouchDrag) {
+        IntOffset(
+            x = (dragState.pointerInRoot.x.roundToInt() - cardSize.width / 2).coerceAtLeast(8),
+            y = (dragState.pointerInRoot.y.roundToInt() - cardSize.height - touchClearancePx).coerceAtLeast(8),
+        )
+    } else {
+        IntOffset(
+            x = dragState.pointerInRoot.x.roundToInt() + cursorOffsetPx,
+            y = dragState.pointerInRoot.y.roundToInt() + cursorOffsetPx,
+        )
     }
 
 private fun resolveGhostBorderColor(

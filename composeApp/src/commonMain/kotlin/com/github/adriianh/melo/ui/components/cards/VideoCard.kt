@@ -37,6 +37,8 @@ import com.github.adriianh.melo.ui.components.track.songMenuRightClick
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.getPlatform
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -52,7 +54,14 @@ fun VideoCard(
 ) {
     val hoverSource = remember { MutableInteractionSource() }
     val isHovered by hoverSource.collectIsHoveredAsState()
+    val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     var cardBounds by remember { mutableStateOf<Rect?>(null) }
+    val resolvedLongClick =
+        if (!isDesktop && dragModifier !== Modifier) {
+            null
+        } else {
+            onOpenContextMenu?.let { open -> { open(cardBounds?.let { SongMenuAnchor.Bounds(it) }) } }
+        }
 
     Column(
         modifier =
@@ -64,13 +73,8 @@ fun VideoCard(
                 .songMenuRightClick(
                     enabled = onOpenContextMenu != null,
                     onOpenMenu = { anchor -> onOpenContextMenu?.invoke(anchor) },
-                ).combinedClickable(
-                    onClick = onClick,
-                    onLongClick =
-                        onOpenContextMenu?.let { open ->
-                            { open(cardBounds?.let { SongMenuAnchor.Bounds(it) }) }
-                        },
-                ).then(dragModifier)
+                ).combinedClickable(onClick = onClick, onLongClick = resolvedLongClick)
+                .then(dragModifier)
                 .padding(4.dp),
     ) {
         Box(modifier = Modifier.fillMaxWidth().height(146.dp)) {
@@ -82,11 +86,7 @@ fun VideoCard(
                 shape = RoundedCornerShape(10.dp),
             )
             if (onOpenContextMenu != null) {
-                CardContextMenuButton(
-                    isVisible = isHovered,
-                    onOpenMenu = onOpenContextMenu,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                )
+                CardContextMenuButton(isHovered, onOpenContextMenu, Modifier.align(Alignment.TopEnd))
             }
         }
         Spacer(modifier = Modifier.height(8.dp))

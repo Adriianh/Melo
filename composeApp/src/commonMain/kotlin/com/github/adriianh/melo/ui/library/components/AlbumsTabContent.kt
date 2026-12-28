@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,6 +52,8 @@ import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformAsyncImage
+import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -86,6 +89,8 @@ fun AlbumsTabContent(
                 val hasDownloaded = isOffline && album.id in offlineAlbumIds
                 val albumRef = SelectedPlaylistRef.fromAlbum(album)
                 val isSelected = batchSelection?.isSelected(albumRef.id) == true
+                val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
+                val toggleAlbum = { batchSelection?.toggle(albumRef) ?: Unit }
 
                 Card(
                     modifier =
@@ -101,12 +106,13 @@ fun AlbumsTabContent(
                                         onAlbumClick(album.id)
                                     }
                                 },
-                                onLongClick = { batchSelection?.toggle(albumRef) },
+                                onLongClick = if (isDesktop) toggleAlbum else null,
                             ).desktopCollectionDragSource(
                                 ref = albumRef,
                                 artworkUrl = album.artworkUrl,
                                 subtitle = album.author,
                                 enabled = isAvailable,
+                                onLongPressRelease = toggleAlbum,
                             ),
                     shape = RoundedCornerShape(12.dp),
                     colors =
@@ -194,6 +200,8 @@ fun AlbumsTabContent(
                 val hasDownloaded = isOffline && album.id in offlineAlbumIds
                 val albumRef = SelectedPlaylistRef.fromAlbum(album)
                 val isSelected = batchSelection?.isSelected(albumRef.id) == true
+                val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
+                val toggleAlbum = { batchSelection?.toggle(albumRef) ?: Unit }
 
                 Row(
                     modifier =
@@ -211,12 +219,13 @@ fun AlbumsTabContent(
                                         onAlbumClick(album.id)
                                     }
                                 },
-                                onLongClick = { batchSelection?.toggle(albumRef) },
+                                onLongClick = if (isDesktop) toggleAlbum else null,
                             ).desktopCollectionDragSource(
                                 ref = albumRef,
                                 artworkUrl = album.artworkUrl,
                                 subtitle = album.author,
                                 enabled = isAvailable,
+                                onLongPressRelease = toggleAlbum,
                             ).padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),

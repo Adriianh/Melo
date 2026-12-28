@@ -236,6 +236,9 @@
     <string name="sidebar_drop_already_in_playlist">Ya está en %1$s</string>
     <string name="sidebar_drop_failed">No se pudo añadir a %1$s</string>
     <string name="sidebar_drop_read_only">Solo lectura</string>
+    <string name="mobile_drag_drop_on_playlist">Suelta en una playlist</string>
+    <string name="mobile_drag_drop_to_merge">Suelta para fusionar</string>
+    <string name="mobile_drag_no_editable_playlists">No hay playlists editables</string>
 
     <!-- Editor de identidad de playlist -->
     <string name="playlist_editor_create_title">Nueva playlist</string>

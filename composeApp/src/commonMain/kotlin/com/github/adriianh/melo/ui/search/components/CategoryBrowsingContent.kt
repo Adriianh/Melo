@@ -168,6 +168,7 @@ fun CategoryBrowsingContent(
                                             ref = albumRef,
                                             artworkUrl = item.artworkUrl,
                                             subtitle = item.author,
+                                            onLongPressRelease = batchSelection?.let { { it.toggle(albumRef) } },
                                         ),
                                 )
                             }
@@ -211,6 +212,7 @@ fun CategoryBrowsingContent(
                                             ref = plRef,
                                             artworkUrl = item.artworkUrl,
                                             subtitle = item.author,
+                                            onLongPressRelease = batchSelection?.let { { it.toggle(plRef) } },
                                         ),
                                 )
                             }

@@ -102,6 +102,22 @@ fun TrackRow(
     val hasDragController = LocalTrackDragController.current != null
     val showDesktopDragGrip = isDesktop && isEnabled && !isSelectionMode && hasDragController
     val enableRowBatchDrag = isDesktop && isEnabled && isSelectionMode && isSelected && hasDragController
+    val enableMobileTouchDrag = !isDesktop && isEnabled && hasDragController
+    val enableRowDrag = enableRowBatchDrag || enableMobileTouchDrag
+    val resolvedLongClick: (() -> Unit)? =
+        onLongClick ?: if (hasContextMenu) {
+            {
+                val anchor = rowBounds?.let { SongMenuAnchor.Bounds(it) }
+                if (onOpenContextMenu != null) {
+                    onOpenContextMenu(anchor)
+                } else {
+                    SongMenuAnchorRegistry.capture(anchor)
+                    onMoreClick?.invoke()
+                }
+            }
+        } else {
+            null
+        }
 
     val backgroundColor =
         when {
@@ -143,25 +159,13 @@ fun TrackRow(
                             onClick()
                         }
                     },
-                    onLongClick =
-                        onLongClick ?: if (hasContextMenu) {
-                            {
-                                val anchor = rowBounds?.let { SongMenuAnchor.Bounds(it) }
-                                if (onOpenContextMenu != null) {
-                                    onOpenContextMenu(anchor)
-                                } else {
-                                    SongMenuAnchorRegistry.capture(anchor)
-                                    onMoreClick?.invoke()
-                                }
-                            }
-                        } else {
-                            null
-                        },
+                    onLongClick = if (enableMobileTouchDrag) null else resolvedLongClick,
                 ).desktopTrackDragSource(
                     track = track,
-                    enabled = enableRowBatchDrag,
+                    enabled = enableRowDrag,
                     isSelectionMode = isSelectionMode,
                     isSelected = isSelected,
+                    onLongPressRelease = resolvedLongClick,
                 ).padding(
                     start = if (showDesktopDragGrip) 2.dp else 12.dp,
                     end = 12.dp,

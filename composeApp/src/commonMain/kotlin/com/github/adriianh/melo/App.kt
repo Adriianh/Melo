@@ -61,6 +61,7 @@ import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.SidebarDropResult
 import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
+import com.github.adriianh.melo.ui.components.drag.MobileDragPlaylistDock
 import com.github.adriianh.melo.ui.components.drag.TrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDragGhostOverlay
 import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
@@ -530,6 +531,12 @@ fun App(
                             offlineRepository = offlineRepository,
                             onToggleTheme = onToggleTheme,
                             onToggleSidebar = { localSidebarToggleTick++ },
+                        )
+
+                        MobileDragPlaylistDock(
+                            controller = trackDragController,
+                            sidebarViewModel = sidebarViewModel,
+                            visible = windowSizeClass.isCompact && trackDragController.state.isDragging,
                         )
 
                         TrackDragGhostOverlay(controller = trackDragController)

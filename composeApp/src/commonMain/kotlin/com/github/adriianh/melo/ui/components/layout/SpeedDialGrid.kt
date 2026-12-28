@@ -159,6 +159,9 @@ private fun SpeedDialRowItem(
     val isHovered by hoverSource.collectIsHoveredAsState()
     val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     var rowBounds by remember { mutableStateOf<Rect?>(null) }
+    val resolvedLongClick =
+        onItemMoreClick?.let { open -> { open(item, rowBounds?.let { SongMenuAnchor.Bounds(it) }) } }
+    val clickableLongClick = if (!isDesktop && item !is SearchResult.Artist) null else resolvedLongClick
 
     Row(
         modifier =
@@ -171,13 +174,8 @@ private fun SpeedDialRowItem(
                 .songMenuRightClick(
                     enabled = onItemMoreClick != null,
                     onOpenMenu = { anchor -> onItemMoreClick?.invoke(item, anchor) },
-                ).combinedClickable(
-                    onClick = { onItemClick(item) },
-                    onLongClick =
-                        onItemMoreClick?.let { open ->
-                            { open(item, rowBounds?.let { SongMenuAnchor.Bounds(it) }) }
-                        },
-                ).then(speedDialDragModifier(item, isDesktop))
+                ).combinedClickable(onClick = { onItemClick(item) }, onLongClick = clickableLongClick)
+                .then(speedDialDragModifier(item, resolvedLongClick))
                 .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -217,21 +215,28 @@ private fun SpeedDialRowItem(
 
 private fun speedDialDragModifier(
     item: SearchResult,
-    isDesktop: Boolean,
+    onLongPressRelease: (() -> Unit)?,
 ): Modifier =
     when (item) {
-        is SearchResult.Song -> Modifier.desktopTrackDragSource(track = item.track, enabled = isDesktop)
+        is SearchResult.Song ->
+            Modifier.desktopTrackDragSource(
+                track = item.track,
+                enabled = true,
+                onLongPressRelease = onLongPressRelease,
+            )
         is SearchResult.Album ->
             Modifier.desktopCollectionDragSource(
                 ref = SelectedPlaylistRef.fromAlbum(item),
                 artworkUrl = item.artworkUrl,
                 subtitle = item.author,
+                onLongPressRelease = onLongPressRelease,
             )
         is SearchResult.Playlist ->
             Modifier.desktopCollectionDragSource(
                 ref = SelectedPlaylistRef.fromRemote(item),
                 artworkUrl = item.artworkUrl,
                 subtitle = item.author,
+                onLongPressRelease = onLongPressRelease,
             )
         is SearchResult.Artist -> Modifier
     }

@@ -266,4 +266,46 @@ class TrackDragControllerTest {
         assertNotNull(dropped)
         assertEquals("local:2", droppedTargetId)
     }
+
+    @Test
+    fun horizontalAutoScrollStep_andTouchDragFlag_behaveAsExpected() {
+        val controller = TrackDragController()
+        controller.startDrag(TrackDragPayload(listOf(sampleTrack)), Offset(100f, 100f), isTouchDrag = true)
+        assertTrue(controller.state.isTouchDrag)
+        controller.cancelDrag()
+        assertFalse(controller.state.isTouchDrag)
+
+        val viewport = Rect(20f, 500f, 320f, 600f)
+        assertTrue(
+            computeHorizontalDragAutoScrollStep(
+                pointer = Offset(30f, 550f),
+                viewport = viewport,
+                edgeZonePx = 40f,
+                maxStepPx = 10f,
+                canScrollBackward = true,
+                canScrollForward = true,
+            ) < 0f,
+        )
+        assertTrue(
+            computeHorizontalDragAutoScrollStep(
+                pointer = Offset(310f, 550f),
+                viewport = viewport,
+                edgeZonePx = 40f,
+                maxStepPx = 10f,
+                canScrollBackward = true,
+                canScrollForward = true,
+            ) > 0f,
+        )
+        assertEquals(
+            0f,
+            computeHorizontalDragAutoScrollStep(
+                pointer = Offset(170f, 550f),
+                viewport = viewport,
+                edgeZonePx = 40f,
+                maxStepPx = 10f,
+                canScrollBackward = true,
+                canScrollForward = true,
+            ),
+        )
+    }
 }

@@ -187,6 +187,7 @@ fun ExploreContent(
                                                 ref = plRef,
                                                 artworkUrl = item.artworkUrl,
                                                 subtitle = item.author,
+                                                onLongPressRelease = batchSelection?.let { { it.toggle(plRef) } },
                                             ),
                                     )
                                 }
@@ -217,6 +218,7 @@ fun ExploreContent(
                                                 ref = albumRef,
                                                 artworkUrl = item.artworkUrl,
                                                 subtitle = item.author,
+                                                onLongPressRelease = batchSelection?.let { { it.toggle(albumRef) } },
                                             ),
                                     )
                                 }

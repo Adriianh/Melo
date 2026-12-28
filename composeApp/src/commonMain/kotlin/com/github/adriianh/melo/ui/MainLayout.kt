@@ -63,6 +63,7 @@ import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.theme.LocalAppearanceState
+import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.dock.DOCK_NAV_VISIBILITY_ANIM_MS
 import com.github.adriianh.melo.ui.dock.DockBottomMargin
 import com.github.adriianh.melo.ui.dock.DockInsets
@@ -535,7 +536,8 @@ private fun MobileMainLayout(
     val density = LocalDensity.current
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val isDockHidden = isSelectionMode || isNowPlayingExpanded || isImeVisible
+    val isTrackDragActive = LocalTrackDragController.current?.state?.isDragging == true
+    val isDockHidden = isSelectionMode || isNowPlayingExpanded || isImeVisible || isTrackDragActive
 
     val targetDockHeight =
         resolveDockHeight(

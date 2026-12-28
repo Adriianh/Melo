@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.components.track
 
 import androidx.compose.animation.AnimatedVisibility
@@ -48,6 +50,8 @@ import com.github.adriianh.melo.resources.a11y_select_all
 import com.github.adriianh.melo.resources.common_action_add_to_playlist
 import com.github.adriianh.melo.resources.common_action_add_to_queue
 import com.github.adriianh.melo.resources.selection_count
+import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
+import com.github.adriianh.melo.ui.dock.LocalDockInsets
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.pluralStringResource
@@ -68,9 +72,12 @@ fun BatchSelectionBottomBar(
     accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
     val isAllSelected = selectedCount > 0 && selectedCount == totalCount
+    val dragState = LocalTrackDragController.current?.state
+    val hideForMobileDrag =
+        dragState?.isDragging == true && (dragState.isTouchDrag || LocalDockInsets.current.dockHeight > 0.dp)
 
     AnimatedVisibility(
-        visible = isVisible,
+        visible = isVisible && !hideForMobileDrag,
         enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
         modifier = modifier,
