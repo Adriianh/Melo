@@ -450,7 +450,10 @@ fun App(
                                     Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
                                         var bannerHeightPx by remember { mutableIntStateOf(0) }
                                         val bannerTopDp = with(LocalDensity.current) { bannerHeightPx.toDp() }
-                                        val contentTopPadding = if (appState.isDetailScreen) 0.dp else bannerTopDp
+                                        val usesFullBleedBannerInset =
+                                            appState.isDetailScreen ||
+                                                appState.currentScreen == ScreenRoute.Search
+                                        val contentTopPadding = if (usesFullBleedBannerInset) 0.dp else bannerTopDp
 
                                         CompositionLocalProvider(LocalBannerTopInset provides bannerTopDp) {
                                             Box(

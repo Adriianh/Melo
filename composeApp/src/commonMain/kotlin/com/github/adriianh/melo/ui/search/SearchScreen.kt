@@ -14,8 +14,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -24,12 +26,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.search.SearchResult
@@ -39,6 +44,7 @@ import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.LocalQueueSwipeContext
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
+import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.menu.EntityContextMenuHost
 import com.github.adriianh.melo.ui.components.menu.LocalEntityContextMenu
 import com.github.adriianh.melo.ui.components.menu.rememberEntityContextMenuState
@@ -144,171 +150,254 @@ fun SearchScreen(
         onOpenPlaylist = { pl -> onPlaylistClick(pl.id, pl.title, pl.artworkUrl, pl.author) },
     )
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize(),
-    ) {
-        MeloSearchBar(
-            query = uiState.query,
-            onQueryChange = { q ->
-                isSearchActive = true
-                viewModel.onQueryChange(q)
-            },
-            onSearch = { q ->
-                isSearchActive = false
-                focusManager.clearFocus()
-                viewModel.executeSearch(q)
-            },
-            onClear = {
-                isSearchActive = false
-                focusManager.clearFocus()
-                viewModel.clearQuery()
-            },
-            onOpenSettings = onOpenSettings,
-            showAccountButton = showAccountButtonInSearchBar,
-            onFocusChanged = { focused ->
-                if (focused) {
-                    isSearchActive = true
-                    if (uiState.query.isNotBlank()) {
-                        viewModel.onQueryChange(uiState.query)
+    val shouldShowOverlay =
+        isSearchActive &&
+            (
+                (uiState.query.isBlank() && uiState.recentSearches.isNotEmpty()) ||
+                    (uiState.query.isNotBlank() && uiState.suggestions.isNotEmpty())
+            )
+    val density = LocalDensity.current
+    val bannerTopInset = LocalBannerTopInset.current
+    var searchBarHeightPx by remember { mutableIntStateOf(0) }
+    val searchBarSpacerHeight =
+        if (searchBarHeightPx > 0) with(density) { searchBarHeightPx.toDp() } else 72.dp
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Spacer(modifier = Modifier.height(bannerTopInset + searchBarSpacerHeight))
+
+            AnimatedVisibility(
+                visible = uiState.query.isNotBlank(),
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                SearchFilterChipsRow(
+                    selectedFilter = uiState.selectedFilter,
+                    onFilterSelected = { filter ->
+                        isSearchActive = false
+                        focusManager.clearFocus()
+                        viewModel.onFilterSelected(filter)
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 6.dp),
+                )
+            }
+
+            Box(modifier = Modifier.weight(1f)) {
+                val queueSwipeContext = interaction.rememberQueueSwipeContext(activeAccent)
+                CompositionLocalProvider(
+                    LocalQueueSwipeContext provides queueSwipeContext,
+                    LocalEntityContextMenu provides entityMenuState,
+                ) {
+                    Crossfade(
+                        targetState =
+                            when {
+                                uiState.isBrowsingCategory || uiState.browseCategoryResult != null -> "category"
+                                uiState.query.isNotBlank() -> "results"
+                                else -> "explore"
+                            },
+                    ) { state ->
+                        when (state) {
+                            "category" ->
+                                CategoryBrowsingContent(
+                                    uiState = uiState,
+                                    paddingValues = paddingValues,
+                                    onBack = viewModel::exitBrowsing,
+                                    onAlbumClick = onAlbumClick,
+                                    onArtistClick = onArtistClick,
+                                    onPlaylistClick = onPlaylistClick,
+                                    queueViewModel = queueViewModel,
+                                    onMoreClick = { interaction.openContextMenu(it) },
+                                    onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
+                                    isLiked = { track -> track.id in likedTrackIds },
+                                    onSwipeRight = { track ->
+                                        val trackIsLiked = track.id in likedTrackIds
+                                        interaction.showToggledLikeSnackbar(track, trackIsLiked, activeAccent)
+                                    },
+                                    isSelectionMode = isSelectionMode,
+                                    selectedTrackIds = selectedTrackIds,
+                                    onToggleSelectTrack = { track ->
+                                        selectedTrackIds =
+                                            if (track.id in selectedTrackIds) {
+                                                selectedTrackIds - track.id
+                                            } else {
+                                                selectedTrackIds + track.id
+                                            }
+                                    },
+                                    onTrackLongClick = { track ->
+                                        if (!isSelectionMode) selectedTrackIds = setOf(track.id)
+                                    },
+                                )
+
+                            "results" ->
+                                SearchResultsContent(
+                                    uiState = uiState,
+                                    paddingValues = paddingValues,
+                                    onLoadMore = viewModel::loadMoreResults,
+                                    onAlbumClick = onAlbumClick,
+                                    onArtistClick = onArtistClick,
+                                    onPlaylistClick = onPlaylistClick,
+                                    queueViewModel = queueViewModel,
+                                    onMoreClick = { interaction.openContextMenu(it) },
+                                    onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
+                                    isLiked = { track -> track.id in likedTrackIds },
+                                    onSwipeRight = { track ->
+                                        val trackIsLiked = track.id in likedTrackIds
+                                        interaction.showToggledLikeSnackbar(track, trackIsLiked, activeAccent)
+                                    },
+                                    isSelectionMode = isSelectionMode,
+                                    selectedTrackIds = selectedTrackIds,
+                                    onToggleSelectTrack = { track ->
+                                        selectedTrackIds =
+                                            if (track.id in selectedTrackIds) {
+                                                selectedTrackIds - track.id
+                                            } else {
+                                                selectedTrackIds + track.id
+                                            }
+                                    },
+                                    onTrackLongClick = { track ->
+                                        if (!isSelectionMode) selectedTrackIds = setOf(track.id)
+                                    },
+                                )
+
+                            "explore" ->
+                                ExploreContent(
+                                    uiState = uiState,
+                                    paddingValues = paddingValues,
+                                    onAlbumClick = onAlbumClick,
+                                    onPlaylistClick = onPlaylistClick,
+                                    onBrowseCategory = viewModel::browseCategory,
+                                    queueViewModel = queueViewModel,
+                                    onMoreClick = { interaction.openContextMenu(it) },
+                                )
+                        }
                     }
                 }
-            },
-            placeholderText = stringResource(Res.string.search_placeholder_library),
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
+
+                BindBatchSelectionForDrag(
+                    selectedTracks =
+                        remember(visibleSongs, selectedTrackIds) {
+                            if (selectedTrackIds.isEmpty()) {
+                                emptyList()
+                            } else {
+                                visibleSongs.filter { it.id in selectedTrackIds }
+                            }
+                        },
+                    onClearSelection = { selectedTrackIds = emptySet() },
+                )
+
+                BatchSelectionBottomBar(
+                    isVisible = isSelectionMode,
+                    selectedCount = selectedTrackIds.size,
+                    totalCount = visibleSongs.size,
+                    onClearSelection = { selectedTrackIds = emptySet() },
+                    onSelectAllToggle = {
+                        selectedTrackIds =
+                            if (selectedTrackIds.size == visibleSongs.size) {
+                                emptySet()
+                            } else {
+                                visibleSongs
+                                    .map { it.id }
+                                    .toSet()
+                            }
+                    },
+                    onAddToPlaylist = {
+                        val selTracks = visibleSongs.filter { it.id in selectedTrackIds }
+                        interaction.openAddToPlaylist(selTracks)
+                        selectedTrackIds = emptySet()
+                    },
+                    onAddToQueue = {
+                        val selTracks = visibleSongs.filter { it.id in selectedTrackIds }
+                        queueViewModel.addAllToQueue(selTracks)
+                        interaction.snackbar.show(
+                            msg =
+                                if (selTracks.size == 1) {
+                                    "1 canción añadida a la cola"
+                                } else {
+                                    "${selTracks.size} canciones añadidas a la cola"
+                                },
+                            actionColor = activeAccent,
+                        )
+                        selectedTrackIds = emptySet()
+                    },
+                    onDownload = {
+                        val selTracks = visibleSongs.filter { it.id in selectedTrackIds }
+                        selTracks.forEach { libraryViewModel.downloadTrack(it) }
+                        interaction.snackbar.show(
+                            msg = "Descargando ${selTracks.size} canciones...",
+                            actionColor = activeAccent,
+                        )
+                        selectedTrackIds = emptySet()
+                    },
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
 
         AnimatedVisibility(
-            visible = uiState.query.isNotBlank(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
+            visible = shouldShowOverlay,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            SearchFilterChipsRow(
-                selectedFilter = uiState.selectedFilter,
-                onFilterSelected = { filter ->
-                    isSearchActive = false
-                    focusManager.clearFocus()
-                    viewModel.onFilterSelected(filter)
-                },
+            Box(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 6.dp),
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.5f))
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() },
+                        ) {
+                            isSearchActive = false
+                            focusManager.clearFocus()
+                        },
             )
         }
 
-        Box(modifier = Modifier.weight(1f)) {
-            val queueSwipeContext = interaction.rememberQueueSwipeContext(activeAccent)
-            CompositionLocalProvider(
-                LocalQueueSwipeContext provides queueSwipeContext,
-                LocalEntityContextMenu provides entityMenuState,
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = bannerTopInset),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { searchBarHeightPx = it.height },
             ) {
-                Crossfade(
-                    targetState =
-                        when {
-                            uiState.isBrowsingCategory || uiState.browseCategoryResult != null -> "category"
-                            uiState.query.isNotBlank() -> "results"
-                            else -> "explore"
-                        },
-                ) { state ->
-                    when (state) {
-                        "category" ->
-                            CategoryBrowsingContent(
-                                uiState = uiState,
-                                paddingValues = paddingValues,
-                                onBack = viewModel::exitBrowsing,
-                                onAlbumClick = onAlbumClick,
-                                onArtistClick = onArtistClick,
-                                onPlaylistClick = onPlaylistClick,
-                                queueViewModel = queueViewModel,
-                                onMoreClick = { interaction.openContextMenu(it) },
-                                onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
-                                isLiked = { track -> track.id in likedTrackIds },
-                                onSwipeRight = { track ->
-                                    val trackIsLiked = track.id in likedTrackIds
-                                    interaction.showToggledLikeSnackbar(track, trackIsLiked, activeAccent)
-                                },
-                                isSelectionMode = isSelectionMode,
-                                selectedTrackIds = selectedTrackIds,
-                                onToggleSelectTrack = { track ->
-                                    selectedTrackIds =
-                                        if (track.id in selectedTrackIds) {
-                                            selectedTrackIds - track.id
-                                        } else {
-                                            selectedTrackIds + track.id
-                                        }
-                                },
-                                onTrackLongClick = { track ->
-                                    if (!isSelectionMode) selectedTrackIds = setOf(track.id)
-                                },
-                            )
-
-                        "results" ->
-                            SearchResultsContent(
-                                uiState = uiState,
-                                paddingValues = paddingValues,
-                                onLoadMore = viewModel::loadMoreResults,
-                                onAlbumClick = onAlbumClick,
-                                onArtistClick = onArtistClick,
-                                onPlaylistClick = onPlaylistClick,
-                                queueViewModel = queueViewModel,
-                                onMoreClick = { interaction.openContextMenu(it) },
-                                onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
-                                isLiked = { track -> track.id in likedTrackIds },
-                                onSwipeRight = { track ->
-                                    val trackIsLiked = track.id in likedTrackIds
-                                    interaction.showToggledLikeSnackbar(track, trackIsLiked, activeAccent)
-                                },
-                                isSelectionMode = isSelectionMode,
-                                selectedTrackIds = selectedTrackIds,
-                                onToggleSelectTrack = { track ->
-                                    selectedTrackIds =
-                                        if (track.id in selectedTrackIds) {
-                                            selectedTrackIds - track.id
-                                        } else {
-                                            selectedTrackIds + track.id
-                                        }
-                                },
-                                onTrackLongClick = { track ->
-                                    if (!isSelectionMode) selectedTrackIds = setOf(track.id)
-                                },
-                            )
-
-                        "explore" ->
-                            ExploreContent(
-                                uiState = uiState,
-                                paddingValues = paddingValues,
-                                onAlbumClick = onAlbumClick,
-                                onPlaylistClick = onPlaylistClick,
-                                onBrowseCategory = viewModel::browseCategory,
-                                queueViewModel = queueViewModel,
-                                onMoreClick = { interaction.openContextMenu(it) },
-                            )
-                    }
-                }
-            }
-
-            val shouldShowOverlay =
-                isSearchActive &&
-                    (
-                        (uiState.query.isBlank() && uiState.recentSearches.isNotEmpty()) ||
-                            (uiState.query.isNotBlank() && uiState.suggestions.isNotEmpty())
-                    )
-
-            if (shouldShowOverlay) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.5f))
-                            .clickable(
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() },
-                            ) {
-                                isSearchActive = false
-                                focusManager.clearFocus()
-                            },
+                MeloSearchBar(
+                    query = uiState.query,
+                    onQueryChange = { q ->
+                        isSearchActive = true
+                        viewModel.onQueryChange(q)
+                    },
+                    onSearch = { q ->
+                        isSearchActive = false
+                        focusManager.clearFocus()
+                        viewModel.executeSearch(q)
+                    },
+                    onClear = {
+                        isSearchActive = false
+                        focusManager.clearFocus()
+                        viewModel.clearQuery()
+                    },
+                    onOpenSettings = onOpenSettings,
+                    showAccountButton = showAccountButtonInSearchBar,
+                    onFocusChanged = { focused ->
+                        if (focused) {
+                            isSearchActive = true
+                            if (uiState.query.isNotBlank()) {
+                                viewModel.onQueryChange(uiState.query)
+                            }
+                        }
+                    },
+                    placeholderText = stringResource(Res.string.search_placeholder_library),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
             }
 
@@ -323,60 +412,6 @@ fun SearchScreen(
                     viewModel.onSuggestionSelected(selectedQuery)
                 },
                 onDeleteRecentSearch = viewModel::deleteRecentSearch,
-            )
-
-            BindBatchSelectionForDrag(
-                selectedTracks =
-                    remember(visibleSongs, selectedTrackIds) {
-                        if (selectedTrackIds.isEmpty()) {
-                            emptyList()
-                        } else {
-                            visibleSongs.filter { it.id in selectedTrackIds }
-                        }
-                    },
-                onClearSelection = { selectedTrackIds = emptySet() },
-            )
-
-            BatchSelectionBottomBar(
-                isVisible = isSelectionMode,
-                selectedCount = selectedTrackIds.size,
-                totalCount = visibleSongs.size,
-                onClearSelection = { selectedTrackIds = emptySet() },
-                onSelectAllToggle = {
-                    selectedTrackIds =
-                        if (selectedTrackIds.size == visibleSongs.size) {
-                            emptySet()
-                        } else {
-                            visibleSongs
-                                .map { it.id }
-                                .toSet()
-                        }
-                },
-                onAddToPlaylist = {
-                    val selTracks = visibleSongs.filter { it.id in selectedTrackIds }
-                    interaction.openAddToPlaylist(selTracks)
-                    selectedTrackIds = emptySet()
-                },
-                onAddToQueue = {
-                    val selTracks = visibleSongs.filter { it.id in selectedTrackIds }
-                    queueViewModel.addAllToQueue(selTracks)
-                    interaction.snackbar.show(
-                        msg = if (selTracks.size == 1) "1 canción añadida a la cola" else "${selTracks.size} canciones añadidas a la cola",
-                        actionColor = activeAccent,
-                    )
-                    selectedTrackIds = emptySet()
-                },
-                onDownload = {
-                    val selTracks = visibleSongs.filter { it.id in selectedTrackIds }
-                    selTracks.forEach { libraryViewModel.downloadTrack(it) }
-                    interaction.snackbar.show(
-                        msg = "Descargando ${selTracks.size} canciones...",
-                        actionColor = activeAccent,
-                    )
-                    selectedTrackIds = emptySet()
-                },
-                accentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
