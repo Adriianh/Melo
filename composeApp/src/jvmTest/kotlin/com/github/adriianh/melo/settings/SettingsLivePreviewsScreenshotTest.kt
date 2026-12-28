@@ -69,7 +69,7 @@ class SettingsLivePreviewsScreenshotTest {
     @Test
     fun lyricsPreviewReactsToAlignmentAccentFontScaleAndCompactCard() {
         val defaultLyrics =
-            renderPreview(width = 340, height = 380) {
+            renderPreview(width = 340, height = 760) {
                 MiniLyricsPreview(
                     settings =
                         Settings(
@@ -81,7 +81,7 @@ class SettingsLivePreviewsScreenshotTest {
                 )
             }
         val customizedLyrics =
-            renderPreview(width = 340, height = 380, density = Density(2f, 1.3f)) {
+            renderPreview(width = 340, height = 760, density = Density(2f, 1.3f)) {
                 MiniLyricsPreview(
                     settings =
                         Settings(

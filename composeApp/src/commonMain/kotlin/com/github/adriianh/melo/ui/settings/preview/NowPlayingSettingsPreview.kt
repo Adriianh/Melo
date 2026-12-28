@@ -10,6 +10,7 @@
 package com.github.adriianh.melo.ui.settings.preview
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -142,17 +144,23 @@ internal fun NowPlayingSettingsLivePreview(
             fillMaxWidth = true,
         )
 
-        Box(
-            modifier =
+        val previewContainerModifier =
+            if (reduceMotion) {
                 Modifier
                     .fillMaxWidth()
-                    .height(previewHeight)
-                    .nonInteractivePreview(a11yDesc),
-        ) {
+                    .nonInteractivePreview(a11yDesc)
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                    .nonInteractivePreview(a11yDesc)
+            }
+
+        Box(modifier = previewContainerModifier) {
             Crossfade(
                 targetState = resolvedMode,
                 animationSpec = if (reduceMotion) snap() else tween(220, easing = FastOutSlowInEasing),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxWidth(),
                 label = "NowPlayingPreviewMode",
             ) { mode ->
                 when (mode) {
@@ -160,16 +168,19 @@ internal fun NowPlayingSettingsLivePreview(
                         MiniNowPlayingPreview(
                             settings = settings,
                             previewHeight = previewHeight,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     NowPlayingPreviewMode.LYRICS ->
                         MiniLyricsPreview(
                             settings = settings,
                             previewHeight = previewHeight,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     NowPlayingPreviewMode.DOCKED_PANEL ->
-                        MiniDockedPanelPreview(settings = settings, modifier = Modifier.fillMaxSize())
+                        MiniDockedPanelPreview(
+                            settings = settings,
+                            modifier = Modifier.fillMaxWidth().height(previewHeight),
+                        )
                 }
             }
         }
@@ -374,111 +385,124 @@ internal fun MiniLyricsPreview(
     val horizontalAlign =
         if (settings.lyricsAlignment == LyricsAlignment.CENTER) Alignment.CenterHorizontally else Alignment.Start
     val activeZoomMultiplier = if (settings.lyricsActiveLineZoom) 1.12f else 1.0f
-    val topAnchorSpacer = if (settings.lyricsAnchorPosition == LyricsAnchorPosition.CENTER) 14.dp else 4.dp
+    val anchorAlignment =
+        if (settings.lyricsAnchorPosition == LyricsAnchorPosition.CENTER) {
+            Alignment.Center
+        } else {
+            Alignment.TopStart
+        }
 
     Column(
-        modifier = modifier.fillMaxWidth().height(previewHeight),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
+        Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .heightIn(min = previewHeight)
                     .clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.verticalGradient(
                             listOf(primary.copy(alpha = 0.22f), Color(0xFF141418)),
                         ),
                     ).border(1.dp, MeloColors.borderStrong, RoundedCornerShape(14.dp))
-                    .padding(10.dp),
+                    .padding(12.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = horizontalAlign,
-                verticalArrangement = Arrangement.spacedBy(lineSpacing),
-            ) {
-                if (settings.lyricsShowSourceBadge) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.White.copy(alpha = 0.12f),
-                    ) {
-                        Text(
-                            text = "LRCLIB · Sincronizada",
-                            fontSize = 9.sp,
-                            color = Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
+            if (settings.lyricsShowSourceBadge) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    modifier = Modifier.align(horizontalAlign),
+                ) {
+                    Text(
+                        text = "LRCLIB · Sincronizada",
+                        fontSize = 9.sp,
+                        color = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
                 }
+                Spacer(Modifier.height(8.dp))
+            }
 
-                Spacer(Modifier.height(topAnchorSpacer))
-
-                val inactiveMod =
-                    if (inactiveBlur > 0.dp) {
-                        Modifier.fillMaxWidth().blur(inactiveBlur)
-                    } else {
-                        Modifier.fillMaxWidth()
-                    }
-
-                Text(
-                    text = SAMPLE_LYRICS_LINES[0].text,
-                    fontSize = (11.5f * fontScale).sp,
-                    color = Color.White.copy(alpha = inactiveAlpha),
-                    textAlign = textAlign,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = inactiveMod,
-                )
-
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = (previewHeight - 54.dp).coerceAtLeast(120.dp)),
+                contentAlignment = anchorAlignment,
+            ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = horizontalAlign,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(lineSpacing),
                 ) {
+                    val inactiveMod =
+                        if (inactiveBlur > 0.dp) {
+                            Modifier.fillMaxWidth().blur(inactiveBlur)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        }
+
                     Text(
-                        text = SAMPLE_LYRICS_LINES[1].text,
-                        fontSize = (13.5f * fontScale * activeZoomMultiplier).sp,
-                        fontWeight = activeWeight,
-                        color = activeColor,
+                        text = SAMPLE_LYRICS_LINES[0].text,
+                        fontSize = (11.5f * fontScale).sp,
+                        color = Color.White.copy(alpha = inactiveAlpha),
                         textAlign = textAlign,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = inactiveMod,
                     )
-                    if (settings.lyricsAutoTranslate) {
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = horizontalAlign,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Text(
-                            text = SAMPLE_LYRICS_LINES[1].translation.orEmpty(),
-                            fontSize = (10.5f * fontScale).sp,
-                            fontStyle = FontStyle.Italic,
-                            color = primary.copy(alpha = 0.9f),
+                            text = SAMPLE_LYRICS_LINES[1].text,
+                            fontSize = (13.5f * fontScale * activeZoomMultiplier).sp,
+                            fontWeight = activeWeight,
+                            color = activeColor,
                             textAlign = textAlign,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (settings.lyricsAutoTranslate) {
+                            Text(
+                                text = SAMPLE_LYRICS_LINES[1].translation.orEmpty(),
+                                fontSize = (10.5f * fontScale).sp,
+                                fontStyle = FontStyle.Italic,
+                                color = primary.copy(alpha = 0.9f),
+                                textAlign = textAlign,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
-                }
 
-                if (settings.lyricsShowInstrumentalBreaks) {
+                    if (settings.lyricsShowInstrumentalBreaks) {
+                        Text(
+                            text = "• • •",
+                            fontSize = (12f * fontScale).sp,
+                            color = primary.copy(alpha = 0.75f),
+                            textAlign = textAlign,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
                     Text(
-                        text = "• • •",
-                        fontSize = (12f * fontScale).sp,
-                        color = primary.copy(alpha = 0.75f),
+                        text = SAMPLE_LYRICS_LINES[2].text,
+                        fontSize = (11.5f * fontScale).sp,
+                        color = Color.White.copy(alpha = inactiveAlpha),
                         textAlign = textAlign,
-                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = inactiveMod,
                     )
                 }
-
-                Text(
-                    text = SAMPLE_LYRICS_LINES[2].text,
-                    fontSize = (11.5f * fontScale).sp,
-                    color = Color.White.copy(alpha = inactiveAlpha),
-                    textAlign = textAlign,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = inactiveMod,
-                )
             }
         }
 
