@@ -45,6 +45,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -670,6 +671,11 @@ internal fun DockedTooltipIconButton(
     modifier: Modifier = Modifier,
     iconSize: androidx.compose.ui.unit.Dp = 18.dp,
 ) {
+    val tooltipState = rememberTooltipState()
+    DisposableEffect(tooltipState) {
+        onDispose { tooltipState.dismiss() }
+    }
+
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = {
@@ -677,10 +683,13 @@ internal fun DockedTooltipIconButton(
                 Text(text = contentDescription, style = MeloType.labelSmall)
             }
         },
-        state = rememberTooltipState(),
+        state = tooltipState,
     ) {
         IconButton(
-            onClick = onClick,
+            onClick = {
+                tooltipState.dismiss()
+                onClick()
+            },
             modifier = modifier.size(DockedTouchTargetSize),
         ) {
             Icon(
