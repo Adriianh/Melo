@@ -215,6 +215,19 @@ private fun DesktopMainLayout(
         }
     }
 
+    fun toggleDockedSection(section: PanelSection) {
+        val next =
+            resolveDockedPaneToggle(
+                currentlyVisible = isDesktopPaneVisible,
+                currentSection = desktopPaneSection,
+                requestedSection = section,
+            )
+        isDesktopPaneVisible = next.isVisible
+        if (next.isVisible) {
+            selectDockedSection(next.section)
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableWidth = maxWidth
         val showDockedPane = isDesktopPaneVisible && hasTrack
@@ -350,18 +363,12 @@ private fun DesktopMainLayout(
                         }
 
                         DesktopPlayerBar(
+                            isDockedPaneVisible = showDockedPane,
+                            activeDockedSection = desktopPaneSection,
                             onOpenNowPlaying = onOpenNowPlaying,
-                            onToggleLyrics = {
-                                isDesktopPaneVisible = true
-                                selectDockedSection(PanelSection.LYRICS)
-                            },
-                            onToggleQueue = {
-                                isDesktopPaneVisible = true
-                                selectDockedSection(PanelSection.QUEUE)
-                            },
-                            onToggleDockedPane = {
-                                isDesktopPaneVisible = !isDesktopPaneVisible
-                            },
+                            onToggleLyrics = { toggleDockedSection(PanelSection.LYRICS) },
+                            onToggleQueue = { toggleDockedSection(PanelSection.QUEUE) },
+                            onArtistClick = onArtistClick,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

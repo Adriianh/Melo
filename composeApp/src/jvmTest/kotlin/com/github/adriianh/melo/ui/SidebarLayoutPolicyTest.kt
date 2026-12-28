@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.SidebarStartupBehavior
+import com.github.adriianh.melo.ui.player.PanelSection
 import com.github.adriianh.melo.ui.player.components.resolveExpandedNowPlayingMetrics
 import com.github.adriianh.melo.ui.player.resolveDockedPaneVerticalMetrics
 import org.junit.Assert.assertEquals
@@ -242,9 +243,57 @@ class SidebarLayoutPolicyTest {
     @Test
     fun `desktop player bar resolves compact, medium, and expanded tiers cleanly`() {
         assertEquals(DesktopPlayerBarLayoutTier.COMPACT, resolveDesktopPlayerBarLayoutTier(360.dp))
-        assertEquals(DesktopPlayerBarLayoutTier.COMPACT, resolveDesktopPlayerBarLayoutTier(479.dp))
-        assertEquals(DesktopPlayerBarLayoutTier.MEDIUM, resolveDesktopPlayerBarLayoutTier(480.dp))
-        assertEquals(DesktopPlayerBarLayoutTier.MEDIUM, resolveDesktopPlayerBarLayoutTier(759.dp))
-        assertEquals(DesktopPlayerBarLayoutTier.EXPANDED, resolveDesktopPlayerBarLayoutTier(760.dp))
+        assertEquals(DesktopPlayerBarLayoutTier.COMPACT, resolveDesktopPlayerBarLayoutTier(459.dp))
+        assertEquals(DesktopPlayerBarLayoutTier.MEDIUM, resolveDesktopPlayerBarLayoutTier(460.dp))
+        assertEquals(DesktopPlayerBarLayoutTier.MEDIUM, resolveDesktopPlayerBarLayoutTier(699.dp))
+        assertEquals(DesktopPlayerBarLayoutTier.EXPANDED, resolveDesktopPlayerBarLayoutTier(700.dp))
+
+        val compact = resolveDesktopPlayerBarMetrics(400.dp)
+        assertFalse(compact.showFavorite)
+        assertFalse(compact.showSecondaryTransport)
+        assertFalse(compact.showExpandedUtilities)
+
+        val narrowMedium = resolveDesktopPlayerBarMetrics(500.dp)
+        assertFalse(narrowMedium.showFavorite)
+        assertFalse(narrowMedium.showSecondaryTransport)
+        assertTrue(narrowMedium.showExpandedUtilities)
+
+        val wideMedium = resolveDesktopPlayerBarMetrics(620.dp)
+        assertTrue(wideMedium.showFavorite)
+        assertFalse(wideMedium.showSecondaryTransport)
+        assertEquals(6.dp, wideMedium.utilitySpacing)
+
+        val expanded = resolveDesktopPlayerBarMetrics(720.dp)
+        assertTrue(expanded.showFavorite)
+        assertTrue(expanded.showSecondaryTransport)
+        assertTrue(expanded.showExpandedUtilities)
+    }
+
+    @Test
+    fun `docked pane toggle opens requested section, switches tabs, and closes active section`() {
+        assertEquals(
+            DockedPaneToggleResult(isVisible = true, section = PanelSection.LYRICS),
+            resolveDockedPaneToggle(
+                currentlyVisible = false,
+                currentSection = PanelSection.QUEUE,
+                requestedSection = PanelSection.LYRICS,
+            ),
+        )
+        assertEquals(
+            DockedPaneToggleResult(isVisible = true, section = PanelSection.QUEUE),
+            resolveDockedPaneToggle(
+                currentlyVisible = true,
+                currentSection = PanelSection.LYRICS,
+                requestedSection = PanelSection.QUEUE,
+            ),
+        )
+        assertEquals(
+            DockedPaneToggleResult(isVisible = false, section = PanelSection.QUEUE),
+            resolveDockedPaneToggle(
+                currentlyVisible = true,
+                currentSection = PanelSection.QUEUE,
+                requestedSection = PanelSection.QUEUE,
+            ),
+        )
     }
 }
