@@ -221,6 +221,7 @@ private fun Modifier.touchPayloadDragPointerInput(
                             )
                         }
 
+                        val effectiveArmedSlop = minOf(armedDragThresholdPx, touchSlop * 0.6f)
                         var tracking = true
                         while (tracking) {
                             val event = awaitPointerEvent()
@@ -238,7 +239,7 @@ private fun Modifier.touchPayloadDragPointerInput(
                             } else {
                                 if (!dragStarted) {
                                     val delta = change.position - downPos
-                                    if (hypot(delta.x.toDouble(), delta.y.toDouble()) >= armedDragThresholdPx) {
+                                    if (hypot(delta.x.toDouble(), delta.y.toDouble()) >= effectiveArmedSlop) {
                                         dragStarted = true
                                         controller.startDrag(
                                             payload = latestBuildPayload.value(controller),
@@ -248,9 +249,13 @@ private fun Modifier.touchPayloadDragPointerInput(
                                     }
                                 }
                                 if (dragStarted) {
+                                    val pointerInRoot = originInRoot + change.position
+                                    val hasMoved =
+                                        change.positionChange() != Offset.Zero ||
+                                            pointerInRoot != controller.state.pointerInRoot
                                     change.consume()
-                                    if (change.positionChange() != Offset.Zero) {
-                                        controller.updateDrag(originInRoot + change.position)
+                                    if (hasMoved) {
+                                        controller.updateDrag(pointerInRoot)
                                     }
                                 }
                             }
