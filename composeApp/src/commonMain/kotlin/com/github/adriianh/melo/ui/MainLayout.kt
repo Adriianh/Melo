@@ -13,10 +13,14 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,11 +28,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -50,8 +56,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.DockedInitialTab
+import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.theme.LocalAppearanceState
@@ -67,6 +75,7 @@ import com.github.adriianh.melo.ui.dock.resolveDockHeight
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
 import com.github.adriianh.melo.ui.player.DesktopNowPlayingDockedPane
+import com.github.adriianh.melo.ui.player.LocalDockedPaneOverlayMode
 import com.github.adriianh.melo.ui.player.PanelSection
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
@@ -139,6 +148,7 @@ fun AdaptiveScaffold(
                 onArtistClick = onArtistClick,
                 isDarkTheme = isDarkTheme,
                 reduceMotion = reduceMotion,
+                hasTrack = hasTrack,
                 sidebarToggleTick = sidebarToggleTick,
                 onToggleTheme = onToggleTheme,
                 content = { padding -> content(selectedTab, padding) },
@@ -183,6 +193,7 @@ private fun DesktopMainLayout(
     onArtistClick: (String) -> Unit,
     isDarkTheme: Boolean,
     reduceMotion: Boolean,
+    hasTrack: Boolean,
     sidebarToggleTick: Int,
     onToggleTheme: () -> Unit,
     content: @Composable (PaddingValues) -> Unit,
@@ -192,17 +203,7 @@ private fun DesktopMainLayout(
     val scope = rememberCoroutineScope()
     val settings by getSettingsUseCase().collectAsState()
     val initialSettings = remember { getSettingsUseCase.getInitial() }
-    val initialSection =
-        remember(initialSettings) {
-            when (initialSettings.dockInitialTab) {
-                DockedInitialTab.QUEUE -> PanelSection.QUEUE
-                DockedInitialTab.LYRICS -> PanelSection.LYRICS
-                DockedInitialTab.ARTIST -> PanelSection.ARTIST
-                DockedInitialTab.REMEMBER_LAST ->
-                    PanelSection.entries.firstOrNull { it.name == initialSettings.lastDockedSection }
-                        ?: PanelSection.QUEUE
-            }
-        }
+    val initialSection = remember(initialSettings) { resolveInitialDockedSection(initialSettings) }
     var isDesktopPaneVisible by remember { mutableStateOf(initialSettings.dockShowOnStartup) }
     var desktopPaneSection by remember { mutableStateOf(initialSection) }
     var sidebarPreference by remember { mutableStateOf(resolveInitialSidebarPreference(initialSettings)) }
@@ -216,20 +217,32 @@ private fun DesktopMainLayout(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableWidth = maxWidth
+        val showDockedPane = isDesktopPaneVisible && hasTrack
         val effectiveSidebarCollapsed =
             resolveEffectiveSidebarCollapsed(
                 availableWidth = availableWidth,
-                isDockVisible = isDesktopPaneVisible,
+                isDockVisible = showDockedPane,
                 preference = sidebarPreference,
                 autoCollapseEnabled = settings.sidebarAutoCollapse,
             )
+        val dockWidth = resolveDockedPaneWidth(availableWidth)
+        val dockPresentation =
+            resolveDockedPanePresentation(
+                availableWidth = availableWidth,
+                isSidebarCollapsed = effectiveSidebarCollapsed,
+                dockWidth = dockWidth,
+            )
+        val isDockedInline = showDockedPane && dockPresentation == DockedPanePresentation.INLINE
+        val isDockedOverlay = showDockedPane && dockPresentation == DockedPanePresentation.OVERLAY
+        val effectiveReduceMotion =
+            reduceMotion || LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
 
         fun toggleSidebarCollapsed() {
             val next =
                 nextSidebarPreferenceOnManualToggle(
                     currentlyEffectiveCollapsed = effectiveSidebarCollapsed,
                     availableWidth = availableWidth,
-                    isDockVisible = isDesktopPaneVisible,
+                    isDockVisible = showDockedPane,
                     autoCollapseEnabled = settings.sidebarAutoCollapse,
                 )
             sidebarPreference = next
@@ -275,95 +288,218 @@ private fun DesktopMainLayout(
                     onOpenCommandPalette = onOpenCommandPalette,
                 )
 
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .padding(top = 12.dp, bottom = 12.dp, start = 12.dp, end = 12.dp),
-                ) {
-                    val currentColors = LocalMeloColors.current
-                    val contentBgBrush =
-                        if (currentColors.reduceTransparency) {
-                            SolidColor(currentColors.surface1)
-                        } else {
-                            val glassTint =
-                                if (isDarkTheme) currentColors.glassSurface else Color.Black.copy(alpha = 0.5f)
-                            Brush.verticalGradient(
-                                colors =
-                                    listOf(
-                                        glassTint.copy(alpha = if (isDarkTheme) 0.18f else 0.12f),
-                                        glassTint.copy(alpha = if (isDarkTheme) 0.06f else 0.04f),
-                                    ),
-                            )
-                        }
-
-                    Box(
+                Row(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Column(
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(contentBgBrush)
-                                .border(
-                                    width = 0.5.dp,
-                                    color =
-                                        if (isDarkTheme) {
-                                            currentColors.border.copy(alpha = 0.2f)
-                                        } else {
-                                            Color.Black.copy(alpha = 0.12f)
-                                        },
-                                    shape = RoundedCornerShape(20.dp),
-                                ),
+                                .padding(top = 12.dp, bottom = 12.dp, start = 12.dp, end = 12.dp),
                     ) {
-                        Scaffold(
-                            containerColor = Color.Transparent,
-                        ) { paddingValues ->
-                            content(paddingValues)
+                        val currentColors = LocalMeloColors.current
+                        val contentBgBrush =
+                            resolveDesktopContentBackgroundBrush(
+                                reduceTransparency = currentColors.reduceTransparency,
+                                surface1 = currentColors.surface1,
+                                glassSurface = currentColors.glassSurface,
+                                isDarkTheme = isDarkTheme,
+                            )
+                        val contentBorderColor =
+                            if (isDarkTheme) {
+                                currentColors.border.copy(alpha = 0.2f)
+                            } else {
+                                Color.Black.copy(alpha = 0.12f)
+                            }
+
+                        Box(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(contentBgBrush)
+                                        .border(
+                                            width = 0.5.dp,
+                                            color = contentBorderColor,
+                                            shape = RoundedCornerShape(20.dp),
+                                        ),
+                            ) {
+                                Scaffold(
+                                    containerColor = Color.Transparent,
+                                ) { paddingValues ->
+                                    content(paddingValues)
+                                }
+                            }
+
+                            DesktopDockedPaneOverlay(
+                                visible = isDockedOverlay,
+                                dockWidth = dockWidth,
+                                reduceMotion = effectiveReduceMotion,
+                                desktopPaneSection = desktopPaneSection,
+                                onDismiss = { isDesktopPaneVisible = false },
+                                onExpandToFullscreen = onOpenNowPlaying,
+                                onArtistClick = onArtistClick,
+                                onAlbumClick = onAlbumClick,
+                                onSectionChange = ::selectDockedSection,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
+
+                        DesktopPlayerBar(
+                            onOpenNowPlaying = onOpenNowPlaying,
+                            onToggleLyrics = {
+                                isDesktopPaneVisible = true
+                                selectDockedSection(PanelSection.LYRICS)
+                            },
+                            onToggleQueue = {
+                                isDesktopPaneVisible = true
+                                selectDockedSection(PanelSection.QUEUE)
+                            },
+                            onToggleDockedPane = {
+                                isDesktopPaneVisible = !isDesktopPaneVisible
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
 
-                    DesktopPlayerBar(
-                        onOpenNowPlaying = onOpenNowPlaying,
-                        onToggleLyrics = {
-                            isDesktopPaneVisible = true
-                            selectDockedSection(PanelSection.LYRICS)
-                        },
-                        onToggleQueue = {
-                            isDesktopPaneVisible = true
-                            selectDockedSection(PanelSection.QUEUE)
-                        },
-                        onToggleDockedPane = {
-                            isDesktopPaneVisible = !isDesktopPaneVisible
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = isDesktopPaneVisible,
-                    enter =
-                        expandHorizontally(
-                            expandFrom = Alignment.End,
-                            animationSpec = MeloMotion.medium(),
-                        ) + fadeIn(animationSpec = MeloMotion.fast()),
-                    exit =
-                        shrinkHorizontally(
-                            shrinkTowards = Alignment.End,
-                            animationSpec = MeloMotion.medium(),
-                        ) + fadeOut(animationSpec = MeloMotion.fast()),
-                ) {
-                    DesktopNowPlayingDockedPane(
-                        onExpandToFullscreen = onOpenNowPlaying,
-                        onClose = { isDesktopPaneVisible = false },
-                        onArtistClick = onArtistClick,
-                        onAlbumClick = onAlbumClick,
-                        selectedSection = desktopPaneSection,
-                        onSectionChange = ::selectDockedSection,
-                    )
+                    AnimatedVisibility(
+                        visible = isDockedInline,
+                        enter =
+                            if (effectiveReduceMotion) {
+                                EnterTransition.None
+                            } else {
+                                expandHorizontally(
+                                    expandFrom = Alignment.End,
+                                    animationSpec = MeloMotion.medium(),
+                                ) + fadeIn(animationSpec = MeloMotion.fast())
+                            },
+                        exit =
+                            if (effectiveReduceMotion) {
+                                ExitTransition.None
+                            } else {
+                                shrinkHorizontally(
+                                    shrinkTowards = Alignment.End,
+                                    animationSpec = MeloMotion.medium(),
+                                ) + fadeOut(animationSpec = MeloMotion.fast())
+                            },
+                    ) {
+                        DesktopNowPlayingDockedPane(
+                            modifier = Modifier.width(dockWidth),
+                            onExpandToFullscreen = onOpenNowPlaying,
+                            onClose = { isDesktopPaneVisible = false },
+                            onArtistClick = onArtistClick,
+                            onAlbumClick = onAlbumClick,
+                            selectedSection = desktopPaneSection,
+                            onSectionChange = ::selectDockedSection,
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+@Suppress("LongParameterList")
+@Composable
+private fun DesktopDockedPaneOverlay(
+    visible: Boolean,
+    dockWidth: Dp,
+    reduceMotion: Boolean,
+    desktopPaneSection: PanelSection,
+    onDismiss: () -> Unit,
+    onExpandToFullscreen: () -> Unit,
+    onArtistClick: (String) -> Unit,
+    onAlbumClick: (String) -> Unit,
+    onSectionChange: (PanelSection) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val paneEnter =
+        if (reduceMotion) {
+            EnterTransition.None
+        } else {
+            slideInHorizontally(
+                initialOffsetX = { it },
+                animationSpec = MeloMotion.medium(),
+            ) + fadeIn(animationSpec = MeloMotion.fast())
+        }
+    val paneExit =
+        if (reduceMotion) {
+            ExitTransition.None
+        } else {
+            slideOutHorizontally(
+                targetOffsetX = { it },
+                animationSpec = MeloMotion.medium(),
+            ) + fadeOut(animationSpec = MeloMotion.fast())
+        }
+
+    Box(modifier = modifier) {
+        if (visible) {
+            val dismissInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = dismissInteraction,
+                            indication = null,
+                            onClick = onDismiss,
+                        ),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = visible,
+            enter = paneEnter,
+            exit = paneExit,
+            modifier = Modifier.align(Alignment.CenterEnd),
+        ) {
+            CompositionLocalProvider(LocalDockedPaneOverlayMode provides true) {
+                DesktopNowPlayingDockedPane(
+                    modifier = Modifier.width(dockWidth),
+                    onExpandToFullscreen = onExpandToFullscreen,
+                    onClose = onDismiss,
+                    onArtistClick = onArtistClick,
+                    onAlbumClick = onAlbumClick,
+                    selectedSection = desktopPaneSection,
+                    onSectionChange = onSectionChange,
+                )
+            }
+        }
+    }
+}
+
+private fun resolveInitialDockedSection(settings: Settings): PanelSection =
+    when (settings.dockInitialTab) {
+        DockedInitialTab.QUEUE -> PanelSection.QUEUE
+        DockedInitialTab.LYRICS -> PanelSection.LYRICS
+        DockedInitialTab.ARTIST -> PanelSection.ARTIST
+        DockedInitialTab.REMEMBER_LAST ->
+            PanelSection.entries.firstOrNull { it.name == settings.lastDockedSection }
+                ?: PanelSection.QUEUE
+    }
+
+private fun resolveDesktopContentBackgroundBrush(
+    reduceTransparency: Boolean,
+    surface1: Color,
+    glassSurface: Color,
+    isDarkTheme: Boolean,
+): Brush =
+    if (reduceTransparency) {
+        SolidColor(surface1)
+    } else {
+        val glassTint = if (isDarkTheme) glassSurface else Color.Black.copy(alpha = 0.5f)
+        Brush.verticalGradient(
+            colors =
+                listOf(
+                    glassTint.copy(alpha = if (isDarkTheme) 0.18f else 0.12f),
+                    glassTint.copy(alpha = if (isDarkTheme) 0.06f else 0.04f),
+                ),
+        )
+    }
 
 @Suppress("LongMethod", "LongParameterList")
 @Composable
