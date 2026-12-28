@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HeartBroken
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -222,7 +223,7 @@ class TrackInteractionState(
         if (accentColor != Color.Transparent && accentColor != MeloColors.textMuted && accentColor != Color.Black) {
             ColorUtils.harmonize(accentColor, MeloColors.isDark)
         } else {
-            MeloColors.brandAccent
+            MaterialTheme.colorScheme.primary
         }
 }
 
