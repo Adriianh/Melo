@@ -27,6 +27,53 @@ internal fun resolveNavigationChromeMode(availableWidth: Dp): NavigationChromeMo
 internal val SidebarExpandedCardWidth = 256.dp
 internal val SidebarCollapsedCardWidth = 72.dp
 internal val SidebarPanelGutter = 12.dp
+internal val MinCenterContentWidth = 480.dp
+internal val DockResponsiveCompactWidth = 308.dp
+internal val DockResponsiveExpandedWidth = 348.dp
+internal val DockExpandedWidthBreakpoint = 1120.dp
+internal val DesktopPlayerBarCompactMaxWidth = 480.dp
+internal val DesktopPlayerBarExpandedMinWidth = 760.dp
+
+internal enum class DesktopPlayerBarLayoutTier {
+    COMPACT,
+    MEDIUM,
+    EXPANDED,
+}
+
+internal fun resolveDesktopPlayerBarLayoutTier(availableWidth: Dp): DesktopPlayerBarLayoutTier =
+    when {
+        availableWidth < DesktopPlayerBarCompactMaxWidth -> DesktopPlayerBarLayoutTier.COMPACT
+        availableWidth < DesktopPlayerBarExpandedMinWidth -> DesktopPlayerBarLayoutTier.MEDIUM
+        else -> DesktopPlayerBarLayoutTier.EXPANDED
+    }
+
+internal enum class DockedPanePresentation {
+    INLINE,
+    OVERLAY,
+}
+
+internal fun resolveDockedPaneWidth(availableWidth: Dp): Dp =
+    if (availableWidth < DockExpandedWidthBreakpoint) {
+        DockResponsiveCompactWidth
+    } else {
+        DockResponsiveExpandedWidth
+    }
+
+internal fun resolveDockedPanePresentation(
+    availableWidth: Dp,
+    isSidebarCollapsed: Boolean,
+    dockWidth: Dp = resolveDockedPaneWidth(availableWidth),
+): DockedPanePresentation {
+    val sidebarWidth =
+        (if (isSidebarCollapsed) SidebarCollapsedCardWidth else SidebarExpandedCardWidth) + SidebarPanelGutter
+    val centerHorizontalGutters = SidebarPanelGutter * 2
+    val remainingCenterWidth = availableWidth - sidebarWidth - dockWidth - centerHorizontalGutters
+    return if (remainingCenterWidth < MinCenterContentWidth) {
+        DockedPanePresentation.OVERLAY
+    } else {
+        DockedPanePresentation.INLINE
+    }
+}
 
 /**
  * Window width at or below which the sidebar auto-collapses to a rail when the right dock is closed.

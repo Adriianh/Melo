@@ -20,10 +20,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -119,6 +121,9 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
+private val DesktopPlayerBarMediumFullTransportMinWidth = 600.dp
+private val DesktopPlayerBarMediumAudioOutputMinWidth = 640.dp
+
 @Composable
 internal fun DesktopPlayerBar(
     onOpenNowPlaying: () -> Unit = {},
@@ -133,12 +138,21 @@ internal fun DesktopPlayerBar(
 
     if (!state.hasTrack) return
 
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(bottom = 0.dp),
     ) {
+        val barWidth = maxWidth
+        val layoutTier = resolveDesktopPlayerBarLayoutTier(barWidth)
+        val horizontalPadding =
+            when (layoutTier) {
+                DesktopPlayerBarLayoutTier.COMPACT -> 10.dp
+                DesktopPlayerBarLayoutTier.MEDIUM -> 12.dp
+                DesktopPlayerBarLayoutTier.EXPANDED -> 16.dp
+            }
+
         Column(
             modifier =
                 Modifier
@@ -153,277 +167,135 @@ internal fun DesktopPlayerBar(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = horizontalPadding, vertical = 6.dp),
+                horizontalArrangement =
+                    if (layoutTier == DesktopPlayerBarLayoutTier.EXPANDED) {
+                        Arrangement.Start
+                    } else {
+                        Arrangement.spacedBy(8.dp)
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    PlaybackTrackInfo(
-                        state = state,
-                        activeAccent = activeAccent,
-                        modifier =
-                            Modifier
-                                .widthIn(max = 240.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClick = onToggleDockedPane)
-                                .padding(4.dp),
-                    )
-                }
-
-                Row(
-                    modifier =
-                        Modifier
-                            .wrapContentWidth()
-                            .padding(horizontal = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = viewModel::toggleShuffle,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.Shuffle,
-                            contentDescription = stringResource(Res.string.a11y_shuffle),
-                            tint = if (state.shuffleEnabled) activeAccent else MeloColors.textMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = viewModel::playPrevious,
-                        enabled = state.hasPrevious,
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.SkipPrevious,
-                            contentDescription = stringResource(Res.string.a11y_previous),
-                            tint =
-                                if (state.hasPrevious) {
-                                    MeloColors.textPrimary
-                                } else {
-                                    MeloColors.textMuted.copy(
-                                        alpha = 0.4f,
-                                    )
-                                },
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    FilledIconButton(
-                        onClick = viewModel::togglePlayPause,
-                        colors =
-                            IconButtonDefaults.filledIconButtonColors(
-                                containerColor = activeAccent,
-                            ),
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        if (state.isBuffering) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp,
+                when (layoutTier) {
+                    DesktopPlayerBarLayoutTier.EXPANDED -> {
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            PlaybackTrackInfo(
+                                state = state,
+                                activeAccent = activeAccent,
+                                artworkSize = 52.dp,
+                                modifier =
+                                    Modifier
+                                        .widthIn(max = 240.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(onClick = onToggleDockedPane)
+                                        .padding(4.dp),
                             )
-                        } else {
-                            Icon(
-                                if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription =
-                                    stringResource(
-                                        if (state.isPlaying) Res.string.a11y_pause else Res.string.a11y_play,
-                                    ),
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp),
+                        }
+
+                        DesktopPlayerTransportControls(
+                            state = state,
+                            activeAccent = activeAccent,
+                            showSecondaryControls = true,
+                            itemSpacing = 8.dp,
+                            viewModel = viewModel,
+                            modifier = Modifier.wrapContentWidth().padding(horizontal = 6.dp),
+                        )
+
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            DesktopPlayerUtilityActions(
+                                activeAccent = activeAccent,
+                                viewModel = viewModel,
+                                allowExpandableVolumeSlider = true,
+                                showAudioOutput = true,
+                                showPanelShortcuts = true,
+                                itemSpacing = 8.dp,
+                                buttonSize = 34.dp,
+                                onToggleLyrics = onToggleLyrics,
+                                onToggleQueue = onToggleQueue,
+                                onOpenNowPlaying = onOpenNowPlaying,
                             )
                         }
                     }
-                    IconButton(
-                        onClick = viewModel::playNext,
-                        enabled = state.hasNext,
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.SkipNext,
-                            contentDescription = stringResource(Res.string.a11y_next),
-                            tint =
-                                if (state.hasNext) {
-                                    MeloColors.textPrimary
-                                } else {
-                                    MeloColors.textMuted.copy(
-                                        alpha = 0.4f,
-                                    )
-                                },
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = viewModel::toggleRepeat,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        val icon =
-                            when (state.repeatMode) {
-                                RepeatMode.ONE -> Icons.Default.RepeatOne
-                                else -> Icons.Default.Repeat
-                            }
-                        val tint =
-                            when (state.repeatMode) {
-                                RepeatMode.NONE -> MeloColors.textMuted
-                                else -> activeAccent
-                            }
-                        Icon(
-                            icon,
-                            contentDescription = stringResource(Res.string.a11y_repeat),
-                            tint = tint,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
 
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    val volume by viewModel.volume.collectAsState()
-                    val volumeIcon =
-                        when {
-                            volume <= 0.01f -> Icons.AutoMirrored.Filled.VolumeOff
-                            volume < 0.5f -> Icons.AutoMirrored.Filled.VolumeDown
-                            else -> Icons.AutoMirrored.Filled.VolumeUp
-                        }
-
-                    var isVolumeHovered by remember { mutableStateOf(false) }
-                    var isVolumeSliderActive by remember { mutableStateOf(false) }
-                    var collapseJob by remember { mutableStateOf<Job?>(null) }
-                    val scope = rememberCoroutineScope()
-                    val isVolumeExpanded = isVolumeHovered || isVolumeSliderActive
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
+                    DesktopPlayerBarLayoutTier.MEDIUM -> {
+                        PlaybackTrackInfo(
+                            state = state,
+                            activeAccent = activeAccent,
+                            artworkSize = 44.dp,
                             modifier =
                                 Modifier
-                                    .pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                when (event.type) {
-                                                    PointerEventType.Enter, PointerEventType.Move -> {
-                                                        collapseJob?.cancel()
-                                                        isVolumeHovered = true
-                                                    }
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onToggleDockedPane)
+                                    .padding(4.dp),
+                        )
 
-                                                    PointerEventType.Exit -> {
-                                                        collapseJob?.cancel()
-                                                        collapseJob =
-                                                            scope.launch {
-                                                                delay(200.milliseconds)
-                                                                isVolumeHovered = false
-                                                            }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    },
+                        DesktopPlayerTransportControls(
+                            state = state,
+                            activeAccent = activeAccent,
+                            showSecondaryControls = barWidth >= DesktopPlayerBarMediumFullTransportMinWidth,
+                            itemSpacing = 4.dp,
+                            viewModel = viewModel,
+                            modifier = Modifier.wrapContentWidth(),
+                        )
+
+                        DesktopPlayerUtilityActions(
+                            activeAccent = activeAccent,
+                            viewModel = viewModel,
+                            allowExpandableVolumeSlider = false,
+                            showAudioOutput = barWidth >= DesktopPlayerBarMediumAudioOutputMinWidth,
+                            showPanelShortcuts = true,
+                            itemSpacing = 2.dp,
+                            buttonSize = 32.dp,
+                            onToggleLyrics = onToggleLyrics,
+                            onToggleQueue = onToggleQueue,
+                            onOpenNowPlaying = onOpenNowPlaying,
+                            modifier = Modifier.wrapContentWidth(),
+                        )
+                    }
+
+                    DesktopPlayerBarLayoutTier.COMPACT -> {
+                        PlaybackTrackInfo(
+                            state = state,
+                            activeAccent = activeAccent,
+                            artworkSize = 40.dp,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onToggleDockedPane)
+                                    .padding(4.dp),
+                        )
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.wrapContentWidth(),
                         ) {
+                            DesktopPlayerTransportControls(
+                                state = state,
+                                activeAccent = activeAccent,
+                                showSecondaryControls = false,
+                                itemSpacing = 2.dp,
+                                viewModel = viewModel,
+                            )
                             IconButton(
-                                onClick = viewModel::toggleMute,
-                                modifier = Modifier.size(34.dp),
+                                onClick = onOpenNowPlaying,
+                                modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    imageVector = volumeIcon,
-                                    contentDescription =
-                                        stringResource(
-                                            if (volume <= 0.01f) Res.string.a11y_unmute else Res.string.a11y_mute,
-                                        ),
-                                    tint = if (volume <= 0.01f) MeloColors.textMuted else MeloColors.textPrimary,
-                                    modifier = Modifier.size(19.dp),
+                                    Icons.Default.OpenInFull,
+                                    contentDescription = stringResource(Res.string.a11y_expand_fullscreen),
+                                    tint = MeloColors.textMuted,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
-
-                            AnimatedVisibility(
-                                visible = isVolumeExpanded,
-                                enter =
-                                    fadeIn(tween(150)) +
-                                        expandHorizontally(
-                                            animationSpec = tween(200, easing = FastOutSlowInEasing),
-                                            expandFrom = Alignment.Start,
-                                        ),
-                                exit =
-                                    fadeOut(tween(150)) +
-                                        shrinkHorizontally(
-                                            animationSpec = tween(200, easing = FastOutSlowInEasing),
-                                            shrinkTowards = Alignment.Start,
-                                        ),
-                            ) {
-                                MeloSlider(
-                                    value = volume,
-                                    onValueChange = {
-                                        isVolumeSliderActive = true
-                                        viewModel.setVolume(it)
-                                    },
-                                    onValueChangeFinished = {
-                                        isVolumeSliderActive = false
-                                    },
-                                    valueRange = 0f..1f,
-                                    activeColor = activeAccent,
-                                    inactiveColor = MeloColors.borderStrong,
-                                    modifier =
-                                        Modifier
-                                            .width(82.dp)
-                                            .padding(start = 2.dp, end = 2.dp),
-                                )
-                            }
-                        }
-
-                        val audioOutputs by viewModel.availableAudioOutputs.collectAsState()
-                        val selectedAudioOutputId by viewModel.selectedAudioOutputId.collectAsState()
-                        if (audioOutputs.isNotEmpty()) {
-                            AudioOutputSelectorButton(
-                                devices = audioOutputs,
-                                selectedDeviceId = selectedAudioOutputId,
-                                activeAccent = activeAccent,
-                                onRefresh = viewModel::refreshAudioOutputs,
-                                onSelect = viewModel::selectAudioOutput,
-                                tint = MeloColors.textMuted,
-                                buttonSize = 34.dp,
-                                iconSize = 19.dp,
-                            )
-                        }
-
-                        IconButton(
-                            onClick = onToggleLyrics,
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.Mic,
-                                contentDescription = stringResource(Res.string.a11y_panel_lyrics),
-                                tint = MeloColors.textMuted,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = onToggleQueue,
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.QueueMusic,
-                                contentDescription = stringResource(Res.string.a11y_panel_queue),
-                                tint = MeloColors.textMuted,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = onOpenNowPlaying,
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.OpenInFull,
-                                contentDescription = stringResource(Res.string.a11y_expand_fullscreen),
-                                tint = MeloColors.textMuted,
-                                modifier = Modifier.size(19.dp),
-                            )
                         }
                     }
                 }
@@ -440,6 +312,272 @@ internal fun DesktopPlayerBar(
             lineCenterY = 10.5.dp,
             containerHeight = 21.dp,
         )
+    }
+}
+
+@Composable
+private fun DesktopPlayerTransportControls(
+    state: PlayerUiState,
+    activeAccent: Color,
+    showSecondaryControls: Boolean,
+    itemSpacing: Dp,
+    viewModel: PlayerViewModel,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showSecondaryControls) {
+            IconButton(onClick = viewModel::toggleShuffle, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    Icons.Default.Shuffle,
+                    contentDescription = stringResource(Res.string.a11y_shuffle),
+                    tint = if (state.shuffleEnabled) activeAccent else MeloColors.textMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        IconButton(
+            onClick = viewModel::playPrevious,
+            enabled = state.hasPrevious,
+            modifier = Modifier.size(34.dp),
+        ) {
+            Icon(
+                Icons.Default.SkipPrevious,
+                contentDescription = stringResource(Res.string.a11y_previous),
+                tint = if (state.hasPrevious) MeloColors.textPrimary else MeloColors.textMuted.copy(alpha = 0.4f),
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        DesktopTransportPlayPauseButton(
+            isPlaying = state.isPlaying,
+            isBuffering = state.isBuffering,
+            activeAccent = activeAccent,
+            onClick = viewModel::togglePlayPause,
+        )
+        IconButton(
+            onClick = viewModel::playNext,
+            enabled = state.hasNext,
+            modifier = Modifier.size(34.dp),
+        ) {
+            Icon(
+                Icons.Default.SkipNext,
+                contentDescription = stringResource(Res.string.a11y_next),
+                tint = if (state.hasNext) MeloColors.textPrimary else MeloColors.textMuted.copy(alpha = 0.4f),
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        if (showSecondaryControls) {
+            IconButton(onClick = viewModel::toggleRepeat, modifier = Modifier.size(32.dp)) {
+                val icon = if (state.repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
+                val tint = if (state.repeatMode == RepeatMode.NONE) MeloColors.textMuted else activeAccent
+                Icon(
+                    icon,
+                    contentDescription = stringResource(Res.string.a11y_repeat),
+                    tint = tint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopTransportPlayPauseButton(
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    activeAccent: Color,
+    onClick: () -> Unit,
+) {
+    FilledIconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = activeAccent),
+        modifier = Modifier.size(38.dp),
+    ) {
+        if (isBuffering) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                color = Color.White,
+                strokeWidth = 2.dp,
+            )
+        } else {
+            Icon(
+                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription =
+                    stringResource(if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play),
+                tint = Color.White,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun DesktopPlayerUtilityActions(
+    activeAccent: Color,
+    viewModel: PlayerViewModel,
+    allowExpandableVolumeSlider: Boolean,
+    showAudioOutput: Boolean,
+    showPanelShortcuts: Boolean,
+    itemSpacing: Dp,
+    buttonSize: Dp,
+    onToggleLyrics: () -> Unit,
+    onToggleQueue: () -> Unit,
+    onOpenNowPlaying: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DesktopPlayerVolumeControl(
+            activeAccent = activeAccent,
+            viewModel = viewModel,
+            allowExpandableSlider = allowExpandableVolumeSlider,
+            buttonSize = buttonSize,
+        )
+
+        if (showAudioOutput) {
+            val audioOutputs by viewModel.availableAudioOutputs.collectAsState()
+            val selectedAudioOutputId by viewModel.selectedAudioOutputId.collectAsState()
+            if (audioOutputs.isNotEmpty()) {
+                AudioOutputSelectorButton(
+                    devices = audioOutputs,
+                    selectedDeviceId = selectedAudioOutputId,
+                    activeAccent = activeAccent,
+                    onRefresh = viewModel::refreshAudioOutputs,
+                    onSelect = viewModel::selectAudioOutput,
+                    tint = MeloColors.textMuted,
+                    buttonSize = buttonSize,
+                    iconSize = 19.dp,
+                )
+            }
+        }
+
+        if (showPanelShortcuts) {
+            IconButton(onClick = onToggleLyrics, modifier = Modifier.size(buttonSize)) {
+                Icon(
+                    Icons.Outlined.Mic,
+                    contentDescription = stringResource(Res.string.a11y_panel_lyrics),
+                    tint = MeloColors.textMuted,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            IconButton(onClick = onToggleQueue, modifier = Modifier.size(buttonSize)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.QueueMusic,
+                    contentDescription = stringResource(Res.string.a11y_panel_queue),
+                    tint = MeloColors.textMuted,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+        IconButton(onClick = onOpenNowPlaying, modifier = Modifier.size(buttonSize)) {
+            Icon(
+                Icons.Default.OpenInFull,
+                contentDescription = stringResource(Res.string.a11y_expand_fullscreen),
+                tint = MeloColors.textMuted,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+    }
+}
+
+@Suppress("LongMethod")
+@Composable
+private fun DesktopPlayerVolumeControl(
+    activeAccent: Color,
+    viewModel: PlayerViewModel,
+    allowExpandableSlider: Boolean,
+    buttonSize: Dp,
+) {
+    val volume by viewModel.volume.collectAsState()
+    val volumeIcon =
+        when {
+            volume <= 0.01f -> Icons.AutoMirrored.Filled.VolumeOff
+            volume < 0.5f -> Icons.AutoMirrored.Filled.VolumeDown
+            else -> Icons.AutoMirrored.Filled.VolumeUp
+        }
+    var isVolumeHovered by remember { mutableStateOf(false) }
+    var isVolumeSliderActive by remember { mutableStateOf(false) }
+    var collapseJob by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    val isVolumeExpanded = allowExpandableSlider && (isVolumeHovered || isVolumeSliderActive)
+
+    Row(
+        modifier =
+            if (allowExpandableSlider) {
+                Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            when (event.type) {
+                                PointerEventType.Enter, PointerEventType.Move -> {
+                                    collapseJob?.cancel()
+                                    isVolumeHovered = true
+                                }
+
+                                PointerEventType.Exit -> {
+                                    collapseJob?.cancel()
+                                    collapseJob =
+                                        scope.launch {
+                                            delay(200.milliseconds)
+                                            isVolumeHovered = false
+                                        }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Modifier
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = viewModel::toggleMute, modifier = Modifier.size(buttonSize)) {
+            Icon(
+                imageVector = volumeIcon,
+                contentDescription =
+                    stringResource(if (volume <= 0.01f) Res.string.a11y_unmute else Res.string.a11y_mute),
+                tint = if (volume <= 0.01f) MeloColors.textMuted else MeloColors.textPrimary,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+
+        if (allowExpandableSlider) {
+            AnimatedVisibility(
+                visible = isVolumeExpanded,
+                enter =
+                    fadeIn(tween(150)) +
+                        expandHorizontally(
+                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                            expandFrom = Alignment.Start,
+                        ),
+                exit =
+                    fadeOut(tween(150)) +
+                        shrinkHorizontally(
+                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                            shrinkTowards = Alignment.Start,
+                        ),
+            ) {
+                MeloSlider(
+                    value = volume,
+                    onValueChange = {
+                        isVolumeSliderActive = true
+                        viewModel.setVolume(it)
+                    },
+                    onValueChangeFinished = { isVolumeSliderActive = false },
+                    valueRange = 0f..1f,
+                    activeColor = activeAccent,
+                    inactiveColor = MeloColors.borderStrong,
+                    modifier = Modifier.width(82.dp).padding(start = 2.dp, end = 2.dp),
+                )
+            }
+        }
     }
 }
 
@@ -779,12 +917,13 @@ private fun PlaybackTrackInfo(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MeloAsyncImage(
             url = state.albumArt,
             contentDescription = state.title,
+            modifier = Modifier.requiredSize(artworkSize),
             size = artworkSize,
             shape = artworkShape,
         )
