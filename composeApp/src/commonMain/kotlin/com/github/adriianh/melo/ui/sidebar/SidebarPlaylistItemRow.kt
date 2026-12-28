@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -109,6 +112,7 @@ import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
 import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
+import com.github.adriianh.melo.ui.components.drag.clipBoundsToViewport
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistIconGlyph
 import com.github.adriianh.melo.ui.playlist.editor.resolvePlaylistAccentColor
 import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
@@ -132,6 +136,8 @@ internal fun SidebarPlaylistCover(
     cornerRadius: Dp,
     isPlaying: Boolean = false,
     showPlayingRing: Boolean = false,
+    showReadOnlyOverlay: Boolean = false,
+    emphasizeReadOnly: Boolean = false,
 ) {
     val meloColors = LocalMeloColors.current
     val defaultAccent = MaterialTheme.colorScheme.primary
@@ -207,6 +213,28 @@ internal fun SidebarPlaylistCover(
                     modifier = Modifier.size(size * 0.52f),
                 )
         }
+
+        if (showReadOnlyOverlay) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = if (emphasizeReadOnly) 0.62f else 0.45f)),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint =
+                        if (emphasizeReadOnly) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            Color.White.copy(alpha = 0.9f)
+                        },
+                    modifier = Modifier.size(size * 0.48f),
+                )
+            }
+        }
     }
 }
 
@@ -226,6 +254,7 @@ internal fun SidebarPlaylistItemRow(
     modifier: Modifier = Modifier,
     compactVertical: Boolean = false,
     dragHandleModifier: Modifier? = null,
+    viewportBounds: Rect? = null,
 ) {
     val meloColors = LocalMeloColors.current
     val defaultAccent = MaterialTheme.colorScheme.primary
@@ -256,10 +285,31 @@ internal fun SidebarPlaylistItemRow(
     val isBatchMode = batchSelection?.isSelectionMode == true
     val isBatchSelected = !entry.isLikedMusic && batchSelection?.isSelected(entry.id) == true
     val acceptsDrop = entry.isLocal || entry.isLikedMusic || entry.isEditable
+    val isDragging = dragController?.state?.isDragging == true
     val isDropHovered = dragController?.state?.hoveredTargetId == entry.id
+    val isEditableDropHovered = isDropHovered && acceptsDrop
+    val isReadOnlyDropHovered = isDropHovered && !acceptsDrop
+    val isReadOnlyDuringDrag = isDragging && !acceptsDrop
+    val readOnlyColor = MaterialTheme.colorScheme.error
+    val targetOwner = remember { Any() }
+    var rawBounds by remember { mutableStateOf<Rect?>(null) }
+
+    LaunchedEffect(dragController, entry.id, entry.title, acceptsDrop, rawBounds, viewportBounds) {
+        val bounds = rawBounds ?: return@LaunchedEffect
+        dragController?.registerTarget(
+            target =
+                TrackDropTarget(
+                    id = entry.id,
+                    title = entry.title,
+                    boundsInRoot = clipBoundsToViewport(bounds, viewportBounds),
+                    acceptsDrop = acceptsDrop,
+                ),
+            ownerToken = targetOwner,
+        )
+    }
 
     DisposableEffect(dragController, entry.id) {
-        onDispose { dragController?.unregisterTarget(entry.id) }
+        onDispose { dragController?.unregisterTarget(entry.id, targetOwner) }
     }
 
     Box(modifier = modifier.fillMaxWidth()) {
@@ -271,29 +321,30 @@ internal fun SidebarPlaylistItemRow(
                     Modifier
                         .fillMaxWidth()
                         .height(rowHeight)
-                        .onGloballyPositioned { coords ->
-                            dragController?.registerTarget(
-                                TrackDropTarget(
-                                    id = entry.id,
-                                    title = entry.title,
-                                    boundsInRoot = coords.boundsInRoot(),
-                                    acceptsDrop = acceptsDrop,
-                                ),
-                            )
+                        .alpha(
+                            when {
+                                isReadOnlyDropHovered -> 0.9f
+                                isReadOnlyDuringDrag -> 0.55f
+                                else -> 1f
+                            },
+                        ).onGloballyPositioned { coords ->
+                            rawBounds = coords.boundsInRoot()
                         }.clip(SidebarPlaylistRowShape)
                         .background(
                             when {
-                                isDropHovered -> itemAccent.copy(alpha = 0.22f)
+                                isEditableDropHovered -> itemAccent.copy(alpha = 0.22f)
+                                isReadOnlyDropHovered -> readOnlyColor.copy(alpha = 0.12f)
                                 isBatchSelected -> defaultAccent.copy(alpha = 0.18f)
                                 isPlaying -> itemAccent.copy(alpha = 0.12f)
                                 isHovered || menuOpen -> meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
                                 else -> Color.Transparent
                             },
                         ).then(
-                            if (isDropHovered) {
-                                Modifier.border(1.5.dp, itemAccent, SidebarPlaylistRowShape)
-                            } else {
-                                Modifier
+                            when {
+                                isEditableDropHovered -> Modifier.border(1.5.dp, itemAccent, SidebarPlaylistRowShape)
+                                isReadOnlyDropHovered ->
+                                    Modifier.border(1.dp, readOnlyColor.copy(alpha = 0.55f), SidebarPlaylistRowShape)
+                                else -> Modifier
                             },
                         ).sidebarFocusRing(isFocused, itemAccent, SidebarPlaylistRowShape)
                         .hoverable(interactionSource)
@@ -353,6 +404,8 @@ internal fun SidebarPlaylistItemRow(
                     size = coverSize,
                     cornerRadius = 6.dp,
                     isPlaying = isPlaying,
+                    showReadOnlyOverlay = isReadOnlyDuringDrag,
+                    emphasizeReadOnly = isReadOnlyDropHovered,
                 )
 
                 Text(

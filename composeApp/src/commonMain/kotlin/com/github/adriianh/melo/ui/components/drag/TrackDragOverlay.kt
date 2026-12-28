@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,10 +40,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.selection_count
+import com.github.adriianh.melo.resources.sidebar_drop_read_only
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 private val GhostCardShape = RoundedCornerShape(12.dp)
@@ -58,17 +61,17 @@ internal fun TrackDragGhostOverlay(
     val track = payload.primaryTrack ?: return
     val meloColors = LocalMeloColors.current
     val accent = MaterialTheme.colorScheme.primary
+    val readOnlyColor = MaterialTheme.colorScheme.error
     val density = LocalDensity.current
     val cursorOffsetPx = with(density) { 14.dp.roundToPx() }
     val surfaceColor = if (meloColors.isDark) meloColors.menuPopupSurface else meloColors.surface1
     val borderColor =
-        if (dragState.hoveredTargetId != null) {
-            accent
-        } else if (meloColors.isDark) {
-            meloColors.menuPopupBorder
-        } else {
-            meloColors.borderStrong
-        }
+        resolveGhostBorderColor(
+            dragState = dragState,
+            accent = accent,
+            readOnlyColor = readOnlyColor,
+            defaultBorder = if (meloColors.isDark) meloColors.menuPopupBorder else meloColors.borderStrong,
+        )
 
     Box(modifier = modifier.fillMaxSize()) {
         Surface(
@@ -168,32 +171,61 @@ internal fun TrackDragGhostOverlay(
                 }
 
                 dragState.hoveredTargetTitle?.let { targetTitle ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier =
-                            Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(accent.copy(alpha = 0.16f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            text = targetTitle,
-                            style = MeloType.labelSmall.copy(fontSize = 11.5.sp),
-                            fontWeight = FontWeight.SemiBold,
-                            color = accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    DragTargetStatusPill(
+                        targetTitle = targetTitle,
+                        acceptsDrop = dragState.hoveredTargetAcceptsDrop,
+                        accent = accent,
+                        readOnlyColor = readOnlyColor,
+                    )
                 }
             }
         }
+    }
+}
+
+private fun resolveGhostBorderColor(
+    dragState: TrackDragState,
+    accent: Color,
+    readOnlyColor: Color,
+    defaultBorder: Color,
+): Color =
+    when {
+        dragState.hoveredTargetId != null && dragState.hoveredTargetAcceptsDrop -> accent
+        dragState.hoveredTargetId != null -> readOnlyColor.copy(alpha = 0.65f)
+        else -> defaultBorder
+    }
+
+@Composable
+private fun DragTargetStatusPill(
+    targetTitle: String,
+    acceptsDrop: Boolean,
+    accent: Color,
+    readOnlyColor: Color,
+) {
+    val pillColor = if (acceptsDrop) accent else readOnlyColor
+    val pillLabel = if (acceptsDrop) targetTitle else stringResource(Res.string.sidebar_drop_read_only)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(pillColor.copy(alpha = 0.16f))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Icon(
+            imageVector = if (acceptsDrop) Icons.Default.Add else Icons.Default.Lock,
+            contentDescription = null,
+            tint = pillColor,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = pillLabel,
+            style = MeloType.labelSmall.copy(fontSize = 11.5.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = pillColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -84,6 +85,7 @@ fun MeloSwipeableItem(
     val haptic = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val coroutineScope = rememberCoroutineScope()
+    val swipeEnabled = isSwipeGestureEnabled(enabled)
 
     val effectiveTrailing = trailingActions.take(MAX_TRAILING_ACTIONS)
     val maxLeadingPx = with(density) { LeadingMaxDrag.toPx() }
@@ -125,7 +127,7 @@ fun MeloSwipeableItem(
                             )
                     }
                 }.swipeItemGestures(
-                    enabled = enabled,
+                    enabled = swipeEnabled,
                     isRtl = isRtl,
                     maxRevealPx = maxRevealPx,
                     trailingCommitPx = if (effectiveTrailing.isEmpty()) 0f else trailingCommitPx,
@@ -161,6 +163,12 @@ fun MeloSwipeableItem(
             content = content,
         )
     }
+}
+
+@Composable
+private fun isSwipeGestureEnabled(enabled: Boolean): Boolean {
+    val isExternalDragActive = LocalTrackDragController.current?.state?.isDragging == true
+    return enabled && !isExternalDragActive
 }
 
 @Composable

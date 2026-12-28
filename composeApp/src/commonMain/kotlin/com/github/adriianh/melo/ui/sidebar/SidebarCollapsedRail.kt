@@ -11,6 +11,7 @@ package com.github.adriianh.melo.ui.sidebar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -36,16 +37,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -71,8 +75,10 @@ import com.github.adriianh.melo.resources.sidebar_playlist_playing_a11y
 import com.github.adriianh.melo.resources.sidebar_playlists_landmark
 import com.github.adriianh.melo.resources.sidebar_search_tooltip
 import com.github.adriianh.melo.resources.sidebar_state_collapsed
+import com.github.adriianh.melo.ui.components.drag.BindTrackDragScrollZone
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
+import com.github.adriianh.melo.ui.components.drag.clipBoundsToViewport
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.commandPaletteShortcutLabel
@@ -197,6 +203,17 @@ internal fun SidebarCollapsedRail(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = metrics.sectionDividerPadding),
             )
 
+            val railScrollState = rememberScrollState()
+            var railViewportBounds by remember { mutableStateOf<Rect?>(null) }
+
+            BindTrackDragScrollZone(
+                zoneId = "sidebar_playlists_collapsed",
+                viewportBounds = railViewportBounds,
+                canScrollBackward = { railScrollState.canScrollBackward },
+                canScrollForward = { railScrollState.canScrollForward },
+                onScrollBy = { deltaPx -> railScrollState.scrollBy(deltaPx) },
+            )
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(metrics.itemGap),
@@ -204,7 +221,8 @@ internal fun SidebarCollapsedRail(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .onGloballyPositioned { railViewportBounds = it.boundsInRoot() }
+                        .verticalScroll(railScrollState)
                         .semantics { contentDescription = playlistsLandmark },
             ) {
                 RailDashedAddButton(
@@ -218,6 +236,7 @@ internal fun SidebarCollapsedRail(
                         isPlaying = isPlaybackActive && activePlaylistId == entry.id,
                         itemSize = metrics.itemSize,
                         coverSize = metrics.coverSize,
+                        viewportBounds = railViewportBounds,
                         onClick = { onOpenEntry(entry) },
                     )
                 }
@@ -377,27 +396,97 @@ private fun RailDashedAddButton(
     }
 }
 
+private data class RailDropVisualState(
+    val acceptsDrop: Boolean,
+    val isEditableHovered: Boolean,
+    val isReadOnlyHovered: Boolean,
+    val isReadOnlyDuringDrag: Boolean,
+    val alpha: Float,
+)
+
+private fun resolveRailDropVisualState(
+    entry: SidebarPlaylistEntry,
+    isDragging: Boolean,
+    hoveredTargetId: String?,
+): RailDropVisualState {
+    val acceptsDrop = entry.isLocal || entry.isLikedMusic || entry.isEditable
+    val isDropHovered = hoveredTargetId == entry.id
+    val isReadOnlyHovered = isDropHovered && !acceptsDrop
+    val isReadOnlyDuringDrag = isDragging && !acceptsDrop
+    val alpha =
+        when {
+            isReadOnlyHovered -> 0.9f
+            isReadOnlyDuringDrag -> 0.55f
+            else -> 1f
+        }
+    return RailDropVisualState(
+        acceptsDrop = acceptsDrop,
+        isEditableHovered = isDropHovered && acceptsDrop,
+        isReadOnlyHovered = isReadOnlyHovered,
+        isReadOnlyDuringDrag = isReadOnlyDuringDrag,
+        alpha = alpha,
+    )
+}
+
 @Composable
 private fun RailPlaylistItem(
     entry: SidebarPlaylistEntry,
     isPlaying: Boolean,
     itemSize: Dp = SidebarRailItemSize,
     coverSize: Dp = SidebarPlaylistCoverRailSize,
+    viewportBounds: Rect? = null,
     onClick: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val readOnlyColor = MaterialTheme.colorScheme.error
     val meloColors = LocalMeloColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
     val playingLabel = stringResource(Res.string.sidebar_playlist_playing_a11y)
     val dragController = LocalTrackDragController.current
-    val acceptsDrop = entry.isLocal || entry.isLikedMusic || entry.isEditable
-    val isDropHovered = dragController?.state?.hoveredTargetId == entry.id
+    val dragState = dragController?.state
+    val dropVisuals =
+        resolveRailDropVisualState(
+            entry = entry,
+            isDragging = dragState?.isDragging == true,
+            hoveredTargetId = dragState?.hoveredTargetId,
+        )
+    val targetOwner = remember { Any() }
+    var rawBounds by remember { mutableStateOf<Rect?>(null) }
+
+    LaunchedEffect(dragController, entry.id, entry.title, dropVisuals.acceptsDrop, rawBounds, viewportBounds) {
+        val bounds = rawBounds ?: return@LaunchedEffect
+        dragController?.registerTarget(
+            target =
+                TrackDropTarget(
+                    id = entry.id,
+                    title = entry.title,
+                    boundsInRoot = clipBoundsToViewport(bounds, viewportBounds),
+                    acceptsDrop = dropVisuals.acceptsDrop,
+                ),
+            ownerToken = targetOwner,
+        )
+    }
 
     DisposableEffect(dragController, entry.id) {
-        onDispose { dragController?.unregisterTarget(entry.id) }
+        onDispose { dragController?.unregisterTarget(entry.id, targetOwner) }
     }
+
+    val containerBg =
+        when {
+            dropVisuals.isEditableHovered -> accent.copy(alpha = 0.22f)
+            dropVisuals.isReadOnlyHovered -> readOnlyColor.copy(alpha = 0.14f)
+            isHovered -> meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
+            else -> Color.Transparent
+        }
+    val borderMod =
+        when {
+            dropVisuals.isEditableHovered -> Modifier.border(2.dp, accent, SidebarNavItemShape)
+            dropVisuals.isReadOnlyHovered ->
+                Modifier.border(1.5.dp, readOnlyColor.copy(alpha = 0.6f), SidebarNavItemShape)
+            else -> Modifier
+        }
 
     SidebarTooltip(text = entry.title, anchor = TooltipAnchorPosition.End) {
         Box(
@@ -405,29 +494,13 @@ private fun RailPlaylistItem(
             modifier =
                 Modifier
                     .size(itemSize)
+                    .alpha(dropVisuals.alpha)
                     .onGloballyPositioned { coords ->
-                        dragController?.registerTarget(
-                            TrackDropTarget(
-                                id = entry.id,
-                                title = entry.title,
-                                boundsInRoot = coords.boundsInRoot(),
-                                acceptsDrop = acceptsDrop,
-                            ),
-                        )
+                        rawBounds = coords.boundsInRoot()
                     }.clip(SidebarNavItemShape)
-                    .background(
-                        when {
-                            isDropHovered -> accent.copy(alpha = 0.22f)
-                            isHovered -> meloColors.textPrimary.copy(alpha = SIDEBAR_HOVER_BG_ALPHA)
-                            else -> Color.Transparent
-                        },
-                    ).then(
-                        if (isDropHovered) {
-                            Modifier.border(2.dp, accent, SidebarNavItemShape)
-                        } else {
-                            Modifier
-                        },
-                    ).sidebarFocusRing(isFocused, accent)
+                    .background(containerBg)
+                    .then(borderMod)
+                    .sidebarFocusRing(isFocused, accent)
                     .hoverable(interactionSource)
                     .semantics {
                         contentDescription = entry.title
@@ -444,6 +517,8 @@ private fun RailPlaylistItem(
                 cornerRadius = 8.dp,
                 isPlaying = isPlaying,
                 showPlayingRing = true,
+                showReadOnlyOverlay = dropVisuals.isReadOnlyDuringDrag,
+                emphasizeReadOnly = dropVisuals.isReadOnlyHovered,
             )
         }
     }
