@@ -17,11 +17,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,9 +95,49 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private val DockCornerRadius = 24.dp
 private val DockDefaultWidth = 348.dp
+private val DockCompactHeightThreshold = 560.dp
+private val DockArtworkMinSize = 88.dp
+private val DockOverlayMinContentHeight = 112.dp
+private val DockCompactMinContentHeight = 200.dp
+private val DockStandardMinContentHeight = 220.dp
+private val DockCompactChromeReservedHeight = 152.dp
+private val DockStandardChromeReservedHeight = 166.dp
 private val DockSecondaryText = Color.White.copy(alpha = 0.70f)
 private val DockDarkSurfaceTop = Color(0xFF141720)
 private val DockDarkSurfaceBottom = Color(0xFF0A0C11)
+
+internal val LocalDockedPaneOverlayMode = compositionLocalOf { false }
+
+internal data class DockedPaneVerticalMetrics(
+    val isCompactHeight: Boolean,
+    val contentSpacing: Dp,
+    val artworkSize: Dp,
+    val artworkToTitleGap: Dp,
+)
+
+internal fun resolveDockedPaneVerticalMetrics(
+    innerWidth: Dp,
+    innerHeight: Dp,
+    isOverlay: Boolean = false,
+): DockedPaneVerticalMetrics {
+    val isCompactHeight = isOverlay || innerHeight < DockCompactHeightThreshold
+    val chromeReserved =
+        if (isCompactHeight) DockCompactChromeReservedHeight else DockStandardChromeReservedHeight
+    val minContentHeight =
+        when {
+            isOverlay -> DockOverlayMinContentHeight
+            isCompactHeight -> DockCompactMinContentHeight
+            else -> DockStandardMinContentHeight
+        }
+    val maxArtworkByHeight = (innerHeight - chromeReserved - minContentHeight).coerceAtLeast(DockArtworkMinSize)
+    val maxArtworkByWidth = innerWidth.coerceAtLeast(DockArtworkMinSize)
+    return DockedPaneVerticalMetrics(
+        isCompactHeight = isCompactHeight,
+        contentSpacing = if (isCompactHeight) 8.dp else 10.dp,
+        artworkSize = minOf(maxArtworkByWidth, maxArtworkByHeight),
+        artworkToTitleGap = if (isCompactHeight) 8.dp else 12.dp,
+    )
+}
 
 private fun Settings.resolveDockGlowFactor(): Float {
     if (!nowPlayingBlur) return 0f
@@ -115,7 +157,10 @@ private fun Modifier.dockAtmosphericSurface(
     fallbackBorder: Color,
     glowFactor: Float,
     isLyricsTab: Boolean,
+    isOverlay: Boolean = false,
 ): Modifier {
+    val surfaceTopAlpha = if (isOverlay) 0.96f else 0.90f
+    val surfaceBottomAlpha = if (isOverlay) 0.98f else 0.94f
     val surfaceBrush =
         if (reduceTransparency) {
             SolidColor(fallbackSurface)
@@ -123,8 +168,8 @@ private fun Modifier.dockAtmosphericSurface(
             Brush.verticalGradient(
                 colors =
                     listOf(
-                        DockDarkSurfaceTop.copy(alpha = 0.90f),
-                        DockDarkSurfaceBottom.copy(alpha = 0.94f),
+                        DockDarkSurfaceTop.copy(alpha = surfaceTopAlpha),
+                        DockDarkSurfaceBottom.copy(alpha = surfaceBottomAlpha),
                     ),
             )
         }
@@ -238,6 +283,7 @@ fun DesktopNowPlayingDockedPane(
 
     val glowFactor = settings.resolveDockGlowFactor()
     val artworkCornerRadius = settings.resolvedArtworkCornerRadiusDp().coerceIn(4, 24).dp
+    val isOverlay = LocalDockedPaneOverlayMode.current
 
     DesktopNowPlayingDockedPaneContent(
         state = state,
@@ -259,7 +305,7 @@ fun DesktopNowPlayingDockedPane(
                 state = state,
                 activeAccent = accent,
                 queueViewModel = queueViewModel,
-                expandQueueByDefault = settings.dockExpandQueueByDefault,
+                expandQueueByDefault = !isOverlay && settings.dockExpandQueueByDefault,
                 showSuggestions = settings.dockShowSuggestions,
                 onRemoveFromQueue = { track ->
                     interaction.showRemovedFromQueueSnackbar(track, accent)
@@ -343,13 +389,23 @@ fun DesktopNowPlayingDockedPaneContent(
     )
     val dockShape = RoundedCornerShape(DockCornerRadius)
     val reduceTransparency = MeloColors.reduceTransparency
-
-    Box(
-        modifier =
+    val isOverlay = LocalDockedPaneOverlayMode.current
+    val outerModifier =
+        if (isOverlay) {
+            modifier
+                .width(dockWidth)
+                .fillMaxHeight()
+                .shadow(16.dp, dockShape)
+        } else {
             modifier
                 .width(dockWidth)
                 .fillMaxHeight()
                 .padding(top = 12.dp, bottom = 12.dp, end = 12.dp)
+        }
+
+    Box(
+        modifier =
+            outerModifier
                 .dockAtmosphericSurface(
                     shape = dockShape,
                     accent = animatedAccent,
@@ -358,67 +414,79 @@ fun DesktopNowPlayingDockedPaneContent(
                     fallbackBorder = MeloColors.border,
                     glowFactor = glowFactor,
                     isLyricsTab = selectedSection == PanelSection.LYRICS,
+                    isOverlay = isOverlay,
                 ),
     ) {
-        Column(
+        BoxWithConstraints(
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
+                    .fillMaxSize()
                     .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            DockedPaneHeader(
-                onExpandToFullscreen = onExpandToFullscreen,
-                onClose = onClose,
-            )
+            val verticalMetrics =
+                resolveDockedPaneVerticalMetrics(
+                    innerWidth = maxWidth,
+                    innerHeight = maxHeight,
+                    isOverlay = isOverlay,
+                )
 
-            val headerState =
-                when {
-                    selectedSection == PanelSection.QUEUE -> DockHeaderDisplayState.EXPANDED
-                    collapsedArtworkMode == DockedCollapsedArtworkMode.HIDDEN -> DockHeaderDisplayState.HIDDEN
-                    else -> DockHeaderDisplayState.COMPACT
-                }
-            DockedPaneNowPlayingBlock(
-                state = state,
-                artistId = artistDetails?.id,
-                activeAccent = activeAccent,
-                displayState = headerState,
-                glowFactor = glowFactor,
-                artworkCornerRadius = artworkCornerRadius,
-                reducedMotion = reducedMotion,
-                onExpandToFullscreen = onExpandToFullscreen,
-                onArtistClick = onArtistClick,
-                onToggleFavorite = onToggleFavorite,
-            )
-
-            val queueLabel = stringResource(Res.string.player_tab_queue)
-            val lyricsLabel = stringResource(Res.string.player_tab_lyrics)
-            val artistLabel = stringResource(Res.string.player_tab_artist)
-
-            SegmentedControl(
-                options = PanelSection.entries,
-                selected = selectedSection,
-                onSelect = onSectionChange,
-                label = {
-                    when (it) {
-                        PanelSection.QUEUE -> queueLabel
-                        PanelSection.LYRICS -> lyricsLabel
-                        PanelSection.ARTIST -> artistLabel
-                    }
-                },
-            )
-
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(verticalMetrics.contentSpacing),
             ) {
-                when (selectedSection) {
-                    PanelSection.QUEUE -> queueContent(activeAccent)
-                    PanelSection.LYRICS -> lyricsContent(activeAccent)
-                    PanelSection.ARTIST -> artistContent(activeAccent)
+                DockedPaneHeader(
+                    onExpandToFullscreen = onExpandToFullscreen,
+                    onClose = onClose,
+                )
+
+                val headerState =
+                    when {
+                        selectedSection == PanelSection.QUEUE -> DockHeaderDisplayState.EXPANDED
+                        collapsedArtworkMode == DockedCollapsedArtworkMode.HIDDEN -> DockHeaderDisplayState.HIDDEN
+                        else -> DockHeaderDisplayState.COMPACT
+                    }
+                DockedPaneNowPlayingBlock(
+                    state = state,
+                    artistId = artistDetails?.id,
+                    activeAccent = activeAccent,
+                    displayState = headerState,
+                    glowFactor = glowFactor,
+                    artworkCornerRadius = artworkCornerRadius,
+                    verticalMetrics = verticalMetrics,
+                    reducedMotion = reducedMotion,
+                    onExpandToFullscreen = onExpandToFullscreen,
+                    onArtistClick = onArtistClick,
+                    onToggleFavorite = onToggleFavorite,
+                )
+
+                val queueLabel = stringResource(Res.string.player_tab_queue)
+                val lyricsLabel = stringResource(Res.string.player_tab_lyrics)
+                val artistLabel = stringResource(Res.string.player_tab_artist)
+
+                SegmentedControl(
+                    options = PanelSection.entries,
+                    selected = selectedSection,
+                    onSelect = onSectionChange,
+                    label = {
+                        when (it) {
+                            PanelSection.QUEUE -> queueLabel
+                            PanelSection.LYRICS -> lyricsLabel
+                            PanelSection.ARTIST -> artistLabel
+                        }
+                    },
+                )
+
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                ) {
+                    when (selectedSection) {
+                        PanelSection.QUEUE -> queueContent(activeAccent)
+                        PanelSection.LYRICS -> lyricsContent(activeAccent)
+                        PanelSection.ARTIST -> artistContent(activeAccent)
+                    }
                 }
             }
         }
@@ -478,6 +546,7 @@ private fun DockedPaneNowPlayingBlock(
     displayState: DockHeaderDisplayState,
     glowFactor: Float,
     artworkCornerRadius: Dp,
+    verticalMetrics: DockedPaneVerticalMetrics,
     reducedMotion: Boolean,
     onExpandToFullscreen: () -> Unit,
     onArtistClick: (String) -> Unit,
@@ -504,6 +573,7 @@ private fun DockedPaneNowPlayingBlock(
                     activeAccent = activeAccent,
                     glowFactor = glowFactor,
                     artworkCornerRadius = artworkCornerRadius,
+                    verticalMetrics = verticalMetrics,
                     onExpandToFullscreen = onExpandToFullscreen,
                     onArtistClick = onArtistClick,
                     onToggleFavorite = onToggleFavorite,
@@ -531,6 +601,7 @@ private fun DockedExpandedTrackHeader(
     activeAccent: Color,
     glowFactor: Float,
     artworkCornerRadius: Dp,
+    verticalMetrics: DockedPaneVerticalMetrics,
     onExpandToFullscreen: () -> Unit,
     onArtistClick: (String) -> Unit,
     onToggleFavorite: () -> Unit,
@@ -571,8 +642,7 @@ private fun DockedExpandedTrackHeader(
                 contentDescription = stringResource(Res.string.a11y_expand_player),
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
+                        .size(verticalMetrics.artworkSize)
                         .shadow(
                             elevation = 14.dp,
                             shape = artworkShape,
@@ -584,7 +654,7 @@ private fun DockedExpandedTrackHeader(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(verticalMetrics.artworkToTitleGap))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -594,7 +664,11 @@ private fun DockedExpandedTrackHeader(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = state.title,
-                    style = MeloType.titleMedium.copy(fontSize = 20.sp, lineHeight = 24.sp),
+                    style =
+                        MeloType.titleMedium.copy(
+                            fontSize = if (verticalMetrics.isCompactHeight) 18.sp else 20.sp,
+                            lineHeight = if (verticalMetrics.isCompactHeight) 22.sp else 24.sp,
+                        ),
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     maxLines = 1,

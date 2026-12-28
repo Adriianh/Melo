@@ -224,11 +224,15 @@ internal fun SidebarPlaylistItemRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    compactVertical: Boolean = false,
     dragHandleModifier: Modifier? = null,
 ) {
     val meloColors = LocalMeloColors.current
     val defaultAccent = MaterialTheme.colorScheme.primary
     val itemAccent = resolvePlaylistAccentColor(entry.accent, defaultAccent)
+    val rowHeight = if (compactVertical) SidebarCompactNavItemHeight else SidebarNavItemHeight
+    val coverSize =
+        if (compactVertical) SidebarCompactPlaylistCoverExpandedSize else SidebarPlaylistCoverExpandedSize
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -266,7 +270,7 @@ internal fun SidebarPlaylistItemRow(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(SidebarNavItemHeight)
+                        .height(rowHeight)
                         .onGloballyPositioned { coords ->
                             dragController?.registerTarget(
                                 TrackDropTarget(
@@ -346,7 +350,7 @@ internal fun SidebarPlaylistItemRow(
 
                 SidebarPlaylistCover(
                     entry = entry,
-                    size = SidebarPlaylistCoverExpandedSize,
+                    size = coverSize,
                     cornerRadius = 6.dp,
                     isPlaying = isPlaying,
                 )

@@ -97,6 +97,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 private val HeaderActionSize = 40.dp
+private val CompactHeaderActionSize = 32.dp
 private val SortMenuWidth = 196.dp
 private val SortMenuShape = RoundedCornerShape(12.dp)
 private val SortMenuRowShape = RoundedCornerShape(8.dp)
@@ -121,12 +122,17 @@ internal fun SidebarPlaylistsSection(
     onReorderUnpinned: (List<String>) -> Unit,
     onViewAllInLibrary: () -> Unit,
     modifier: Modifier = Modifier,
+    compactVertical: Boolean = false,
 ) {
     val meloColors = LocalMeloColors.current
     val playlistsLandmark = stringResource(Res.string.sidebar_playlists_landmark)
     val sortTooltip = stringResource(Res.string.sidebar_sort_tooltip)
+    val filterTooltip = stringResource(Res.string.sidebar_filter_placeholder)
     val newPlaylistLabel = stringResource(Res.string.a11y_new_playlist)
     var sortMenuOpen by remember { mutableStateOf(false) }
+    var compactFilterExpanded by remember { mutableStateOf(false) }
+    val headerActionSize = if (compactVertical) CompactHeaderActionSize else HeaderActionSize
+    val showFilterField = sections.showFilter && (!compactVertical || compactFilterExpanded || filterQuery.isNotEmpty())
 
     val lazyListState = rememberLazyListState()
     val canDragReorder = sort == SidebarPlaylistSort.CUSTOM && filterQuery.isBlank()
@@ -160,11 +166,31 @@ internal fun SidebarPlaylistsSection(
                 color = MeloColors.textMuted,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (sections.showFilter && compactVertical) {
+                    SidebarTooltip(text = filterTooltip, anchor = TooltipAnchorPosition.Above) {
+                        IconButton(
+                            onClick = { compactFilterExpanded = !compactFilterExpanded },
+                            modifier = Modifier.size(headerActionSize),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = filterTooltip,
+                                tint =
+                                    if (compactFilterExpanded || filterQuery.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MeloColors.textMuted
+                                    },
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                }
                 Box {
                     SidebarTooltip(text = sortTooltip, anchor = TooltipAnchorPosition.Above) {
                         IconButton(
                             onClick = { sortMenuOpen = true },
-                            modifier = Modifier.size(HeaderActionSize),
+                            modifier = Modifier.size(headerActionSize),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Sort,
@@ -188,7 +214,7 @@ internal fun SidebarPlaylistsSection(
                 SidebarTooltip(text = newPlaylistLabel, anchor = TooltipAnchorPosition.Above) {
                     IconButton(
                         onClick = onCreatePlaylist,
-                        modifier = Modifier.size(HeaderActionSize),
+                        modifier = Modifier.size(headerActionSize),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
@@ -201,7 +227,7 @@ internal fun SidebarPlaylistsSection(
             }
         }
 
-        if (sections.showFilter) {
+        if (showFilterField) {
             SidebarFilterField(
                 query = filterQuery,
                 onQueryChange = onFilterChange,
@@ -243,6 +269,7 @@ internal fun SidebarPlaylistsSection(
                     isPlaying = isPlaybackActive && activePlaylistId == entry.id,
                     reduceMotion = reduceMotion,
                     userPinnedCount = sections.userPinnedCount,
+                    compactVertical = compactVertical,
                     onOpen = { onOpenPlaylist(entry) },
                     onPlay = { onPlayPlaylist(entry) },
                     onTogglePin = { onTogglePin(entry) },
@@ -257,7 +284,7 @@ internal fun SidebarPlaylistsSection(
                     HorizontalDivider(
                         color = dividerColor,
                         thickness = 1.dp,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = if (compactVertical) 4.dp else 6.dp),
                     )
                 }
             }
@@ -269,6 +296,7 @@ internal fun SidebarPlaylistsSection(
                         isPlaying = isPlaybackActive && activePlaylistId == entry.id,
                         reduceMotion = reduceMotion,
                         userPinnedCount = sections.userPinnedCount,
+                        compactVertical = compactVertical,
                         onOpen = { onOpenPlaylist(entry) },
                         onPlay = { onPlayPlaylist(entry) },
                         onTogglePin = { onTogglePin(entry) },

@@ -16,9 +16,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,6 +49,7 @@ import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 import com.github.adriianh.melo.ui.sidebar.SidebarCollapsedRail
+import com.github.adriianh.melo.ui.sidebar.SidebarCompactHeightThreshold
 import com.github.adriianh.melo.ui.sidebar.SidebarExpandedFooter
 import com.github.adriianh.melo.ui.sidebar.SidebarExpandedHeader
 import com.github.adriianh.melo.ui.sidebar.SidebarNavItem
@@ -209,7 +212,7 @@ internal fun MainSidebar(
         label = "sidebarGlowFactor",
     )
 
-    Column(
+    BoxWithConstraints(
         modifier =
             modifier
                 .layout { measurable, constraints ->
@@ -233,11 +236,13 @@ internal fun MainSidebar(
                     glowFactor = effectiveGlowFactor,
                 ),
     ) {
+        val compactVertical = maxHeight < SidebarCompactHeightThreshold
         Crossfade(
             targetState = collapsed,
             animationSpec =
                 if (effectiveReduceMotion) snap() else tween(durationMillis = CONTENT_CROSSFADE_MS),
             label = "sidebarContent",
+            modifier = Modifier.fillMaxSize(),
         ) { isCollapsed ->
             if (isCollapsed) {
                 SidebarCollapsedRail(
@@ -246,6 +251,7 @@ internal fun MainSidebar(
                     activePlaylistId = state.activePlaylistId,
                     isPlaybackActive = state.isPlaybackActive,
                     showPlaylists = showPlaylistsWhenCollapsed,
+                    compactVertical = compactVertical,
                     isLoggedIn = state.isLoggedIn,
                     profile = state.profile,
                     isDarkTheme = isDarkTheme,
@@ -267,6 +273,7 @@ internal fun MainSidebar(
                     selectedTab = selectedTab,
                     state = state,
                     sections = sections,
+                    compactVertical = compactVertical,
                     reduceMotion = effectiveReduceMotion,
                     isDarkTheme = isDarkTheme,
                     onLogoClick = { onTabSelected(MainTab.HOME) },
@@ -302,6 +309,7 @@ private fun SidebarExpandedContent(
     selectedTab: MainTab,
     state: SidebarUiState,
     sections: SidebarPlaylistSections,
+    compactVertical: Boolean,
     reduceMotion: Boolean,
     isDarkTheme: Boolean,
     onLogoClick: () -> Unit,
@@ -333,14 +341,16 @@ private fun SidebarExpandedContent(
         SidebarExpandedHeader(
             onLogoClick = onLogoClick,
             onToggleCollapsed = onToggleCollapsed,
+            compactVertical = compactVertical,
         )
 
         SidebarSearchButton(
             onClick = onOpenCommandPalette,
+            compactVertical = compactVertical,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(if (compactVertical) 6.dp else 10.dp))
 
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -358,11 +368,12 @@ private fun SidebarExpandedContent(
                         (tab == MainTab.STATISTICS && isStatisticsSelected) ||
                             (!isStatisticsSelected && selectedTab == tab),
                     onClick = { onTabSelected(tab) },
+                    compactVertical = compactVertical,
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (compactVertical) 6.dp else 12.dp))
 
         SidebarPlaylistsSection(
             sections = sections,
@@ -371,6 +382,7 @@ private fun SidebarExpandedContent(
             activePlaylistId = state.activePlaylistId,
             isPlaybackActive = state.isPlaybackActive,
             reduceMotion = reduceMotion,
+            compactVertical = compactVertical,
             onSortChange = onSortChange,
             onFilterChange = onFilterChange,
             onCreatePlaylist = onCreatePlaylistClick,
@@ -389,6 +401,7 @@ private fun SidebarExpandedContent(
             isLoggedIn = state.isLoggedIn,
             profile = state.profile,
             isDarkTheme = isDarkTheme,
+            compactVertical = compactVertical,
             onToggleTheme = onToggleTheme,
             onOpenSettings = onOpenSettings,
             onOpenAccountSettings = onOpenAccountSettings,

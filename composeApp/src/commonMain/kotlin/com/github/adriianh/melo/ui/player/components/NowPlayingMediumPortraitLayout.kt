@@ -16,7 +16,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -170,10 +170,11 @@ internal fun MediumPortraitNowPlayingLayout(
                         modifier = Modifier.alpha(chromeAlpha),
                     )
 
-                    Box(
+                    BoxWithConstraints(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
+                        val artworkSide = minOf(maxWidth - 24.dp, maxHeight - 16.dp, 360.dp).coerceAtLeast(120.dp)
                         FullscreenArtworkCard(
                             albumArt = state.albumArt,
                             title = state.title,
@@ -181,7 +182,7 @@ internal fun MediumPortraitNowPlayingLayout(
                             activeAccent = activeAccent,
                             cornerRadius = artworkCornerRadiusDp.dp,
                             onClick = if (hasLyrics) actions.onToggleLyrics else null,
-                            modifier = Modifier.size(360.dp),
+                            modifier = Modifier.size(artworkSide),
                         )
                     }
 

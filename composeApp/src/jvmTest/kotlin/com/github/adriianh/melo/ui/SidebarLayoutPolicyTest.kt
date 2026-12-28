@@ -4,6 +4,8 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.NowPlayingBlurIntensity
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.SidebarStartupBehavior
+import com.github.adriianh.melo.ui.player.components.resolveExpandedNowPlayingMetrics
+import com.github.adriianh.melo.ui.player.resolveDockedPaneVerticalMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -165,5 +167,84 @@ class SidebarLayoutPolicyTest {
         assertEquals(NavigationChromeMode.COMPACT_BOTTOM_BAR, resolveNavigationChromeMode(759.dp))
         assertEquals(NavigationChromeMode.SIDEBAR, resolveNavigationChromeMode(760.dp))
         assertEquals(NavigationChromeMode.SIDEBAR, resolveNavigationChromeMode(1280.dp))
+    }
+
+    @Test
+    fun `docked pane uses overlay when remaining center width would drop below 480dp`() {
+        assertEquals(
+            DockedPanePresentation.OVERLAY,
+            resolveDockedPanePresentation(availableWidth = 960.dp, isSidebarCollapsed = false),
+        )
+        assertEquals(
+            DockedPanePresentation.INLINE,
+            resolveDockedPanePresentation(availableWidth = 960.dp, isSidebarCollapsed = true),
+        )
+        assertEquals(
+            DockedPanePresentation.OVERLAY,
+            resolveDockedPanePresentation(availableWidth = 820.dp, isSidebarCollapsed = true),
+        )
+        assertEquals(
+            DockedPanePresentation.INLINE,
+            resolveDockedPanePresentation(availableWidth = 1120.dp, isSidebarCollapsed = false),
+        )
+    }
+
+    @Test
+    fun `docked pane shrinks artwork on short heights while reserving queue content room`() {
+        val compact = resolveDockedPaneVerticalMetrics(innerWidth = 308.dp, innerHeight = 472.dp)
+        assertTrue(compact.isCompactHeight)
+        assertTrue(compact.artworkSize <= 140.dp)
+        assertTrue(compact.artworkSize >= 88.dp)
+
+        val overlayAboveBar =
+            resolveDockedPaneVerticalMetrics(innerWidth = 280.dp, innerHeight = 396.dp, isOverlay = true)
+        assertTrue(overlayAboveBar.isCompactHeight)
+        assertTrue(overlayAboveBar.artworkSize >= 120.dp)
+
+        val tall = resolveDockedPaneVerticalMetrics(innerWidth = 308.dp, innerHeight = 800.dp)
+        assertFalse(tall.isCompactHeight)
+        assertEquals(308.dp, tall.artworkSize)
+    }
+
+    @Test
+    fun `expanded now playing metrics shrink artwork and keep controls within short windows`() {
+        val shortMetrics =
+            resolveExpandedNowPlayingMetrics(
+                containerWidth = 920.dp,
+                availableHeight = 450.dp,
+                showRightPane = true,
+                showLyricsUnavailableHint = false,
+            )
+        assertTrue(shortMetrics.artworkSize < 260.dp)
+        assertTrue(shortMetrics.playButtonSize < 68.dp)
+        assertTrue(shortMetrics.leftColumnWidth + shortMetrics.paneGap + shortMetrics.rightPaneWidth <= 920.dp)
+
+        val narrowLandscape =
+            resolveExpandedNowPlayingMetrics(
+                containerWidth = 680.dp,
+                availableHeight = 420.dp,
+                showRightPane = true,
+                showLyricsUnavailableHint = true,
+            )
+        assertTrue(narrowLandscape.leftColumnWidth + narrowLandscape.paneGap + narrowLandscape.rightPaneWidth <= 680.dp)
+
+        val tallMetrics =
+            resolveExpandedNowPlayingMetrics(
+                containerWidth = 1280.dp,
+                availableHeight = 800.dp,
+                showRightPane = true,
+                showLyricsUnavailableHint = false,
+            )
+        assertEquals(340.dp, tallMetrics.artworkSize)
+        assertEquals(68.dp, tallMetrics.playButtonSize)
+    }
+
+    @Test
+    fun `desktop player bar resolves compact, medium, and expanded tiers cleanly`() {
+        assertEquals(DesktopPlayerBarLayoutTier.COMPACT, resolveDesktopPlayerBarLayoutTier(360.dp))
+        assertEquals(DesktopPlayerBarLayoutTier.COMPACT, resolveDesktopPlayerBarLayoutTier(479.dp))
+        assertEquals(DesktopPlayerBarLayoutTier.MEDIUM, resolveDesktopPlayerBarLayoutTier(480.dp))
+        assertEquals(DesktopPlayerBarLayoutTier.MEDIUM, resolveDesktopPlayerBarLayoutTier(759.dp))
+        assertEquals(DesktopPlayerBarLayoutTier.EXPANDED, resolveDesktopPlayerBarLayoutTier(760.dp))
     }
 }

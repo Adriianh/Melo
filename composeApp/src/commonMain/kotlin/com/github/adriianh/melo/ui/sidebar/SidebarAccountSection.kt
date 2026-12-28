@@ -93,24 +93,30 @@ internal fun SidebarExpandedFooter(
     onOpenSettings: () -> Unit,
     onOpenAccountSettings: () -> Unit,
     onOpenStatistics: () -> Unit = {},
+    compactVertical: Boolean = false,
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val meloColors = LocalMeloColors.current
     val dividerColor =
         if (meloColors.isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.08f)
+    val itemHeight = if (compactVertical) SidebarCompactNavItemHeight else SidebarNavItemHeight
 
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalDivider(color = dividerColor, thickness = 1.dp)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = if (compactVertical) 6.dp else 10.dp),
         ) {
             SidebarAccountChip(
                 isLoggedIn = isLoggedIn,
                 profile = profile,
                 isDarkTheme = isDarkTheme,
+                itemHeight = itemHeight,
                 onToggleTheme = onToggleTheme,
                 onOpenAccountSettings = onOpenAccountSettings,
                 onOpenStatistics = onOpenStatistics,
@@ -120,7 +126,7 @@ internal fun SidebarExpandedFooter(
             )
             SidebarSettingsButton(
                 onOpenSettings = onOpenSettings,
-                buttonSize = SidebarNavItemHeight,
+                buttonSize = itemHeight,
                 tooltipAnchor = TooltipAnchorPosition.Above,
             )
         }
@@ -132,6 +138,7 @@ private fun SidebarAccountChip(
     isLoggedIn: Boolean,
     profile: AccountProfile?,
     isDarkTheme: Boolean,
+    itemHeight: Dp = SidebarNavItemHeight,
     onToggleTheme: () -> Unit,
     onOpenAccountSettings: () -> Unit,
     onOpenStatistics: () -> Unit = {},
@@ -160,7 +167,7 @@ private fun SidebarAccountChip(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(SidebarNavItemHeight)
+                    .height(itemHeight)
                     .clip(SidebarNavItemShape)
                     .background(
                         if (isHovered || menuExpanded) {
