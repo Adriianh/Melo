@@ -66,6 +66,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SidebarExpandedHeader(
     onLogoClick: () -> Unit,
     onToggleCollapsed: () -> Unit,
+    compactVertical: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val shortcut = remember { sidebarToggleShortcutLabel() }
@@ -74,11 +75,15 @@ internal fun SidebarExpandedHeader(
     val toggleInteraction = remember { MutableInteractionSource() }
     val isToggleHovered by toggleInteraction.collectIsHoveredAsState()
     val isToggleFocused by toggleInteraction.collectIsFocusedAsState()
+    val buttonSize = if (compactVertical) SidebarCompactNavItemHeight else SidebarNavItemHeight
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = if (compactVertical) 6.dp else 10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -94,7 +99,7 @@ internal fun SidebarExpandedHeader(
                 painter = painterResource(Res.drawable.ic_melo_mark),
                 contentDescription = stringResource(Res.string.a11y_melo_logo),
                 tint = accent,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(if (compactVertical) 24.dp else 26.dp),
             )
             Text(
                 text = "Melo",
@@ -110,7 +115,7 @@ internal fun SidebarExpandedHeader(
                 contentAlignment = Alignment.Center,
                 modifier =
                     Modifier
-                        .size(SidebarNavItemHeight)
+                        .size(buttonSize)
                         .clip(SidebarNavItemShape)
                         .background(
                             if (isToggleHovered) {
@@ -145,6 +150,7 @@ internal fun SidebarExpandedHeader(
 internal fun SidebarSearchButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compactVertical: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val meloColors = LocalMeloColors.current
@@ -154,6 +160,7 @@ internal fun SidebarSearchButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val itemHeight = if (compactVertical) SidebarCompactNavItemHeight else SidebarNavItemHeight
 
     val bgColor =
         if (isHovered) {
@@ -174,7 +181,7 @@ internal fun SidebarSearchButton(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(SidebarNavItemHeight)
+                .height(itemHeight)
                 .clip(SidebarNavItemShape)
                 .background(bgColor)
                 .border(1.dp, borderColor, SidebarNavItemShape)
@@ -231,12 +238,14 @@ internal fun SidebarNavItem(
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compactVertical: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val meloColors = LocalMeloColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val itemHeight = if (compactVertical) SidebarCompactNavItemHeight else SidebarNavItemHeight
 
     val backgroundColor =
         when {
@@ -257,7 +266,7 @@ internal fun SidebarNavItem(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(SidebarNavItemHeight)
+                .height(itemHeight)
                 .clip(SidebarNavItemShape)
                 .background(backgroundColor)
                 .sidebarFocusRing(isFocused, accent)

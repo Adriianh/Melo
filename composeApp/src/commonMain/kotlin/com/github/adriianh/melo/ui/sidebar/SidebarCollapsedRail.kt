@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccountProfile
 import com.github.adriianh.melo.resources.Res
@@ -77,6 +78,38 @@ import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.commandPaletteShortcutLabel
 import com.github.adriianh.melo.util.sidebarToggleShortcutLabel
 import org.jetbrains.compose.resources.stringResource
+
+private data class CollapsedRailMetrics(
+    val itemSize: Dp,
+    val coverSize: Dp,
+    val itemGap: Dp,
+    val searchToNavGap: Dp,
+    val verticalPadding: Dp,
+    val sectionDividerPadding: Dp,
+    val footerDividerPadding: Dp,
+)
+
+private val CompactCollapsedRailMetrics =
+    CollapsedRailMetrics(
+        itemSize = SidebarCompactRailItemSize,
+        coverSize = SidebarCompactPlaylistCoverRailSize,
+        itemGap = 2.dp,
+        searchToNavGap = 4.dp,
+        verticalPadding = 6.dp,
+        sectionDividerPadding = 6.dp,
+        footerDividerPadding = 6.dp,
+    )
+
+private val StandardCollapsedRailMetrics =
+    CollapsedRailMetrics(
+        itemSize = SidebarRailItemSize,
+        coverSize = SidebarPlaylistCoverRailSize,
+        itemGap = 4.dp,
+        searchToNavGap = 6.dp,
+        verticalPadding = 10.dp,
+        sectionDividerPadding = 10.dp,
+        footerDividerPadding = 8.dp,
+    )
 
 @Composable
 internal fun SidebarCollapsedRail(
@@ -98,6 +131,7 @@ internal fun SidebarCollapsedRail(
     onOpenAccountSettings: () -> Unit,
     onOpenStatistics: () -> Unit = {},
     isStatisticsSelected: Boolean = false,
+    compactVertical: Boolean = false,
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -112,30 +146,33 @@ internal fun SidebarCollapsedRail(
     val playlistsLandmark = stringResource(Res.string.sidebar_playlists_landmark)
     val dividerColor =
         if (meloColors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val metrics = if (compactVertical) CompactCollapsedRailMetrics else StandardCollapsedRailMetrics
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = metrics.verticalPadding),
     ) {
         RailIconButton(
             icon = Icons.AutoMirrored.Outlined.ViewSidebar,
             tooltip = expandTooltip,
             stateDesc = collapsedStateText,
             isSelected = false,
+            itemSize = metrics.itemSize,
             onClick = onToggleCollapsed,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(metrics.itemGap))
         RailIconButton(
             icon = Icons.Default.Search,
             tooltip = searchTooltip,
             isSelected = false,
+            itemSize = metrics.itemSize,
             onClick = onOpenCommandPalette,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(metrics.searchToNavGap))
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.itemGap),
             modifier = Modifier.semantics { contentDescription = navLandmark },
         ) {
             MainTab.entries.forEach { tab ->
@@ -147,6 +184,7 @@ internal fun SidebarCollapsedRail(
                         (tab == MainTab.STATISTICS && isStatisticsSelected) ||
                             (!isStatisticsSelected && selectedTab == tab),
                     role = Role.Tab,
+                    itemSize = metrics.itemSize,
                     onClick = { onTabSelected(tab) },
                 )
             }
@@ -156,18 +194,12 @@ internal fun SidebarCollapsedRail(
             HorizontalDivider(
                 color = dividerColor,
                 thickness = 1.dp,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = metrics.sectionDividerPadding),
             )
-
-            RailDashedAddButton(
-                tooltip = newPlaylistLabel,
-                onClick = onCreatePlaylistClick,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.itemGap),
                 modifier =
                     Modifier
                         .weight(1f)
@@ -175,10 +207,17 @@ internal fun SidebarCollapsedRail(
                         .verticalScroll(rememberScrollState())
                         .semantics { contentDescription = playlistsLandmark },
             ) {
+                RailDashedAddButton(
+                    tooltip = newPlaylistLabel,
+                    itemSize = metrics.itemSize,
+                    onClick = onCreatePlaylistClick,
+                )
                 entries.forEach { entry ->
                     RailPlaylistItem(
                         entry = entry,
                         isPlaying = isPlaybackActive && activePlaylistId == entry.id,
+                        itemSize = metrics.itemSize,
+                        coverSize = metrics.coverSize,
                         onClick = { onOpenEntry(entry) },
                     )
                 }
@@ -190,19 +229,20 @@ internal fun SidebarCollapsedRail(
         HorizontalDivider(
             color = dividerColor,
             thickness = 1.dp,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = metrics.footerDividerPadding),
         )
 
         SidebarSettingsButton(
             onOpenSettings = onOpenSettings,
-            buttonSize = SidebarRailItemSize,
+            buttonSize = metrics.itemSize,
             tooltipAnchor = TooltipAnchorPosition.End,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(metrics.itemGap))
         RailAccountButton(
             isLoggedIn = isLoggedIn,
             profile = profile,
             isDarkTheme = isDarkTheme,
+            itemSize = metrics.itemSize,
             onToggleTheme = onToggleTheme,
             onOpenAccountSettings = onOpenAccountSettings,
             onOpenStatistics = onOpenStatistics,
@@ -220,6 +260,7 @@ private fun RailIconButton(
     onClick: () -> Unit,
     role: Role = Role.Button,
     stateDesc: String? = null,
+    itemSize: Dp = SidebarRailItemSize,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val meloColors = LocalMeloColors.current
@@ -245,7 +286,7 @@ private fun RailIconButton(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
-                    .size(SidebarRailItemSize)
+                    .size(itemSize)
                     .clip(SidebarNavItemShape)
                     .background(bgColor)
                     .sidebarFocusRing(isFocused, accent)
@@ -274,6 +315,7 @@ private fun RailIconButton(
 @Composable
 private fun RailDashedAddButton(
     tooltip: String,
+    itemSize: Dp = SidebarRailItemSize,
     onClick: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -293,7 +335,7 @@ private fun RailDashedAddButton(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
-                    .size(SidebarRailItemSize)
+                    .size(itemSize)
                     .clip(SidebarNavItemShape)
                     .background(
                         if (isHovered) {
@@ -339,6 +381,8 @@ private fun RailDashedAddButton(
 private fun RailPlaylistItem(
     entry: SidebarPlaylistEntry,
     isPlaying: Boolean,
+    itemSize: Dp = SidebarRailItemSize,
+    coverSize: Dp = SidebarPlaylistCoverRailSize,
     onClick: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -360,7 +404,7 @@ private fun RailPlaylistItem(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
-                    .size(SidebarRailItemSize)
+                    .size(itemSize)
                     .onGloballyPositioned { coords ->
                         dragController?.registerTarget(
                             TrackDropTarget(
@@ -396,7 +440,7 @@ private fun RailPlaylistItem(
         ) {
             SidebarPlaylistCover(
                 entry = entry,
-                size = SidebarPlaylistCoverRailSize,
+                size = coverSize,
                 cornerRadius = 8.dp,
                 isPlaying = isPlaying,
                 showPlayingRing = true,
@@ -410,6 +454,7 @@ private fun RailAccountButton(
     isLoggedIn: Boolean,
     profile: AccountProfile?,
     isDarkTheme: Boolean,
+    itemSize: Dp = SidebarRailItemSize,
     onToggleTheme: () -> Unit,
     onOpenAccountSettings: () -> Unit,
     onOpenLogin: () -> Unit,
@@ -436,7 +481,7 @@ private fun RailAccountButton(
                 contentAlignment = Alignment.Center,
                 modifier =
                     Modifier
-                        .size(SidebarRailItemSize)
+                        .size(itemSize)
                         .clip(SidebarNavItemShape)
                         .background(
                             if (isHovered || menuExpanded) {
@@ -457,7 +502,7 @@ private fun RailAccountButton(
                 SidebarAccountAvatar(
                     isLoggedIn = isLoggedIn,
                     profile = profile,
-                    size = 32.dp,
+                    size = if (itemSize < SidebarRailItemSize) 28.dp else 32.dp,
                 )
             }
         }

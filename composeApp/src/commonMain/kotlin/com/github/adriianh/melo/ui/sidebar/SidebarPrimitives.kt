@@ -55,10 +55,15 @@ import org.jetbrains.compose.resources.stringResource
 
 internal val SidebarFocusRingWidth = 2.dp
 internal val SidebarNavItemHeight = 44.dp
+internal val SidebarCompactNavItemHeight = 36.dp
 internal val SidebarRailItemSize = 48.dp
+internal val SidebarCompactRailItemSize = 40.dp
+internal val SidebarCompactHeightThreshold = 620.dp
 internal val SidebarNavIconSize = 20.dp
 internal val SidebarPlaylistCoverExpandedSize = 32.dp
+internal val SidebarCompactPlaylistCoverExpandedSize = 28.dp
 internal val SidebarPlaylistCoverRailSize = 40.dp
+internal val SidebarCompactPlaylistCoverRailSize = 34.dp
 internal const val SIDEBAR_ACTIVE_PILL_ALPHA = 0.14f
 internal const val SIDEBAR_HOVER_BG_ALPHA = 0.08f
 internal val SidebarNavItemShape = RoundedCornerShape(12.dp)
