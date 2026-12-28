@@ -93,6 +93,7 @@
     <string name="a11y_back">Back</string>
     <string name="a11y_download">Download</string>
     <string name="a11y_reorder_track">Reorder track</string>
+    <string name="a11y_drag_track_to_playlist">Drag track to playlist</string>
     <string name="a11y_current_lyric_line">Current line</string>
     <string name="a11y_instrumental_break">Instrumental break</string>
     <string name="a11y_playback_progress">Playback progress</string>
@@ -234,6 +235,7 @@
     <string name="sidebar_drop_added_many_to_playlist">%1$d songs added to %2$s</string>
     <string name="sidebar_drop_already_in_playlist">Already in %1$s</string>
     <string name="sidebar_drop_failed">Couldn’t add to %1$s</string>
+    <string name="sidebar_drop_read_only">Read-only</string>
 
     <!-- Playlist identity editor -->
     <string name="playlist_editor_create_title">New playlist</string>

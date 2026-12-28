@@ -2,6 +2,7 @@ package com.github.adriianh.melo.ui.components.drag
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerType
 import com.github.adriianh.core.domain.model.Track
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -98,5 +99,118 @@ class TrackDragControllerTest {
         controller.clearBatchSelectionBinding()
         assertTrue(controller.activeBatchTracks.isEmpty())
         assertNull(controller.onClearBatchSelection)
+    }
+
+    @Test
+    fun shouldStartTrackDrag_requiresUnconsumedPrimaryMousePress() {
+        assertTrue(
+            shouldStartTrackDrag(
+                pointerType = PointerType.Mouse,
+                isPrimaryPressed = true,
+                isConsumed = false,
+            ),
+        )
+        assertFalse(
+            shouldStartTrackDrag(
+                pointerType = PointerType.Touch,
+                isPrimaryPressed = true,
+                isConsumed = false,
+            ),
+        )
+        assertFalse(
+            shouldStartTrackDrag(
+                pointerType = PointerType.Mouse,
+                isPrimaryPressed = false,
+                isConsumed = false,
+            ),
+        )
+        assertFalse(
+            shouldStartTrackDrag(
+                pointerType = PointerType.Mouse,
+                isPrimaryPressed = true,
+                isConsumed = true,
+            ),
+        )
+    }
+
+    @Test
+    fun readOnlyTarget_tracksHoverFeedbackWithoutDropping() {
+        var dropped = false
+        val controller = TrackDragController(onDrop = { _, _ -> dropped = true })
+        val readOnly = TrackDropTarget("remote_ro", "Saved Mix", Rect(0f, 0f, 200f, 44f), acceptsDrop = false)
+        controller.registerTarget(readOnly)
+
+        controller.startDrag(TrackDragPayload(listOf(sampleTrack)), Offset(100f, 20f))
+        assertEquals("remote_ro", controller.state.hoveredTargetId)
+        assertEquals("Saved Mix", controller.state.hoveredTargetTitle)
+        assertFalse(controller.state.hoveredTargetAcceptsDrop)
+
+        assertNull(controller.endDrag())
+        assertFalse(dropped)
+    }
+
+    @Test
+    fun unregisterTarget_ignoresStaleOwnerToken() {
+        val controller = TrackDragController()
+        val oldOwner = Any()
+        val newOwner = Any()
+        val target = TrackDropTarget("local:9", "Gym", Rect(0f, 0f, 200f, 44f), acceptsDrop = true)
+
+        controller.registerTarget(target, ownerToken = oldOwner)
+        controller.registerTarget(target, ownerToken = newOwner)
+        controller.unregisterTarget("local:9", ownerToken = oldOwner)
+
+        controller.startDrag(TrackDragPayload(listOf(sampleTrack)), Offset(50f, 20f))
+        assertEquals("local:9", controller.state.hoveredTargetId)
+        assertTrue(controller.state.hoveredTargetAcceptsDrop)
+    }
+
+    @Test
+    fun scrollAtPointer_andAutoScrollStep_respectViewportAndEdges() {
+        var scrolledDelta = 0f
+        val controller = TrackDragController()
+        val viewport = Rect(0f, 100f, 220f, 400f)
+        controller.registerScrollZone(
+            TrackDropScrollZone(id = "sidebar", boundsInRoot = viewport, onScrollBy = { scrolledDelta += it }),
+        )
+
+        controller.startDrag(TrackDragPayload(listOf(sampleTrack)), Offset(100f, 250f))
+        assertTrue(controller.scrollAtPointer(64f))
+        assertEquals(64f, scrolledDelta)
+
+        controller.updateDrag(Offset(300f, 250f))
+        assertFalse(controller.scrollAtPointer(64f))
+
+        assertTrue(
+            computeDragAutoScrollStep(
+                pointer = Offset(100f, 110f),
+                viewport = viewport,
+                edgeZonePx = 40f,
+                maxStepPx = 10f,
+                canScrollBackward = true,
+                canScrollForward = true,
+            ) < 0f,
+        )
+        assertTrue(
+            computeDragAutoScrollStep(
+                pointer = Offset(100f, 390f),
+                viewport = viewport,
+                edgeZonePx = 40f,
+                maxStepPx = 10f,
+                canScrollBackward = true,
+                canScrollForward = true,
+            ) > 0f,
+        )
+        assertEquals(
+            0f,
+            computeDragAutoScrollStep(
+                pointer = Offset(100f, 250f),
+                viewport = viewport,
+                edgeZonePx = 40f,
+                maxStepPx = 10f,
+                canScrollBackward = true,
+                canScrollForward = true,
+            ),
+        )
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -55,12 +56,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,6 +93,7 @@ import com.github.adriianh.melo.resources.sidebar_sort_custom
 import com.github.adriianh.melo.resources.sidebar_sort_recent
 import com.github.adriianh.melo.resources.sidebar_sort_tooltip
 import com.github.adriianh.melo.resources.sidebar_view_all_library
+import com.github.adriianh.melo.ui.components.drag.BindTrackDragScrollZone
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -238,6 +243,15 @@ internal fun SidebarPlaylistsSection(
         val dividerColor =
             if (meloColors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
         val hasOverflow = lazyListState.canScrollForward || lazyListState.canScrollBackward
+        var listViewportBounds by remember { mutableStateOf<Rect?>(null) }
+
+        BindTrackDragScrollZone(
+            zoneId = "sidebar_playlists_expanded",
+            viewportBounds = listViewportBounds,
+            canScrollBackward = { lazyListState.canScrollBackward },
+            canScrollForward = { lazyListState.canScrollForward },
+            onScrollBy = { deltaPx -> lazyListState.scrollBy(deltaPx) },
+        )
 
         LazyColumn(
             state = lazyListState,
@@ -247,6 +261,7 @@ internal fun SidebarPlaylistsSection(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .onGloballyPositioned { listViewportBounds = it.boundsInRoot() }
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
                         drawContent()
@@ -276,6 +291,7 @@ internal fun SidebarPlaylistsSection(
                     onAddToQueue = { onAddToQueue(entry) },
                     onEdit = { onEditPlaylist(entry) },
                     onDelete = { onDeletePlaylist(entry) },
+                    viewportBounds = listViewportBounds,
                 )
             }
 
@@ -304,6 +320,7 @@ internal fun SidebarPlaylistsSection(
                         onEdit = { onEditPlaylist(entry) },
                         onDelete = { onDeletePlaylist(entry) },
                         dragHandleModifier = if (canDragReorder) Modifier.draggableHandle() else null,
+                        viewportBounds = listViewportBounds,
                     )
                 }
             }
