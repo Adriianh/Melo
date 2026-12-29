@@ -9,8 +9,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -59,8 +57,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -104,6 +100,7 @@ import com.github.adriianh.melo.ui.player.components.PlayerBarTooltipIconButton
 import com.github.adriianh.melo.ui.player.components.playerBarHorizontalEnter
 import com.github.adriianh.melo.ui.player.components.playerBarHorizontalExit
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
+import com.github.adriianh.melo.ui.sidebar.sidebarAtmosphericSurface
 import com.github.adriianh.melo.util.LocalWindowActivity
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
@@ -121,6 +118,7 @@ private const val DESKTOP_BAR_ANIM_MS = 200
 internal fun DesktopPlayerBar(
     isDockedPaneVisible: Boolean = false,
     activeDockedSection: PanelSection = PanelSection.QUEUE,
+    glowFactor: Float = 1.0f,
     onOpenNowPlaying: () -> Unit = {},
     onToggleLyrics: () -> Unit = {},
     onToggleQueue: () -> Unit = {},
@@ -160,15 +158,30 @@ internal fun DesktopPlayerBar(
         val isCompact = metrics.tier == DesktopPlayerBarLayoutTier.COMPACT
         val isExpanded = metrics.tier == DesktopPlayerBarLayoutTier.EXPANDED
 
+        val meloColors = MeloColors
+        val barShape = RoundedCornerShape(14.dp)
+        val surfaceAccent by animateColorAsState(
+            targetValue = MaterialTheme.colorScheme.primary,
+            animationSpec = if (reduceMotion) snap() else tween(durationMillis = 450, easing = FastOutSlowInEasing),
+            label = "desktopPlayerBarSurfaceAccent",
+        )
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 10.dp)
-                    .shadow(8.dp, RoundedCornerShape(14.dp))
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MeloColors.playerBarFill)
-                    .border(0.5.dp, MeloColors.playerBarBorder, RoundedCornerShape(14.dp)),
+                    .sidebarAtmosphericSurface(
+                        shape = barShape,
+                        accent = surfaceAccent,
+                        isDarkTheme = meloColors.isDark,
+                        reduceTransparency = meloColors.reduceTransparency,
+                        fallbackSurface = meloColors.surface0,
+                        fallbackBorder = meloColors.border,
+                        glowFactor = glowFactor,
+                        surfaceStyle = meloColors.surfaceStyle,
+                        outlineBorder = meloColors.glassBorder,
+                        isBottomBar = true,
+                    ),
         ) {
             Row(
                 modifier =
@@ -493,15 +506,27 @@ internal fun MobilePlayerBar(
     val state by viewModel.stableUiState.collectAsState()
     if (!state.hasTrack) return
 
+    val activeAccent by rememberAnimatedPlayerAccent(state)
+    val meloColors = MeloColors
+    val barShape = RoundedCornerShape(12.dp)
+
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
-                .shadow(6.dp, RoundedCornerShape(12.dp))
-                .clip(RoundedCornerShape(12.dp))
-                .background(MeloColors.surface1)
-                .border(1.dp, MeloColors.playerBarBorder, RoundedCornerShape(12.dp)),
+                .sidebarAtmosphericSurface(
+                    shape = barShape,
+                    accent = activeAccent,
+                    isDarkTheme = meloColors.isDark,
+                    reduceTransparency = meloColors.reduceTransparency,
+                    fallbackSurface = meloColors.surface1,
+                    fallbackBorder = meloColors.border,
+                    glowFactor = 1f,
+                    surfaceStyle = meloColors.surfaceStyle,
+                    outlineBorder = meloColors.glassBorder,
+                    isOverlay = true,
+                ),
     ) {
         MobilePlayerBarContent(
             onOpenNowPlaying = onOpenNowPlaying,

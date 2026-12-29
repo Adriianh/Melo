@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.SurfaceStyle
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.sidebar_nav_landmark
 import com.github.adriianh.melo.ui.navigation.MainTab
@@ -81,38 +82,34 @@ private const val DOCK_NAV_FADE_ANIM_MS = 340
 
 private fun resolveDockGlassSurfaceBrush(
     isDarkTheme: Boolean,
-    reduceTransparency: Boolean,
+    surfaceStyle: SurfaceStyle,
     fallbackSurface: Color,
-): Brush =
-    when {
-        reduceTransparency -> SolidColor(fallbackSurface)
-        isDarkTheme ->
-            Brush.verticalGradient(
-                colors =
-                    listOf(
-                        DockGlassDarkTop.copy(alpha = 0.78f),
-                        DockGlassDarkBottom.copy(alpha = 0.88f),
-                    ),
-            )
-        else ->
-            Brush.verticalGradient(
-                colors =
-                    listOf(
-                        DockGlassLightTop.copy(alpha = 0.82f),
-                        DockGlassLightBottom.copy(alpha = 0.90f),
-                    ),
-            )
-    }
+): Brush {
+    if (surfaceStyle == SurfaceStyle.SOLID) return SolidColor(fallbackSurface)
+    val isOutline = surfaceStyle == SurfaceStyle.OUTLINE
+    val (topAlpha, bottomAlpha) =
+        when {
+            isOutline -> if (isDarkTheme) 0.68f to 0.78f else 0.72f to 0.82f
+            else -> if (isDarkTheme) 0.78f to 0.88f else 0.82f to 0.90f
+        }
+    val topColor = if (isDarkTheme) DockGlassDarkTop else DockGlassLightTop
+    val bottomColor = if (isDarkTheme) DockGlassDarkBottom else DockGlassLightBottom
+    return Brush.verticalGradient(
+        colors = listOf(topColor.copy(alpha = topAlpha), bottomColor.copy(alpha = bottomAlpha)),
+    )
+}
 
 private fun resolveDockGlassBorderBrush(
     accent: Color,
     isDarkTheme: Boolean,
-    reduceTransparency: Boolean,
+    surfaceStyle: SurfaceStyle,
     fallbackBorder: Color,
+    outlineBorder: Color,
     glowFactor: Float,
 ): Brush =
     when {
-        reduceTransparency -> SolidColor(fallbackBorder)
+        surfaceStyle == SurfaceStyle.SOLID -> SolidColor(fallbackBorder)
+        surfaceStyle == SurfaceStyle.OUTLINE -> SolidColor(outlineBorder)
         glowFactor > 0f && isDarkTheme ->
             Brush.linearGradient(
                 colors =
@@ -160,9 +157,15 @@ internal fun Modifier.mobileDockGlassSurface(
     fallbackSurface: Color,
     fallbackBorder: Color,
     glowFactor: Float = 1f,
+    surfaceStyle: SurfaceStyle = if (reduceTransparency) SurfaceStyle.SOLID else SurfaceStyle.GLASS,
+    outlineBorder: Color = fallbackBorder,
 ): Modifier {
-    val surfaceBrush = resolveDockGlassSurfaceBrush(isDarkTheme, reduceTransparency, fallbackSurface)
-    val borderBrush = resolveDockGlassBorderBrush(accent, isDarkTheme, reduceTransparency, fallbackBorder, glowFactor)
+    val effectiveStyle = if (reduceTransparency) SurfaceStyle.SOLID else surfaceStyle
+    val isSolid = effectiveStyle == SurfaceStyle.SOLID
+    val surfaceBrush = resolveDockGlassSurfaceBrush(isDarkTheme, effectiveStyle, fallbackSurface)
+    val borderBrush =
+        resolveDockGlassBorderBrush(accent, isDarkTheme, effectiveStyle, fallbackBorder, outlineBorder, glowFactor)
+    val borderWidth = if (effectiveStyle == SurfaceStyle.OUTLINE) 1.5.dp else 1.dp
     val primaryGlowAlpha =
         if (isDarkTheme) {
             (0.18f * glowFactor).coerceAtMost(0.30f)
@@ -181,7 +184,7 @@ internal fun Modifier.mobileDockGlassSurface(
         .clip(shape)
         .background(surfaceBrush)
         .drawBehind {
-            if (!reduceTransparency) {
+            if (!isSolid) {
                 drawRect(
                     brush =
                         Brush.verticalGradient(
@@ -191,7 +194,7 @@ internal fun Modifier.mobileDockGlassSurface(
                         ),
                 )
             }
-            if (!reduceTransparency && glowFactor > 0f) {
+            if (!isSolid && glowFactor > 0f) {
                 drawRect(
                     brush =
                         Brush.radialGradient(
@@ -206,7 +209,7 @@ internal fun Modifier.mobileDockGlassSurface(
                         ),
                 )
             }
-        }.border(1.dp, borderBrush, shape)
+        }.border(borderWidth, borderBrush, shape)
 }
 
 @Composable
@@ -273,6 +276,8 @@ internal fun MeloDock(
                             fallbackSurface = surfaceColor,
                             fallbackBorder = borderColor,
                             glowFactor = effectiveGlow,
+                            surfaceStyle = meloColors.surfaceStyle,
+                            outlineBorder = meloColors.glassBorder,
                         ),
             ) {
                 if (hasTrack) {
@@ -319,6 +324,8 @@ internal fun MeloDock(
                                     fallbackSurface = surfaceColor,
                                     fallbackBorder = borderColor,
                                     glowFactor = effectiveGlow,
+                                    surfaceStyle = meloColors.surfaceStyle,
+                                    outlineBorder = meloColors.glassBorder,
                                 ),
                     ) {
                         miniPlayerContent(Modifier.fillMaxWidth())
@@ -342,6 +349,8 @@ internal fun MeloDock(
                                     fallbackSurface = surfaceColor,
                                     fallbackBorder = borderColor,
                                     glowFactor = effectiveGlow,
+                                    surfaceStyle = meloColors.surfaceStyle,
+                                    outlineBorder = meloColors.glassBorder,
                                 ),
                     ) {
                         DockNavigationRow(

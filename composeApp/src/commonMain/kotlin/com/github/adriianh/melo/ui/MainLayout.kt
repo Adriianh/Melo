@@ -366,6 +366,7 @@ private fun DesktopMainLayout(
                         DesktopPlayerBar(
                             isDockedPaneVisible = showDockedPane,
                             activeDockedSection = desktopPaneSection,
+                            glowFactor = settings.resolveSidebarGlowFactor(),
                             onOpenNowPlaying = onOpenNowPlaying,
                             onToggleLyrics = { toggleDockedSection(PanelSection.LYRICS) },
                             onToggleQueue = { toggleDockedSection(PanelSection.QUEUE) },
