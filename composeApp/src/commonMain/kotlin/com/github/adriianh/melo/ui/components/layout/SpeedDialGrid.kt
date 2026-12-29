@@ -180,12 +180,7 @@ private fun SpeedDialRowItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        MeloAsyncImage(
-            url = artworkUrl,
-            contentDescription = title,
-            size = 48.dp,
-            shape = RoundedCornerShape(6.dp),
-        )
+        MeloAsyncImage(url = artworkUrl, contentDescription = title, size = 48.dp, shape = RoundedCornerShape(6.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,

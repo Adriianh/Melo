@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Downloading
@@ -20,6 +21,7 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_add_to_queue
 import com.github.adriianh.melo.resources.common_action_share
+import com.github.adriianh.melo.resources.detail_menu_select_tracks
 import com.github.adriianh.melo.resources.stats_action_view_stats
 import com.github.adriianh.melo.resources.track_menu_add_to_likes
 import com.github.adriianh.melo.resources.track_menu_add_to_playlist
@@ -89,6 +91,7 @@ data class SongMenuContext(
     val onCreatePlaylistAndAdd: (String) -> Unit = {},
     val onDownload: (() -> Unit)? = null,
     val onDeleteDownload: (() -> Unit)? = null,
+    val onSelectTrack: (() -> Unit)? = null,
     val onGoToArtist: (() -> Unit)? = null,
     val onGoToAlbum: (() -> Unit)? = null,
     val onViewStats: (() -> Unit)? = null,
@@ -188,6 +191,16 @@ private fun buildLibraryGroup(
             ),
         )
         buildDownloadEntry(track, context)?.let(::add)
+        if (context.onSelectTrack != null) {
+            add(
+                SongMenuEntry.Action(
+                    id = "select_track",
+                    icon = Icons.Default.Checklist,
+                    label = UiText.Resource(Res.string.detail_menu_select_tracks),
+                    onClick = context.onSelectTrack,
+                ),
+            )
+        }
     }
 
 private fun buildDownloadEntry(

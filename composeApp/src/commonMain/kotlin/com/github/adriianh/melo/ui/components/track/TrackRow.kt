@@ -102,10 +102,10 @@ fun TrackRow(
     val hasDragController = LocalTrackDragController.current != null
     val showDesktopDragGrip = isDesktop && isEnabled && !isSelectionMode && hasDragController
     val enableRowBatchDrag = isDesktop && isEnabled && isSelectionMode && isSelected && hasDragController
-    val enableMobileTouchDrag = !isDesktop && isEnabled && hasDragController
-    val enableRowDrag = enableRowBatchDrag || enableMobileTouchDrag
-    val resolvedLongClick: (() -> Unit)? =
-        onLongClick ?: if (hasContextMenu) {
+    val enableMobileTouchGesture = !isDesktop && isEnabled && hasDragController
+    val enableRowDrag = enableRowBatchDrag || enableMobileTouchGesture
+    val openContextMenuAction: (() -> Unit)? =
+        if (hasContextMenu) {
             {
                 val anchor = rowBounds?.let { SongMenuAnchor.Bounds(it) }
                 if (onOpenContextMenu != null) {
@@ -118,6 +118,7 @@ fun TrackRow(
         } else {
             null
         }
+    val resolvedLongClick: (() -> Unit)? = onLongClick ?: openContextMenuAction
 
     val backgroundColor =
         when {
@@ -159,13 +160,14 @@ fun TrackRow(
                             onClick()
                         }
                     },
-                    onLongClick = if (enableMobileTouchDrag) null else resolvedLongClick,
+                    onLongClick = if (enableMobileTouchGesture) null else resolvedLongClick,
                 ).desktopTrackDragSource(
                     track = track,
                     enabled = enableRowDrag,
                     isSelectionMode = isSelectionMode,
                     isSelected = isSelected,
-                    onLongPressRelease = resolvedLongClick,
+                    onLongPressRelease = openContextMenuAction,
+                    onLongPressActivate = onLongClick,
                 ).padding(
                     start = if (showDesktopDragGrip) 2.dp else 12.dp,
                     end = 12.dp,

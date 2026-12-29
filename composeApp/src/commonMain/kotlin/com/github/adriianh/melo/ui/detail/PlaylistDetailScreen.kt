@@ -383,6 +383,7 @@ fun PlaylistDetailScreen(
         onArtistClick = onArtistClick,
         onAlbumClick = onAlbumClick,
         onAlbumWithArtistClick = onAlbumWithArtistClick,
+        onSelectTrack = { track -> selectedTrackIds = selectedTrackIds + track.id },
         onRemoveFromPlaylist =
             if (isCustomPlaylist) {
                 { track ->

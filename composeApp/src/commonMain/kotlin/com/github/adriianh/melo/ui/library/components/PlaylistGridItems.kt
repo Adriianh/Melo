@@ -140,6 +140,9 @@ fun CustomPlaylistGridCard(
     val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     val toggleBatch = { batchSelection?.toggle(batchRef) ?: Unit }
 
+    val coverArtworkUrl = playlist.coverUri ?: playlist.artworks.firstOrNull()
+    val longClickAction = if (isDesktop) toggleBatch else null
+
     Card(
         modifier =
             modifier
@@ -157,12 +160,13 @@ fun CustomPlaylistGridCard(
                             onClick()
                         }
                     },
-                    onLongClick = if (isDesktop) toggleBatch else null,
+                    onLongClick = longClickAction,
                 ).desktopCollectionDragSource(
                     ref = batchRef,
-                    artworkUrl = playlist.coverUri ?: playlist.artworks.firstOrNull(),
+                    artworkUrl = coverArtworkUrl,
                     enabled = isAvailable,
-                    onLongPressRelease = toggleBatch,
+                    onLongPressRelease = { showMenu = true },
+                    onLongPressActivate = toggleBatch,
                 ),
         shape = RoundedCornerShape(12.dp),
         colors =
@@ -176,85 +180,20 @@ fun CustomPlaylistGridCard(
                     .fillMaxSize()
                     .padding(10.dp),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(115.dp),
-            ) {
-                PlaylistIdentityCover(
-                    playlist = playlist,
-                    glyphSize = 44.dp,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .alpha(if (isAvailable) 1f else 0.45f),
-                )
-
-                if (hasDownloaded) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(4.dp)
-                                .background(
-                                    MeloColors.surface0.copy(alpha = 0.85f),
-                                    shape = RoundedCornerShape(6.dp),
-                                ).padding(3.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DownloadDone,
-                            contentDescription = stringResource(Res.string.a11y_available_offline),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                }
-
-                if (isBatchMode) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .clip(CircleShape)
-                                .background(MeloColors.surface0.copy(alpha = 0.85f))
-                                .padding(2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BatchSelectionIndicator(isSelected = isBatchSelected)
-                    }
-                } else {
-                    Box(
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(4.dp),
-                    ) {
-                        IconButton(
-                            onClick = { showMenu = true },
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(Res.string.a11y_more_options),
-                                tint = MeloColors.textSecondary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        PlaylistOptionsMenu(
-                            expanded = showMenu,
-                            onDismiss = { showMenu = false },
-                            onRename = onRename,
-                            onDelete = onDelete,
-                            isSelectedForMerge = isBatchSelected,
-                            onToggleSelectForMerge = batchSelection?.let { { it.toggle(batchRef) } },
-                            onMergeWith = batchSelection?.let { { it.openMergeWithSingle(batchRef) } },
-                        )
-                    }
-                }
-            }
+            customPlaylistGridCover(
+                playlist = playlist,
+                isAvailable = isAvailable,
+                hasDownloaded = hasDownloaded,
+                isBatchMode = isBatchMode,
+                isBatchSelected = isBatchSelected,
+                showMenu = showMenu,
+                onOpenMenu = { showMenu = true },
+                onDismissMenu = { showMenu = false },
+                onRename = onRename,
+                onDelete = onDelete,
+                onToggleSelectForMerge = batchSelection?.let { { it.toggle(batchRef) } },
+                onMergeWith = batchSelection?.let { { it.openMergeWithSingle(batchRef) } },
+            )
 
             Spacer(Modifier.height(8.dp))
 
@@ -278,6 +217,103 @@ fun CustomPlaylistGridCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun customPlaylistGridCover(
+    playlist: Playlist,
+    isAvailable: Boolean,
+    hasDownloaded: Boolean,
+    isBatchMode: Boolean,
+    isBatchSelected: Boolean,
+    showMenu: Boolean,
+    onOpenMenu: () -> Unit,
+    onDismissMenu: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onToggleSelectForMerge: (() -> Unit)?,
+    onMergeWith: (() -> Unit)?,
+) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(115.dp),
+    ) {
+        PlaylistIdentityCover(
+            playlist = playlist,
+            glyphSize = 44.dp,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .alpha(if (isAvailable) 1f else 0.45f),
+        )
+
+        if (hasDownloaded) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .background(
+                            MeloColors.surface0.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(6.dp),
+                        ).padding(3.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DownloadDone,
+                    contentDescription = stringResource(Res.string.a11y_available_offline),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+
+        if (isBatchMode) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(CircleShape)
+                        .background(MeloColors.surface0.copy(alpha = 0.85f))
+                        .padding(2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BatchSelectionIndicator(isSelected = isBatchSelected)
+            }
+        } else {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp),
+            ) {
+                IconButton(
+                    onClick = onOpenMenu,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(Res.string.a11y_more_options),
+                        tint = MeloColors.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                PlaylistOptionsMenu(
+                    expanded = showMenu,
+                    onDismiss = onDismissMenu,
+                    onRename = onRename,
+                    onDelete = onDelete,
+                    isSelectedForMerge = isBatchSelected,
+                    onToggleSelectForMerge = onToggleSelectForMerge,
+                    onMergeWith = onMergeWith,
+                )
+            }
         }
     }
 }
@@ -321,7 +357,7 @@ fun RemotePlaylistGridCard(
                     artworkUrl = playlist.artworkUrl,
                     subtitle = playlist.author,
                     enabled = isAvailable,
-                    onLongPressRelease = toggleBatch,
+                    onLongPressActivate = toggleBatch,
                 ),
         shape = RoundedCornerShape(12.dp),
         colors =

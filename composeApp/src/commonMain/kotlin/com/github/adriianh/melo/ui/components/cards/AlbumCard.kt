@@ -91,34 +91,15 @@ fun AlbumCard(
                 ).then(dragModifier)
                 .padding(4.dp),
     ) {
-        Box(modifier = Modifier.size(cardWidth)) {
-            MeloAsyncImage(
-                url = artworkUrl,
-                contentDescription = title,
-                size = cardWidth,
-                shape = RoundedCornerShape(8.dp),
-            )
-            if (isSelectionMode || isSelected) {
-                Box(
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .clip(CircleShape)
-                            .background(MeloColors.surface0.copy(alpha = 0.85f))
-                            .padding(2.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BatchSelectionIndicator(isSelected = isSelected)
-                }
-            } else if (onOpenContextMenu != null) {
-                CardContextMenuButton(
-                    isVisible = isHovered,
-                    onOpenMenu = onOpenContextMenu,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                )
-            }
-        }
+        AlbumCardArtworkBox(
+            title = title,
+            artworkUrl = artworkUrl,
+            cardWidth = cardWidth,
+            isSelectionMode = isSelectionMode,
+            isSelected = isSelected,
+            isHovered = isHovered,
+            onOpenContextMenu = onOpenContextMenu,
+        )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = title,
@@ -135,5 +116,45 @@ fun AlbumCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun AlbumCardArtworkBox(
+    title: String,
+    artworkUrl: String?,
+    cardWidth: Dp,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
+    isHovered: Boolean,
+    onOpenContextMenu: ((SongMenuAnchor?) -> Unit)?,
+) {
+    Box(modifier = Modifier.size(cardWidth)) {
+        MeloAsyncImage(
+            url = artworkUrl,
+            contentDescription = title,
+            size = cardWidth,
+            shape = RoundedCornerShape(8.dp),
+        )
+        if (isSelectionMode || isSelected) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(CircleShape)
+                        .background(MeloColors.surface0.copy(alpha = 0.85f))
+                        .padding(2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BatchSelectionIndicator(isSelected = isSelected)
+            }
+        } else if (onOpenContextMenu != null) {
+            CardContextMenuButton(
+                isVisible = isHovered,
+                onOpenMenu = onOpenContextMenu,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
+        }
     }
 }

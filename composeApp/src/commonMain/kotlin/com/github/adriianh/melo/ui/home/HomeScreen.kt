@@ -145,6 +145,7 @@ fun HomeScreen(
         activeAccent = activeAccent,
         onArtistClick = onArtistClick,
         onAlbumWithArtistClick = { album, artist -> onAlbumClick(album, album, null, artist) },
+        onSelectTrack = { track -> selectedTrackIds = selectedTrackIds + track.id },
     )
 
     val playlistEntityMenuState = rememberEntityContextMenuState()

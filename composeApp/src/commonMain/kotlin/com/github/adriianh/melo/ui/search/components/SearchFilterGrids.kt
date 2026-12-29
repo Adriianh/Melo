@@ -59,7 +59,8 @@ fun AlbumsResultsContent(
                     ref = albumRef,
                     artworkUrl = album.artworkUrl,
                     subtitle = album.author,
-                    onLongPressRelease = batchSelection?.let { { it.toggle(albumRef) } },
+                    onLongPressRelease = entityMenu?.let { menu -> { menu.openAlbum(album, null) } },
+                    onLongPressActivate = batchSelection?.let { { it.toggle(albumRef) } },
                 ),
         )
     }
@@ -142,7 +143,8 @@ fun PlaylistsResultsContent(
                     ref = plRef,
                     artworkUrl = playlist.artworkUrl,
                     subtitle = playlist.author,
-                    onLongPressRelease = batchSelection?.let { { it.toggle(plRef) } },
+                    onLongPressRelease = entityMenu?.let { menu -> { menu.openPlaylist(playlist, null) } },
+                    onLongPressActivate = batchSelection?.let { { it.toggle(plRef) } },
                 ),
         )
     }
