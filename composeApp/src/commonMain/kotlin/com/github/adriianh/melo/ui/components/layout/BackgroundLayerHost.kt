@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import com.github.adriianh.core.domain.model.AppearanceState
 import com.github.adriianh.core.domain.model.BackgroundImageConfig
@@ -80,9 +82,10 @@ fun BackgroundLayerHost(
     val systemReduceMotion = rememberPrefersReducedMotion()
     val effectiveReduceMotion = appearance.isReducedMotion || systemReduceMotion
     val allowAnimation = animateOrbs && !effectiveReduceMotion
+    val isDarkTheme = LocalMeloColors.current.isDark
     val isCompact = isCompactOverride ?: rememberMeloWindowSizeClass().isCompact
     val activeImage = appearance.activeBackgroundImage(isCompact)
-    val guardedScrim = appearance.effectiveGuardedScrimAlpha(isCompact)
+    val guardedScrim = appearance.effectiveGuardedScrimAlpha(isCompact = isCompact, isDarkTheme = isDarkTheme)
     val isWindowVisible = LocalWindowActivity.current.isVisible
     val shouldAnimateOrbs = allowAnimation && isWindowVisible && appearance.orbsOverBackground
     val instantTransition = effectiveReduceMotion || isThumbnail
@@ -158,6 +161,7 @@ private fun NonDynamicBackgroundLayer(
     instantTransition: Boolean,
 ) {
     val meloColors = LocalMeloColors.current
+    val isDarkTheme = meloColors.isDark
     val resolvedBitmap =
         rememberBackgroundBitmap(
             mode = mode,
@@ -167,7 +171,16 @@ private fun NonDynamicBackgroundLayer(
             preloadedBitmap = preloadedBitmap,
             isThumbnail = isThumbnail,
         )
-    val baseSurface = if (mode == BackgroundMode.SOLID_AMOLED) Color.Black else meloColors.surface0
+    val baseSurface = if (mode == BackgroundMode.SOLID_AMOLED && isDarkTheme) Color.Black else meloColors.surface0
+    val scrimColor = if (isDarkTheme) Color.Black else Color(0xFFF5F7FA)
+    val effectiveScrimOverlayAlpha =
+        if (!isDarkTheme && mode == BackgroundMode.FIXED_GRADIENT) {
+            val avgGradientLum =
+                (Color(appearance.gradientStartArgb).luminance() + Color(appearance.gradientEndArgb).luminance()) * 0.5f
+            if (avgGradientLum >= 0.45f) animatedScrim * 0.25f else animatedScrim * 0.45f
+        } else {
+            animatedScrim
+        }
 
     Box(
         modifier =
@@ -182,16 +195,18 @@ private fun NonDynamicBackgroundLayer(
                 activeImage = activeImage,
                 bitmap = resolvedBitmap,
                 guardedScrim = animatedScrim,
+                isDarkTheme = isDarkTheme,
+                scrimColor = scrimColor,
                 isThumbnail = isThumbnail,
                 instantTransition = instantTransition,
             )
 
-            // Layer 3: Contrast-guarded black scrim
+            // Layer 3: Contrast-guarded theme-aware scrim veil
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = animatedScrim)),
+                        .background(scrimColor.copy(alpha = effectiveScrimOverlayAlpha)),
             )
 
             // Layer 4: Subtle 8% accent tint radial wash
@@ -330,13 +345,23 @@ private fun BackgroundBaseLayer(
     activeImage: BackgroundImageConfig,
     bitmap: ImageBitmap?,
     guardedScrim: Float,
+    isDarkTheme: Boolean,
+    scrimColor: Color,
     isThumbnail: Boolean,
     instantTransition: Boolean,
 ) {
     when (mode) {
         BackgroundMode.FIXED_GRADIENT -> {
-            val startColor = remember(appearance.gradientStartArgb) { Color(appearance.gradientStartArgb) }
-            val endColor = remember(appearance.gradientEndArgb) { Color(appearance.gradientEndArgb) }
+            val (startColor, endColor) =
+                remember(appearance.gradientStartArgb, appearance.gradientEndArgb, isDarkTheme) {
+                    val rawStart = Color(appearance.gradientStartArgb)
+                    val rawEnd = Color(appearance.gradientEndArgb)
+                    if (!isDarkTheme && (rawStart.luminance() + rawEnd.luminance()) * 0.5f < 0.45f) {
+                        lerp(rawStart, Color(0xFFF4F6FA), 0.72f) to lerp(rawEnd, Color(0xFFF4F6FA), 0.72f)
+                    } else {
+                        rawStart to rawEnd
+                    }
+                }
             Box(
                 modifier =
                     Modifier
@@ -352,7 +377,7 @@ private fun BackgroundBaseLayer(
                 val zoom = activeImage.clampedZoom
                 val costlyFallbackFilter =
                     if (isThumbnail && isThumbnailBlurCostly()) {
-                        ColorFilter.tint(Color.Black.copy(alpha = guardedScrim * 0.45f), BlendMode.SrcOver)
+                        ColorFilter.tint(scrimColor.copy(alpha = guardedScrim * 0.45f), BlendMode.SrcOver)
                     } else {
                         null
                     }
@@ -373,16 +398,17 @@ private fun BackgroundBaseLayer(
                     colorFilter = costlyFallbackFilter,
                 )
             } else {
-                // Warm twilight fallback gradient when Own image mode is selected without an image yet
+                val fallbackColors =
+                    if (isDarkTheme) {
+                        listOf(Color(0xFF4B1E3E), Color(0xFF1F1633), Color(0xFF0E1320))
+                    } else {
+                        listOf(Color(0xFFF5E1EE), Color(0xFFE8E4F7), Color(0xFFF1F4F9))
+                    }
                 Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF4B1E3E), Color(0xFF1F1633), Color(0xFF0E1320)),
-                                ),
-                            ),
+                            .background(Brush.linearGradient(colors = fallbackColors)),
                 )
             }
         }
@@ -408,15 +434,17 @@ private fun BackgroundBaseLayer(
                         filterQuality = FilterQuality.Medium,
                     )
                 } else {
+                    val fallbackColors =
+                        if (isDarkTheme) {
+                            listOf(Color(0xFF392B48), Color(0xFF172738))
+                        } else {
+                            listOf(Color(0xFFE8E3F2), Color(0xFFE4EEF6))
+                        }
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(Color(0xFF392B48), Color(0xFF172738)),
-                                    ),
-                                ),
+                                .background(Brush.linearGradient(colors = fallbackColors)),
                     )
                 }
             }

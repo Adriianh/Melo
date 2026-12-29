@@ -60,6 +60,7 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.appearance_a11y_mini_preview
 import com.github.adriianh.melo.resources.appearance_a11y_option_selected
 import com.github.adriianh.melo.theme.MeloTheme
+import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -77,8 +78,16 @@ internal fun BackgroundModeThumbnailGrid(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth().selectableGroup()) {
-        val columns = if (maxWidth >= 460.dp) 5 else 3
-        val rows = remember(columns) { BackgroundMode.entries.chunked(columns) }
+        val visibleModes =
+            remember(isDarkTheme) {
+                if (isDarkTheme) {
+                    BackgroundMode.entries
+                } else {
+                    BackgroundMode.entries.filter { it != BackgroundMode.SOLID_AMOLED }
+                }
+            }
+        val columns = if (maxWidth >= 460.dp) visibleModes.size else 3
+        val rows = remember(columns, visibleModes) { visibleModes.chunked(columns) }
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -312,6 +321,8 @@ private fun AppearanceOptionThumbnailCard(
             }
 
             if (selected) {
+                val badgeCheckTint =
+                    if (ColorUtils.contrastRatio(Color.White, primary) >= 3f) Color.White else Color.Black
                 Box(
                     modifier =
                         Modifier
@@ -325,7 +336,7 @@ private fun AppearanceOptionThumbnailCard(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = null,
-                        tint = Color.Black,
+                        tint = badgeCheckTint,
                         modifier = Modifier.size(12.dp),
                     )
                 }
