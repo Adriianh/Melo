@@ -3,6 +3,9 @@ package com.github.adriianh.melo.util
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.SurfaceStyle
 
 interface MeloColorScheme {
     val isDark: Boolean
@@ -23,12 +26,91 @@ interface MeloColorScheme {
     val chromePillBorder: Color
     val brandAccent: Color get() = Color(0xFFFF2D55)
     val reduceTransparency: Boolean get() = false
+    val surfaceStyle: SurfaceStyle
+        get() = if (reduceTransparency) SurfaceStyle.SOLID else SurfaceStyle.GLASS
+
+    val surfaceBorderWidth: Dp
+        get() = if (surfaceStyle == SurfaceStyle.OUTLINE) 1.5.dp else 1.dp
+
+    val cardSurface: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> surface1
+                SurfaceStyle.OUTLINE -> glassFill
+                SurfaceStyle.GLASS -> surface1.copy(alpha = 0.52f)
+            }
+
+    val cardBorder: Color
+        get() = if (surfaceStyle == SurfaceStyle.SOLID) border else glassBorder
+
+    val pillSurface: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> surface1
+                SurfaceStyle.OUTLINE -> chromePillFill
+                SurfaceStyle.GLASS -> glassSurface.copy(alpha = 0.50f)
+            }
+
+    val pillElevatedSurface: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> surface2
+                SurfaceStyle.OUTLINE -> glassSurface
+                SurfaceStyle.GLASS -> glassSurface.copy(alpha = 0.64f)
+            }
+
+    val pillBorder: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> borderStrong
+                SurfaceStyle.OUTLINE -> chromePillBorder
+                SurfaceStyle.GLASS -> glassBorder
+            }
+
+    val popupSurface: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> if (isDark) Color(0xFF2B2B2B) else surface1
+                SurfaceStyle.OUTLINE -> surface1.copy(alpha = 0.80f)
+                SurfaceStyle.GLASS -> glassSurface.copy(alpha = 0.86f)
+            }
+
+    val popupBorder: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> if (isDark) Color(0xFF3D3D3D) else borderStrong
+                SurfaceStyle.OUTLINE -> glassBorder
+                SurfaceStyle.GLASS -> glassBorder
+            }
+
+    val modalSurface: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> surface1
+                SurfaceStyle.OUTLINE -> surface1.copy(alpha = 0.84f)
+                SurfaceStyle.GLASS -> glassSurface.copy(alpha = 0.88f)
+            }
+
+    val modalBorder: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> borderStrong
+                SurfaceStyle.OUTLINE -> glassBorder
+                SurfaceStyle.GLASS -> glassBorder
+            }
+
     val menuLikeTint: Color get() = if (isDark) Color(0xFFFFA8C9) else Color(0xFFD81B60)
     val menuQueueTint: Color get() = if (isDark) Color(0xFF9FC9F5) else Color(0xFF1565C0)
     val menuDestructive: Color get() = if (isDark) Color(0xFFFFB4A8) else Color(0xFFC62828)
-    val menuSheetSurface: Color get() = if (isDark) Color(0xFF262626) else surface1
-    val menuPopupSurface: Color get() = if (isDark) Color(0xFF2B2B2B) else surface1
-    val menuPopupBorder: Color get() = if (isDark) Color(0xFF3D3D3D) else borderStrong
+    val menuSheetSurface: Color
+        get() =
+            when (surfaceStyle) {
+                SurfaceStyle.SOLID -> if (isDark) Color(0xFF262626) else surface1
+                SurfaceStyle.OUTLINE -> surface1.copy(alpha = 0.90f)
+                SurfaceStyle.GLASS -> glassSurface.copy(alpha = 0.92f)
+            }
+    val menuPopupSurface: Color get() = popupSurface
+    val menuPopupBorder: Color get() = popupBorder
     val menuDivider: Color get() = if (isDark) Color(0xFF333333) else border
 }
 
@@ -45,7 +127,7 @@ object DarkMeloColors : MeloColorScheme {
     override val glassSurface = Color(0xCC1C1C1E)
     override val glassFill = Color(0x331C1C1E)
     override val glassBorder = Color(0x26FFFFFF)
-    override val playerBarFill = Color(0xF21C1C1E)
+    override val playerBarFill = Color(0x8A12141C)
     override val playerBarBorder = Color(0x33FFFFFF)
     override val chromePillFill = Color(0x0FFFFFFF)
     override val chromePillBorder = Color(0x1FFFFFFF)
@@ -64,7 +146,7 @@ object LightMeloColors : MeloColorScheme {
     override val glassSurface = Color(0xD9FFFFFF)
     override val glassFill = Color(0xB3FFFFFF)
     override val glassBorder = Color(0x1F000000)
-    override val playerBarFill = Color(0xE6FFFFFF)
+    override val playerBarFill = Color(0x99EEF1F6)
     override val playerBarBorder = Color(0x1F000000)
     override val chromePillFill = Color(0x0A000000)
     override val chromePillBorder = Color(0x14000000)
@@ -88,6 +170,8 @@ data class AnimatedMeloColors(
     override val chromePillFill: Color,
     override val chromePillBorder: Color,
     override val reduceTransparency: Boolean = false,
+    override val surfaceStyle: SurfaceStyle =
+        if (reduceTransparency) SurfaceStyle.SOLID else SurfaceStyle.GLASS,
 ) : MeloColorScheme
 
 val LocalMeloColors = staticCompositionLocalOf<MeloColorScheme> { DarkMeloColors }

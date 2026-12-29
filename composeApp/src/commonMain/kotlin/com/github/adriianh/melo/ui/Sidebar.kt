@@ -234,6 +234,8 @@ internal fun MainSidebar(
                     fallbackSurface = meloColors.surface0,
                     fallbackBorder = meloColors.border,
                     glowFactor = effectiveGlowFactor,
+                    surfaceStyle = meloColors.surfaceStyle,
+                    outlineBorder = meloColors.glassBorder,
                 ),
     ) {
         val compactVertical = maxHeight < SidebarCompactHeightThreshold
