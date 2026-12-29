@@ -245,8 +245,8 @@ private fun PlaylistHeaderInfoBlock(
                 val label = PlaylistTag.fromId(tagId)?.let { stringResource(it.labelRes()) } ?: tagId
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = MeloColors.surface1.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, MeloColors.borderStrong),
+                    color = MeloColors.pillSurface,
+                    border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                 ) {
                     Text(
                         text = label,

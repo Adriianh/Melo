@@ -132,9 +132,10 @@ fun ArtistHeaderCard(
                 onClick = onShuffleClick,
                 colors =
                     ButtonDefaults.buttonColors(
-                        containerColor = MeloColors.surface2,
+                        containerColor = MeloColors.pillElevatedSurface,
                         contentColor = MeloColors.textPrimary,
                     ),
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                 shape = RoundedCornerShape(24.dp),
                 enabled = hasTracks,
                 modifier = Modifier.weight(1f).height(44.dp),
@@ -159,8 +160,8 @@ fun ArtistHeaderCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = MeloColors.surface2,
-                border = BorderStroke(0.5.dp, MeloColors.border),
+                color = MeloColors.pillElevatedSurface,
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                 modifier =
                     Modifier
                         .size(44.dp)
@@ -184,13 +185,14 @@ fun ArtistHeaderCard(
                 onClick = onToggleFollow,
                 colors =
                     ButtonDefaults.buttonColors(
-                        containerColor = if (isSaved) accentColor.copy(alpha = 0.15f) else MeloColors.surface2,
+                        containerColor =
+                            if (isSaved) accentColor.copy(alpha = 0.15f) else MeloColors.pillElevatedSurface,
                         contentColor = if (isSaved) accentColor else MeloColors.textPrimary,
                     ),
                 border =
                     BorderStroke(
-                        0.5.dp,
-                        if (isSaved) accentColor.copy(alpha = 0.4f) else MeloColors.border,
+                        MeloColors.surfaceBorderWidth,
+                        if (isSaved) accentColor.copy(alpha = 0.4f) else MeloColors.pillBorder,
                     ),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.height(44.dp),

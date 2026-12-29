@@ -37,8 +37,8 @@ fun ExpandableDescriptionCard(
     var expanded by remember { mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MeloColors.glassFill.copy(alpha = 0.3f),
-        border = BorderStroke(0.5.dp, MeloColors.glassBorder),
+        color = MeloColors.cardSurface,
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
         modifier = modifier,
     ) {
         Column(modifier = Modifier.padding(14.dp)) {

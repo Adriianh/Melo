@@ -408,8 +408,8 @@ private fun PreviewArtworkButton(
 private fun ReasonPillChip(text: String) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = MeloColors.surface2,
-        border = BorderStroke(1.dp, MeloColors.border.copy(alpha = 0.4f)),
+        color = MeloColors.pillSurface,
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
         modifier = Modifier.widthIn(max = 180.dp),
     ) {
         Text(
