@@ -12,8 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,10 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -84,6 +80,7 @@ import com.github.adriianh.melo.ui.player.components.DockedLyricsContent
 import com.github.adriianh.melo.ui.player.components.DockedQueueContent
 import com.github.adriianh.melo.ui.player.components.DockedTooltipIconButton
 import com.github.adriianh.melo.ui.player.components.NowPlayingLyricsConfig
+import com.github.adriianh.melo.ui.sidebar.sidebarAtmosphericSurface
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -102,9 +99,6 @@ private val DockCompactMinContentHeight = 200.dp
 private val DockStandardMinContentHeight = 220.dp
 private val DockCompactChromeReservedHeight = 152.dp
 private val DockStandardChromeReservedHeight = 166.dp
-private val DockSecondaryText = Color.White.copy(alpha = 0.70f)
-private val DockDarkSurfaceTop = Color(0xFF141720)
-private val DockDarkSurfaceBottom = Color(0xFF0A0C11)
 
 internal val LocalDockedPaneOverlayMode = compositionLocalOf { false }
 
@@ -147,81 +141,6 @@ private fun Settings.resolveDockGlowFactor(): Float {
         NowPlayingBlurIntensity.MEDIUM -> 1.0f
         NowPlayingBlurIntensity.INTENSE -> 1.45f
     }
-}
-
-private fun Modifier.dockAtmosphericSurface(
-    shape: RoundedCornerShape,
-    accent: Color,
-    reduceTransparency: Boolean,
-    fallbackSurface: Color,
-    fallbackBorder: Color,
-    glowFactor: Float,
-    isLyricsTab: Boolean,
-    isOverlay: Boolean = false,
-): Modifier {
-    val surfaceTopAlpha = if (isOverlay) 0.96f else 0.90f
-    val surfaceBottomAlpha = if (isOverlay) 0.98f else 0.94f
-    val surfaceBrush =
-        if (reduceTransparency) {
-            SolidColor(fallbackSurface)
-        } else {
-            Brush.verticalGradient(
-                colors =
-                    listOf(
-                        DockDarkSurfaceTop.copy(alpha = surfaceTopAlpha),
-                        DockDarkSurfaceBottom.copy(alpha = surfaceBottomAlpha),
-                    ),
-            )
-        }
-    val borderBrush =
-        if (reduceTransparency) {
-            SolidColor(fallbackBorder)
-        } else {
-            Brush.linearGradient(
-                colors =
-                    listOf(
-                        Color.White.copy(alpha = 0.22f),
-                        accent.copy(alpha = 0.28f),
-                        Color.White.copy(alpha = 0.10f),
-                        Color.White.copy(alpha = 0.06f),
-                    ),
-            )
-        }
-    return this
-        .clip(shape)
-        .background(surfaceBrush)
-        .drawBehind {
-            if (!reduceTransparency && glowFactor > 0f) {
-                drawRect(
-                    brush =
-                        Brush.radialGradient(
-                            colors =
-                                listOf(
-                                    accent.copy(alpha = (0.24f * glowFactor).coerceAtMost(0.42f)),
-                                    accent.copy(alpha = (0.08f * glowFactor).coerceAtMost(0.16f)),
-                                    Color.Transparent,
-                                ),
-                            center = Offset(x = size.width * 0.5f, y = size.height * 0.14f),
-                            radius = size.width * 1.15f,
-                        ),
-                )
-                if (isLyricsTab) {
-                    drawRect(
-                        brush =
-                            Brush.radialGradient(
-                                colors =
-                                    listOf(
-                                        accent.copy(alpha = (0.16f * glowFactor).coerceAtMost(0.30f)),
-                                        accent.copy(alpha = (0.05f * glowFactor).coerceAtMost(0.12f)),
-                                        Color.Transparent,
-                                    ),
-                                center = Offset(x = size.width * 0.5f, y = size.height * 0.58f),
-                                radius = size.width * 1.1f,
-                            ),
-                    )
-                }
-            }
-        }.border(1.dp, borderBrush, shape)
 }
 
 private fun Settings.toDockedLyricsConfig(): NowPlayingLyricsConfig =
@@ -387,8 +306,8 @@ fun DesktopNowPlayingDockedPaneContent(
         animationSpec = tween(durationMillis = if (reducedMotion) 0 else 450, easing = FastOutSlowInEasing),
         label = "DockedAccentColor",
     )
+    val meloColors = MeloColors
     val dockShape = RoundedCornerShape(DockCornerRadius)
-    val reduceTransparency = MeloColors.reduceTransparency
     val isOverlay = LocalDockedPaneOverlayMode.current
     val outerModifier =
         if (isOverlay) {
@@ -406,15 +325,18 @@ fun DesktopNowPlayingDockedPaneContent(
     Box(
         modifier =
             outerModifier
-                .dockAtmosphericSurface(
+                .sidebarAtmosphericSurface(
                     shape = dockShape,
                     accent = animatedAccent,
-                    reduceTransparency = reduceTransparency,
-                    fallbackSurface = MeloColors.surface1,
-                    fallbackBorder = MeloColors.border,
+                    isDarkTheme = meloColors.isDark,
+                    reduceTransparency = meloColors.reduceTransparency,
+                    fallbackSurface = meloColors.surface0,
+                    fallbackBorder = meloColors.border,
                     glowFactor = glowFactor,
-                    isLyricsTab = selectedSection == PanelSection.LYRICS,
+                    surfaceStyle = meloColors.surfaceStyle,
+                    outlineBorder = meloColors.glassBorder,
                     isOverlay = isOverlay,
+                    isLyricsTab = selectedSection == PanelSection.LYRICS,
                 ),
     ) {
         BoxWithConstraints(
@@ -507,7 +429,7 @@ private fun DockedPaneHeader(
             text = stringResource(Res.string.player_header_now_playing),
             style = MeloType.labelSmall,
             letterSpacing = 1.2.sp,
-            color = DockSecondaryText,
+            color = MeloColors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -517,14 +439,14 @@ private fun DockedPaneHeader(
             DockedTooltipIconButton(
                 icon = Icons.Default.OpenInFull,
                 contentDescription = stringResource(Res.string.a11y_expand_player),
-                tint = Color.White,
+                tint = MeloColors.textPrimary,
                 iconSize = 17.dp,
                 onClick = onExpandToFullscreen,
             )
             DockedTooltipIconButton(
                 icon = Icons.Default.Close,
                 contentDescription = stringResource(Res.string.a11y_close_panel),
-                tint = DockSecondaryText,
+                tint = MeloColors.textSecondary,
                 iconSize = 18.dp,
                 onClick = onClose,
             )
@@ -670,14 +592,14 @@ private fun DockedExpandedTrackHeader(
                             lineHeight = if (verticalMetrics.isCompactHeight) 22.sp else 24.sp,
                         ),
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MeloColors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = state.artist,
                     style = MeloType.body.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                    color = DockSecondaryText,
+                    color = MeloColors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
@@ -690,7 +612,7 @@ private fun DockedExpandedTrackHeader(
             DockedTooltipIconButton(
                 icon = if (state.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 contentDescription = stringResource(Res.string.a11y_favorite),
-                tint = if (state.isFavorite) activeAccent else DockSecondaryText,
+                tint = if (state.isFavorite) activeAccent else MeloColors.textSecondary,
                 iconSize = 22.dp,
                 onClick = onToggleFavorite,
             )
@@ -730,14 +652,14 @@ private fun DockedCompactTrackHeader(
                 text = state.title,
                 style = MeloType.titleMedium.copy(fontSize = 17.sp, lineHeight = 21.sp),
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MeloColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = state.artist,
                 style = MeloType.body.copy(fontSize = 13.sp, lineHeight = 17.sp),
-                color = DockSecondaryText,
+                color = MeloColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier =
@@ -750,7 +672,7 @@ private fun DockedCompactTrackHeader(
         DockedTooltipIconButton(
             icon = if (state.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             contentDescription = stringResource(Res.string.a11y_favorite),
-            tint = if (state.isFavorite) activeAccent else DockSecondaryText,
+            tint = if (state.isFavorite) activeAccent else MeloColors.textSecondary,
             iconSize = 20.dp,
             onClick = onToggleFavorite,
         )

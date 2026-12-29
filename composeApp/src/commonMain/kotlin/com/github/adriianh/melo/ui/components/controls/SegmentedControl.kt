@@ -3,6 +3,7 @@
 package com.github.adriianh.melo.ui.components.controls
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -36,11 +37,13 @@ fun <T> SegmentedControl(
         } else {
             modifier.width(IntrinsicSize.Max)
         }
+    val containerShape = RoundedCornerShape(14.dp)
     Row(
         modifier =
             widthModifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(MeloColors.chromePillFill)
+                .clip(containerShape)
+                .background(MeloColors.pillSurface)
+                .border(MeloColors.surfaceBorderWidth, MeloColors.pillBorder, containerShape)
                 .padding(3.dp),
     ) {
         options.forEach { option ->
@@ -50,7 +53,7 @@ fun <T> SegmentedControl(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(11.dp))
-                        .background(if (isSelected) MeloColors.surface1 else Color.Transparent)
+                        .background(if (isSelected) MeloColors.pillElevatedSurface else Color.Transparent)
                         .clickable { onSelect(option) }
                         .padding(
                             horizontal = if (fillMaxWidth) 6.dp else 12.dp,

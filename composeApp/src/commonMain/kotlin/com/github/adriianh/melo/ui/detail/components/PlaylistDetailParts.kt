@@ -126,7 +126,7 @@ fun RenamePlaylistDialog(
                 Text(stringResource(Res.string.common_action_cancel), color = MeloColors.textSecondary)
             }
         },
-        containerColor = MeloColors.surface1,
+        containerColor = MeloColors.modalSurface,
     )
 }
 
@@ -170,7 +170,7 @@ fun DeletePlaylistDialog(
                 Text(stringResource(Res.string.common_action_cancel), color = MeloColors.textSecondary)
             }
         },
-        containerColor = MeloColors.surface1,
+        containerColor = MeloColors.modalSurface,
     )
 }
 

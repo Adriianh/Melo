@@ -78,15 +78,15 @@ val LocalOnOpenShare = compositionLocalOf<((ShareDialogRequest) -> Unit)?> { nul
 
 internal object ShareDialogColors {
     val Surface: Color
-        @Composable get() = MeloColors.surface1
+        @Composable get() = MeloColors.modalSurface
     val SurfaceTrack: Color
-        @Composable get() = MeloColors.surface2
+        @Composable get() = MeloColors.pillSurface
     val SurfacePreviewWell: Color
-        @Composable get() = MeloColors.surface0
+        @Composable get() = MeloColors.cardSurface
     val SurfaceCard: Color
-        @Composable get() = MeloColors.surface2
+        @Composable get() = MeloColors.cardSurface
     val Border: Color
-        @Composable get() = MeloColors.borderStrong
+        @Composable get() = MeloColors.modalBorder
     val Accent: Color
         @Composable get() = MaterialTheme.colorScheme.primary
     val OnAccent: Color

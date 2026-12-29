@@ -73,7 +73,6 @@ import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-private val ArtistSecondaryText = Color.White.copy(alpha = 0.70f)
 private val ARTIST_METRIC_REGEX =
     Regex(
         pattern =
@@ -164,7 +163,7 @@ internal fun DockedArtistSectionContent(
                     text = stringResource(Res.string.player_artist_popular),
                     style = MeloType.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = ArtistSecondaryText,
+                    color = MeloColors.textSecondary,
                     letterSpacing = 1.sp,
                 )
             }
@@ -190,7 +189,7 @@ internal fun DockedArtistSectionContent(
                     text = stringResource(Res.string.player_artist_albums),
                     style = MeloType.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = ArtistSecondaryText,
+                    color = MeloColors.textSecondary,
                     letterSpacing = 1.sp,
                 )
             }
@@ -281,7 +280,7 @@ private fun DockedArtistHeader(
                         .size(96.dp)
                         .shadow(8.dp, CircleShape)
                         .clip(CircleShape)
-                        .border(1.5.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                        .border(1.5.dp, MeloColors.borderStrong, CircleShape)
                         .clickable { onArtistClick(artistDetails.id) },
                 size = 96.dp,
                 shape = CircleShape,
@@ -294,7 +293,7 @@ private fun DockedArtistHeader(
             text = artistDetails.name,
             style = MeloType.titleMedium.copy(fontSize = 20.sp, lineHeight = 25.sp),
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = MeloColors.textPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -305,7 +304,7 @@ private fun DockedArtistHeader(
             Text(
                 text = localizedMetric,
                 style = MeloType.labelSmall.copy(fontSize = 12.sp),
-                color = ArtistSecondaryText,
+                color = MeloColors.textSecondary,
                 textAlign = TextAlign.Center,
             )
         }
@@ -441,14 +440,14 @@ private fun DockedArtistTopSongRow(
                 text = track.title,
                 style = MeloType.labelMedium,
                 fontWeight = if (isPlayingThis) FontWeight.Bold else FontWeight.Medium,
-                color = if (isPlayingThis) activeAccent else Color.White,
+                color = if (isPlayingThis) activeAccent else MeloColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = track.artist,
                 style = MeloType.labelSmall.copy(fontSize = 11.sp),
-                color = ArtistSecondaryText,
+                color = MeloColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -489,7 +488,7 @@ private fun DockedArtistAlbumRow(
                 text = album.title,
                 style = MeloType.labelMedium,
                 fontWeight = FontWeight.Medium,
-                color = Color.White,
+                color = MeloColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -499,7 +498,7 @@ private fun DockedArtistAlbumRow(
                 Text(
                     text = yearOrAuthor,
                     style = MeloType.labelSmall.copy(fontSize = 11.sp),
-                    color = ArtistSecondaryText,
+                    color = MeloColors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

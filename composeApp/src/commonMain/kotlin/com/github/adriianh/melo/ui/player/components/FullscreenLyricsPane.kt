@@ -175,6 +175,7 @@ internal fun FullscreenLyricsPane(
 
         if (showFloatingControls && hasLyrics && controlsAlpha > 0.01f) {
             FullscreenLyricsFloatingControls(
+                style = resolvedStyle,
                 showSourceBadge = lyricsConfig.showSourceBadge,
                 showLanguageMenu = showLanguageMenu,
                 onShowLanguageMenuChange = { showLanguageMenu = it },
@@ -209,6 +210,8 @@ private fun FullscreenLyricsBody(
     isIdleHidden: Boolean,
     reducedMotion: Boolean,
 ) {
+    val secondaryTextColor =
+        if (style == FullscreenLyricsStyle.Docked) MeloColors.textSecondary else Color.White.copy(alpha = 0.72f)
     when {
         isLoading -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -222,7 +225,7 @@ private fun FullscreenLyricsBody(
                     Text(
                         text = stringResource(Res.string.player_lyrics_loading),
                         style = MeloType.body,
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = secondaryTextColor,
                     )
                 }
             }
@@ -263,7 +266,7 @@ private fun FullscreenLyricsBody(
                         trackLyrics?.error?.takeIf { it.isNotBlank() }
                             ?: stringResource(Res.string.player_lyrics_unavailable),
                     style = MeloType.body,
-                    color = Color.White.copy(alpha = 0.70f),
+                    color = secondaryTextColor,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -273,6 +276,7 @@ private fun FullscreenLyricsBody(
 
 @Composable
 private fun FullscreenLyricsFloatingControls(
+    style: FullscreenLyricsStyle,
     showSourceBadge: Boolean,
     showLanguageMenu: Boolean,
     onShowLanguageMenuChange: (Boolean) -> Unit,
@@ -284,6 +288,11 @@ private fun FullscreenLyricsFloatingControls(
     onSelectLanguage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDocked = style == FullscreenLyricsStyle.Docked
+    val controlContentColor = if (isDocked) MeloColors.textPrimary else Color.White.copy(alpha = 0.85f)
+    val controlFillColor = if (isDocked) MeloColors.pillSurface else Color.Black.copy(alpha = 0.36f)
+    val controlBorderColor = if (isDocked) MeloColors.pillBorder else Color.White.copy(alpha = 0.14f)
+
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -303,14 +312,14 @@ private fun FullscreenLyricsFloatingControls(
             onToggleTranslation = onToggleTranslation,
             onSelectLanguage = onSelectLanguage,
             useAccessibleTouchTarget = true,
-            inactiveContentColor = Color.White.copy(alpha = 0.85f),
-            inactiveFillColor = Color.Black.copy(alpha = 0.36f),
-            inactiveBorderColor = Color.White.copy(alpha = 0.14f),
+            inactiveContentColor = controlContentColor,
+            inactiveFillColor = controlFillColor,
+            inactiveBorderColor = controlBorderColor,
         )
 
         LyricsLanguagePickerButton(
             onClick = { onShowLanguageMenuChange(true) },
-            tint = Color.White.copy(alpha = 0.85f),
+            tint = controlContentColor,
             useAccessibleTouchTarget = true,
         )
     }
@@ -491,17 +500,13 @@ private fun ResumeLyricsSyncOverlay(
                 idleBypassRegistry?.unregister("resume_lyrics_sync")
             }
         }
-        val bgColor =
-            if (MeloColors.reduceTransparency) {
-                MeloColors.surface1
-            } else {
-                Color.Black.copy(alpha = 0.58f)
-            }
+        val bgColor = MeloColors.popupSurface
+        val textColor = MeloColors.textPrimary
         Surface(
             onClick = onClick,
             shape = CircleShape,
             color = bgColor,
-            border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.55f)),
+            border = BorderStroke(MeloColors.surfaceBorderWidth, activeAccent.copy(alpha = 0.55f)),
             modifier =
                 Modifier.onGloballyPositioned { coords ->
                     if (visible) {
@@ -526,7 +531,7 @@ private fun ResumeLyricsSyncOverlay(
                     text = stringResource(Res.string.player_lyrics_resume_sync),
                     style = MeloType.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
+                    color = textColor,
                 )
             }
         }
@@ -572,10 +577,10 @@ private fun FullscreenLyricEntryRow(
             TextAlign.Start
         }
     val lineColor =
-        if (isActive && lyricsConfig.activeLineColor == LyricsActiveLineColor.ACCENT) {
-            activeAccent
-        } else {
-            Color.White
+        when {
+            isActive && lyricsConfig.activeLineColor == LyricsActiveLineColor.ACCENT -> activeAccent
+            style == FullscreenLyricsStyle.Docked -> MeloColors.textPrimary
+            else -> Color.White
         }
 
     val blurModifier =
@@ -782,7 +787,12 @@ private fun FullscreenPlainLyricsView(
                     lineHeight = style.plainLineHeight,
                     fontWeight = FontWeight.Medium,
                 ),
-            color = Color.White.copy(alpha = 0.92f),
+            color =
+                if (style == FullscreenLyricsStyle.Docked) {
+                    MeloColors.textPrimary.copy(alpha = 0.92f)
+                } else {
+                    Color.White.copy(alpha = 0.92f)
+                },
             textAlign = if (isCentered) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
         )

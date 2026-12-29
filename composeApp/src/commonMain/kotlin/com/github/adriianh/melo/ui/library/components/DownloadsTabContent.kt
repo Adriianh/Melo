@@ -261,15 +261,17 @@ fun DownloadsTabContent(
                     },
                     colors =
                         FilterChipDefaults.filterChipColors(
-                            containerColor = MeloColors.surface1,
+                            containerColor = MeloColors.pillSurface,
                             labelColor = MeloColors.textSecondary,
-                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
                             selectedLabelColor = MaterialTheme.colorScheme.primary,
                         ),
                     border =
                         FilterChipDefaults.filterChipBorder(
-                            borderColor = MeloColors.border,
+                            borderColor = MeloColors.pillBorder,
                             selectedBorderColor = MaterialTheme.colorScheme.primary,
+                            borderWidth = MeloColors.surfaceBorderWidth,
+                            selectedBorderWidth = MeloColors.surfaceBorderWidth,
                             enabled = true,
                             selected = isSelected,
                         ),
@@ -327,12 +329,12 @@ fun DownloadsTabContent(
 
                                 if (activeDownloads.isNotEmpty()) {
                                     Surface(
-                                        color = MeloColors.surface1,
+                                        color = MeloColors.cardSurface,
                                         shape = RoundedCornerShape(10.dp),
                                         border =
                                             BorderStroke(
-                                                0.5.dp,
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                                                MeloColors.surfaceBorderWidth,
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                                             ),
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                                     ) {
@@ -505,8 +507,9 @@ private fun DownloadedTrackRow(
     var moreButtonBounds by remember { mutableStateOf<Rect?>(null) }
 
     Surface(
-        color = MeloColors.surface1,
+        color = MeloColors.cardSurface,
         shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
         modifier =
             Modifier
                 .fillMaxWidth()

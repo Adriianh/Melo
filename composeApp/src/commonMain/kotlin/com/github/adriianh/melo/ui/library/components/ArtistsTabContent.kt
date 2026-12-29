@@ -1,6 +1,9 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -175,13 +178,15 @@ private fun artistCompactItem(
     hasDownloaded: Boolean,
     onClick: () -> Unit,
 ) {
+    val rowShape = RoundedCornerShape(12.dp)
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(rowShape)
                 .alpha(if (isAvailable) 1f else 0.45f)
-                .background(MeloColors.surface1)
+                .background(MeloColors.cardSurface)
+                .border(MeloColors.surfaceBorderWidth, MeloColors.cardBorder, rowShape)
                 .clickable(enabled = isAvailable, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

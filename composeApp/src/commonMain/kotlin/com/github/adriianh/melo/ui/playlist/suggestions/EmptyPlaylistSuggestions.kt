@@ -117,11 +117,11 @@ fun EmptyPlaylistSuggestionsSection(
                 Surface(
                     onClick = { onSelectSeed(seed) },
                     shape = RoundedCornerShape(999.dp),
-                    color = if (selected) accent.copy(alpha = 0.16f) else MeloColors.surface1,
+                    color = if (selected) accent.copy(alpha = 0.16f) else MeloColors.pillSurface,
                     border =
                         BorderStroke(
-                            width = 1.dp,
-                            color = if (selected) accent else MeloColors.border.copy(alpha = 0.5f),
+                            width = MeloColors.surfaceBorderWidth,
+                            color = if (selected) accent else MeloColors.pillBorder,
                         ),
                     modifier = Modifier.defaultMinSize(minHeight = 40.dp),
                 ) {
@@ -192,8 +192,8 @@ private fun RefreshPillButton(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border.copy(alpha = 0.5f)),
+        color = MeloColors.pillSurface,
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
         modifier = Modifier.defaultMinSize(minHeight = 44.dp),
     ) {
         Row(

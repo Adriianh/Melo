@@ -1,5 +1,8 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.components.feedback
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -42,9 +45,10 @@ fun MeloErrorState(
                 onClick = onRetry,
                 colors =
                     ButtonDefaults.buttonColors(
-                        containerColor = MeloColors.surface2,
+                        containerColor = MeloColors.pillElevatedSurface,
                         contentColor = MeloColors.textPrimary,
                     ),
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                 shape = RoundedCornerShape(24.dp),
             ) {
                 Text(stringResource(Res.string.common_action_retry))

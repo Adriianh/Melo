@@ -4,6 +4,7 @@ package com.github.adriianh.melo.ui.library.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,12 +65,14 @@ fun CreatePlaylistCompactRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val rowShape = RoundedCornerShape(12.dp)
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MeloColors.surface1)
+                .clip(rowShape)
+                .background(MeloColors.cardSurface)
+                .border(MeloColors.surfaceBorderWidth, MeloColors.cardBorder, rowShape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -128,13 +131,18 @@ fun CustomPlaylistCompactRow(
     val toggleBatch = { batchSelection?.toggle(batchRef) ?: Unit }
     val coverUrl = playlist.coverUri ?: playlist.artworks.firstOrNull()
 
+    val rowShape = RoundedCornerShape(12.dp)
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1)
-                .songMenuRightClick(
+                .clip(rowShape)
+                .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
+                .border(
+                    MeloColors.surfaceBorderWidth,
+                    if (isBatchSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
+                    rowShape,
+                ).songMenuRightClick(
                     enabled = !isBatchMode,
                     onOpenMenu = { showMenu = true },
                 ).combinedClickable(
@@ -245,14 +253,19 @@ fun RemotePlaylistCompactRow(
     val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     val toggleBatch = { batchSelection?.toggle(batchRef) ?: Unit }
 
+    val rowShape = RoundedCornerShape(12.dp)
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(rowShape)
                 .alpha(if (isAvailable) 1f else 0.45f)
-                .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1)
-                .combinedClickable(
+                .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
+                .border(
+                    MeloColors.surfaceBorderWidth,
+                    if (isBatchSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
+                    rowShape,
+                ).combinedClickable(
                     enabled = isAvailable,
                     onClick = { if (isBatchMode) toggleBatch() else onClick() },
                     onLongClick = if (isDesktop) toggleBatch else null,

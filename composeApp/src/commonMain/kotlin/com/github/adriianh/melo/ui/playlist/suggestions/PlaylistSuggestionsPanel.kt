@@ -72,11 +72,11 @@ fun SuggestionsToggleButton(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = if (isOpen) accent.copy(alpha = 0.16f) else MeloColors.surface1,
+        color = if (isOpen) accent.copy(alpha = 0.16f) else MeloColors.pillSurface,
         border =
             BorderStroke(
-                width = 1.dp,
-                color = if (isOpen) accent else MeloColors.borderStrong,
+                width = MeloColors.surfaceBorderWidth,
+                color = if (isOpen) accent else MeloColors.pillBorder,
             ),
         modifier = modifier.defaultMinSize(minHeight = 44.dp),
     ) {
@@ -116,12 +116,7 @@ fun PlaylistSuggestionsSidePanel(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(16.dp)
-    val bgColor =
-        if (MeloColors.reduceTransparency) {
-            MeloColors.surface1
-        } else {
-            MeloColors.glassSurface.copy(alpha = 0.92f)
-        }
+    val bgColor = MeloColors.popupSurface
 
     Column(
         modifier =
@@ -130,7 +125,7 @@ fun PlaylistSuggestionsSidePanel(
                 .fillMaxHeight()
                 .clip(shape)
                 .background(bgColor)
-                .border(1.dp, MeloColors.border.copy(alpha = 0.35f), shape)
+                .border(MeloColors.surfaceBorderWidth, MeloColors.popupBorder, shape)
                 .padding(16.dp),
     ) {
         Row(

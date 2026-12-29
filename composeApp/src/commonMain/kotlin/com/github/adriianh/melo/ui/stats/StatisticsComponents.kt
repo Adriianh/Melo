@@ -126,8 +126,8 @@ internal fun PeriodSelectorBar(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = MeloColors.pillSurface,
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
     ) {
         Row(
             modifier = Modifier.padding(4.dp),
@@ -241,8 +241,8 @@ internal fun CompactPeriodMenuChip(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             shape = RoundedCornerShape(18.dp),
-            containerColor = MeloColors.surface1,
-            border = BorderStroke(1.dp, MeloColors.glassBorder),
+            containerColor = MeloColors.popupSurface,
+            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
             modifier = Modifier.width(264.dp),
         ) {
             Column(
@@ -343,8 +343,8 @@ internal fun TimeUnitSelectorDropdown(
         Surface(
             onClick = { expanded = true },
             shape = RoundedCornerShape(999.dp),
-            color = MeloColors.surface2.copy(alpha = 0.65f),
-            border = BorderStroke(1.dp, MeloColors.border),
+            color = MeloColors.pillSurface,
+            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
         ) {
             Row(
                 modifier =
@@ -374,8 +374,8 @@ internal fun TimeUnitSelectorDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             shape = RoundedCornerShape(16.dp),
-            containerColor = MeloColors.surface1,
-            border = BorderStroke(1.dp, MeloColors.borderStrong),
+            containerColor = MeloColors.popupSurface,
+            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
             tonalElevation = 0.dp,
             shadowElevation = 16.dp,
             modifier = Modifier.widthIn(min = 148.dp),
@@ -676,7 +676,13 @@ private const val STATS_CARD_ALPHA = 0.52f
 
 @Composable
 internal fun statsCardContainerColor(alpha: Float = STATS_CARD_ALPHA): Color =
-    if (MeloColors.reduceTransparency) MeloColors.surface1 else MeloColors.surface1.copy(alpha = alpha)
+    if (alpha == STATS_CARD_ALPHA) {
+        MeloColors.cardSurface
+    } else if (MeloColors.reduceTransparency) {
+        MeloColors.surface1
+    } else {
+        MeloColors.surface1.copy(alpha = alpha)
+    }
 
 @Composable
 internal fun StatsKpiTile(
@@ -713,7 +719,7 @@ internal fun StatsKpiTile(
             },
         shape = RoundedCornerShape(18.dp),
         color = statsCardContainerColor(),
-        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
@@ -761,7 +767,7 @@ internal fun StatsChartCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = statsCardContainerColor(),
-        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -832,7 +838,7 @@ internal fun StatsLowDataCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = statsCardContainerColor(),
-        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(28.dp),
@@ -890,7 +896,7 @@ internal fun StatsEmptyPeriodCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = statsCardContainerColor(),
-        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 32.dp),

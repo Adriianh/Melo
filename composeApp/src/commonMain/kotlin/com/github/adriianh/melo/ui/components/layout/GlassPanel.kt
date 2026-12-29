@@ -21,7 +21,7 @@ fun GlassPanel(
     shape: Shape = RoundedCornerShape(16.dp),
     fillColor: Color = MeloColors.glassFill,
     borderColor: Color = MeloColors.glassBorder,
-    borderWidth: Dp = 1.dp,
+    borderWidth: Dp = MeloColors.surfaceBorderWidth,
     padding: Dp = 16.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {

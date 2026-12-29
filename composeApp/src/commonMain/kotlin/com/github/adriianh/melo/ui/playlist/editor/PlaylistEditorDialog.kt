@@ -212,8 +212,13 @@ internal fun PlaylistEditorDialog(
                     }
                 },
             shape = if (isCompact) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp),
-            color = meloColors.surface1,
-            border = if (isCompact) null else BorderStroke(1.dp, meloColors.border),
+            color = if (isCompact) meloColors.surface1 else meloColors.modalSurface,
+            border =
+                if (isCompact) {
+                    null
+                } else {
+                    BorderStroke(meloColors.surfaceBorderWidth, meloColors.modalBorder)
+                },
             tonalElevation = 6.dp,
             shadowElevation = if (isCompact) 0.dp else 16.dp,
         ) {
@@ -676,7 +681,7 @@ private fun DiscardChangesDialog(
     val meloColors = LocalMeloColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = meloColors.surface1,
+        containerColor = meloColors.modalSurface,
         shape = RoundedCornerShape(20.dp),
         title = {
             Text(

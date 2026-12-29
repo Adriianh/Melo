@@ -215,9 +215,10 @@ fun EntityHeaderCard(
                 onClick = onShuffleClick,
                 colors =
                     ButtonDefaults.buttonColors(
-                        containerColor = MeloColors.surface2,
+                        containerColor = MeloColors.pillElevatedSurface,
                         contentColor = MeloColors.textPrimary,
                     ),
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                 shape = RoundedCornerShape(24.dp),
                 enabled = hasTracks,
                 modifier = Modifier.weight(1f).height(44.dp),
@@ -243,11 +244,11 @@ fun EntityHeaderCard(
             if (onToggleSave != null) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = if (isSaved) accentColor.copy(alpha = 0.15f) else MeloColors.surface2,
+                    color = if (isSaved) accentColor.copy(alpha = 0.15f) else MeloColors.pillElevatedSurface,
                     border =
                         BorderStroke(
-                            0.5.dp,
-                            if (isSaved) accentColor.copy(alpha = 0.4f) else MeloColors.border,
+                            MeloColors.surfaceBorderWidth,
+                            if (isSaved) accentColor.copy(alpha = 0.4f) else MeloColors.pillBorder,
                         ),
                     modifier =
                         Modifier
@@ -274,8 +275,8 @@ fun EntityHeaderCard(
 
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = MeloColors.surface2,
-                border = BorderStroke(0.5.dp, MeloColors.border),
+                color = MeloColors.pillElevatedSurface,
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                 modifier =
                     Modifier
                         .size(44.dp)
@@ -298,11 +299,11 @@ fun EntityHeaderCard(
             if (onDownloadClick != null) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = if (isDownloaded) accentColor.copy(alpha = 0.15f) else MeloColors.surface2,
+                    color = if (isDownloaded) accentColor.copy(alpha = 0.15f) else MeloColors.pillElevatedSurface,
                     border =
                         BorderStroke(
-                            0.5.dp,
-                            if (isDownloaded) accentColor.copy(alpha = 0.4f) else MeloColors.border,
+                            MeloColors.surfaceBorderWidth,
+                            if (isDownloaded) accentColor.copy(alpha = 0.4f) else MeloColors.pillBorder,
                         ),
                     modifier =
                         Modifier
@@ -368,9 +369,12 @@ fun EntityHeaderCard(
                         .fillMaxWidth(0.92f)
                         .padding(top = 14.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MeloColors.surface1)
-                        .border(0.5.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .background(MeloColors.cardSurface)
+                        .border(
+                            MeloColors.surfaceBorderWidth,
+                            accentColor.copy(alpha = 0.35f),
+                            RoundedCornerShape(12.dp),
+                        ).padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

@@ -1060,6 +1060,7 @@ fun PlaylistDetailScreen(
                     val countToRemove = selectedTrackIds.size
                     AlertDialog(
                         onDismissRequest = { showRemoveSelectedDialog = false },
+                        containerColor = MeloColors.modalSurface,
                         title = {
                             Text(
                                 text = stringResource(Res.string.playlist_remove_selected_title),

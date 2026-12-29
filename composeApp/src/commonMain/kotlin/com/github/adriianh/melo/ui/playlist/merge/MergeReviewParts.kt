@@ -458,8 +458,8 @@ fun MergeFilterControls(
             Surface(
                 onClick = { showOrderMenu = true },
                 shape = RoundedCornerShape(10.dp),
-                color = MeloColors.surface1,
-                border = BorderStroke(1.dp, MeloColors.borderStrong),
+                color = MeloColors.pillSurface,
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
             ) {
                 Row(
@@ -557,9 +557,9 @@ fun MergeSearchField(
         colors =
             OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MeloColors.borderStrong,
-                focusedContainerColor = MeloColors.surface1,
-                unfocusedContainerColor = MeloColors.surface1,
+                unfocusedBorderColor = MeloColors.pillBorder,
+                focusedContainerColor = MeloColors.pillElevatedSurface,
+                unfocusedContainerColor = MeloColors.pillSurface,
                 focusedTextColor = MeloColors.textPrimary,
                 unfocusedTextColor = MeloColors.textPrimary,
             ),
@@ -626,7 +626,7 @@ fun MergeFooterBar(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(MeloColors.surface1)
+                .background(MeloColors.cardSurface)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -753,7 +753,7 @@ fun MergeDiscardConfirmDialog(
                 Text(stringResource(Res.string.common_action_cancel), color = MeloColors.textSecondary)
             }
         },
-        containerColor = MeloColors.surface1,
+        containerColor = MeloColors.modalSurface,
     )
 }
 
@@ -767,8 +767,8 @@ private fun FilterToggleChip(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) accent.copy(alpha = 0.16f) else MeloColors.surface1,
-        border = BorderStroke(1.dp, if (selected) accent else MeloColors.borderStrong),
+        color = if (selected) accent.copy(alpha = 0.16f) else MeloColors.pillSurface,
+        border = BorderStroke(MeloColors.surfaceBorderWidth, if (selected) accent else MeloColors.pillBorder),
         modifier = Modifier.defaultMinSize(minHeight = 36.dp),
     ) {
         Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -795,10 +795,10 @@ private fun MeloPopoverMenu(
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MeloColors.surface1,
+            color = MeloColors.popupSurface,
             tonalElevation = 6.dp,
             shadowElevation = 10.dp,
-            border = BorderStroke(1.dp, MeloColors.borderStrong),
+            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
             modifier = Modifier.width(240.dp).padding(vertical = 4.dp),
         ) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {

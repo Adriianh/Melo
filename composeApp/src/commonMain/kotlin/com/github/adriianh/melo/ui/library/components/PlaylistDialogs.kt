@@ -2,6 +2,7 @@
 
 package com.github.adriianh.melo.ui.library.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -124,7 +125,7 @@ fun PlaylistNameDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
-        containerColor = MeloColors.surface1,
+        containerColor = MeloColors.modalSurface,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -237,9 +238,9 @@ fun PlaylistNameDialog(
                     colors =
                         OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MeloColors.border,
-                            focusedContainerColor = MeloColors.surface2,
-                            unfocusedContainerColor = MeloColors.surface2,
+                            unfocusedBorderColor = MeloColors.pillBorder,
+                            focusedContainerColor = MeloColors.pillElevatedSurface,
+                            unfocusedContainerColor = MeloColors.pillSurface,
                             focusedTextColor = MeloColors.textPrimary,
                             unfocusedTextColor = MeloColors.textPrimary,
                             cursorColor = MaterialTheme.colorScheme.primary,
@@ -272,8 +273,17 @@ fun PlaylistNameDialog(
                                                 alpha = 0.2f,
                                             )
                                         } else {
-                                            MeloColors.surface2
+                                            MeloColors.pillSurface
                                         },
+                                    border =
+                                        BorderStroke(
+                                            MeloColors.surfaceBorderWidth,
+                                            if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MeloColors.pillBorder
+                                            },
+                                        ),
                                     modifier =
                                         Modifier
                                             .clip(RoundedCornerShape(12.dp))
@@ -392,7 +402,7 @@ private fun PlaylistDestructiveConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
-        containerColor = MeloColors.surface1,
+        containerColor = MeloColors.modalSurface,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

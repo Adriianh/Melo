@@ -2,6 +2,7 @@
 
 package com.github.adriianh.melo.ui.player.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -100,11 +101,11 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-private val DockedSecondaryTextColor = Color.White.copy(alpha = 0.70f)
 private val DockedTouchTargetSize = 44.dp
 private val DockedRowMinHeight = 60.dp
 private val DockedRowCoverSize = 44.dp
 
+@Composable
 private fun dockedRowBackground(
     isEmphasized: Boolean,
     isHovered: Boolean,
@@ -114,7 +115,7 @@ private fun dockedRowBackground(
     when {
         isEmphasized -> activeAccent.copy(alpha = emphasizedAlpha)
         isHovered -> activeAccent.copy(alpha = 0.10f)
-        else -> Color.White.copy(alpha = 0.05f)
+        else -> MeloColors.textPrimary.copy(alpha = 0.05f)
     }
 
 @Composable
@@ -283,7 +284,7 @@ internal fun DockedQueueSectionContent(
                         Text(
                             stringResource(Res.string.player_suggestions_empty),
                             style = MeloType.labelSmall,
-                            color = DockedSecondaryTextColor,
+                            color = MeloColors.textSecondary,
                             modifier = Modifier.padding(vertical = 8.dp),
                         )
                     }
@@ -335,7 +336,7 @@ private fun DockedUpNextHeader(
                 text = stringResource(Res.string.player_section_up_next),
                 style = MeloType.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = DockedSecondaryTextColor,
+                color = MeloColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -364,13 +365,15 @@ private fun DockedUpNextHeader(
             DockedTooltipIconButton(
                 icon = Icons.Default.MoreVert,
                 contentDescription = stringResource(Res.string.a11y_queue_options),
-                tint = DockedSecondaryTextColor,
+                tint = MeloColors.textSecondary,
                 onClick = { menuExpanded = true },
             )
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
-                modifier = Modifier.background(MeloColors.surface1),
+                shape = RoundedCornerShape(14.dp),
+                containerColor = MeloColors.popupSurface,
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
             ) {
                 DropdownMenuItem(
                     text = {
@@ -423,7 +426,7 @@ private fun DockedSuggestionsHeader(
                 text = stringResource(Res.string.player_section_suggestions),
                 style = MeloType.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = DockedSecondaryTextColor,
+                color = MeloColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -438,7 +441,7 @@ private fun DockedSuggestionsHeader(
         DockedTooltipIconButton(
             icon = Icons.Default.Refresh,
             contentDescription = stringResource(Res.string.a11y_refresh_suggestions),
-            tint = DockedSecondaryTextColor,
+            tint = MeloColors.textSecondary,
             onClick = onRefresh,
         )
     }
@@ -513,8 +516,8 @@ private fun ReorderableCollectionItemScope.DockedUpNextRow(
                     tint =
                         when {
                             isDragging -> activeAccent
-                            isHovered -> Color.White
-                            else -> DockedSecondaryTextColor
+                            isHovered -> MeloColors.textPrimary
+                            else -> MeloColors.textSecondary
                         },
                     modifier = Modifier.size(18.dp),
                 )
@@ -533,14 +536,14 @@ private fun ReorderableCollectionItemScope.DockedUpNextRow(
                 text = track.title,
                 style = MeloType.labelMedium,
                 fontWeight = FontWeight.Medium,
-                color = if (isDragging) activeAccent else Color.White,
+                color = if (isDragging) activeAccent else MeloColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = track.artist,
                 style = MeloType.labelSmall.copy(fontSize = 11.sp),
-                color = DockedSecondaryTextColor,
+                color = MeloColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -550,7 +553,7 @@ private fun ReorderableCollectionItemScope.DockedUpNextRow(
             DockedTooltipIconButton(
                 icon = Icons.Default.Close,
                 contentDescription = stringResource(Res.string.a11y_remove_from_queue),
-                tint = DockedSecondaryTextColor,
+                tint = MeloColors.textSecondary,
                 iconSize = 16.dp,
                 onClick = onRemove,
             )
@@ -638,14 +641,14 @@ private fun DockedSuggestionRow(
                 text = track.title,
                 style = MeloType.labelMedium,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                color = if (isCurrent) activeAccent else Color.White,
+                color = if (isCurrent) activeAccent else MeloColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = track.artist,
                 style = MeloType.labelSmall.copy(fontSize = 11.sp),
-                color = DockedSecondaryTextColor,
+                color = MeloColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

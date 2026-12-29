@@ -131,12 +131,6 @@ fun MeloContextMenu(
         return
     }
 
-    val bgColor =
-        if (MeloColors.reduceTransparency) {
-            MeloColors.surface1
-        } else {
-            MeloColors.glassSurface.copy(alpha = 0.96f)
-        }
     Popup(
         alignment = alignment,
         offset = offset,
@@ -145,10 +139,10 @@ fun MeloContextMenu(
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = bgColor,
+            color = MeloColors.popupSurface,
             tonalElevation = 8.dp,
             shadowElevation = 14.dp,
-            border = BorderStroke(1.dp, MeloColors.borderStrong),
+            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
             modifier = modifier.widthIn(min = 210.dp, max = 280.dp),
         ) {
             Column(

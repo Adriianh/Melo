@@ -270,6 +270,7 @@ fun MeloTheme(
             chromePillBorder,
             isDarkTheme,
             reduceTransparency,
+            state.surfaceStyle,
         ) {
             AnimatedMeloColors(
                 isDark = isDarkTheme,
@@ -289,6 +290,7 @@ fun MeloTheme(
                 chromePillFill = chromePillFill,
                 chromePillBorder = chromePillBorder,
                 reduceTransparency = reduceTransparency,
+                surfaceStyle = state.surfaceStyle,
             )
         }
 

@@ -142,7 +142,7 @@ fun MergeReviewDialog(
     if (showCompactFiltersSheet) {
         ModalBottomSheet(
             onDismissRequest = { showCompactFiltersSheet = false },
-            containerColor = MeloColors.surface1,
+            containerColor = MeloColors.menuSheetSurface,
         ) {
             Column(
                 modifier =
@@ -195,8 +195,8 @@ private fun ExpandedMergeReviewContent(
                 .heightIn(max = 700.dp)
                 .fillMaxSize(0.92f)
                 .clip(shape)
-                .background(MeloColors.surface0)
-                .border(1.dp, MeloColors.borderStrong, shape),
+                .background(MeloColors.modalSurface)
+                .border(MeloColors.surfaceBorderWidth, MeloColors.modalBorder, shape),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
@@ -405,8 +405,12 @@ private fun CompactMergeReviewContent(
                 Surface(
                     onClick = onOpenFilters,
                     shape = RoundedCornerShape(999.dp),
-                    color = if (filterCount > 0) accent.copy(alpha = 0.16f) else MeloColors.surface1,
-                    border = BorderStroke(1.dp, if (filterCount > 0) accent else MeloColors.borderStrong),
+                    color = if (filterCount > 0) accent.copy(alpha = 0.16f) else MeloColors.pillSurface,
+                    border =
+                        BorderStroke(
+                            MeloColors.surfaceBorderWidth,
+                            if (filterCount > 0) accent else MeloColors.pillBorder,
+                        ),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
                     Row(
