@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -49,8 +50,11 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val ACCENT_TINT_ALPHA = 0.08f
+private const val BACKGROUND_ACCENT_ANIM_MS = 850
 private const val LIVE_BG_DECODE_MAX_PX = 512
 private const val COVER_BG_URL_SIZE_PX = 544
+
+val LocalCurrentArtworkUrl = compositionLocalOf<String?> { null }
 
 /**
  * Unified 5-layer background renderer:
@@ -85,7 +89,12 @@ fun BackgroundLayerHost(
 
     val animatedAccent by animateColorAsState(
         targetValue = accentColor,
-        animationSpec = if (instantTransition) snap() else tween(850, easing = FastOutSlowInEasing),
+        animationSpec =
+            if (instantTransition) {
+                snap()
+            } else {
+                tween(BACKGROUND_ACCENT_ANIM_MS, easing = FastOutSlowInEasing)
+            },
         label = "BackgroundLayerAccent",
     )
     val animatedScrim by animateFloatAsState(
@@ -125,6 +134,7 @@ fun BackgroundLayerHost(
                     enabled = enabled,
                     shouldAnimateOrbs = shouldAnimateOrbs,
                     isThumbnail = isThumbnail,
+                    instantTransition = instantTransition,
                 )
             }
         }
@@ -145,6 +155,7 @@ private fun NonDynamicBackgroundLayer(
     enabled: Boolean,
     shouldAnimateOrbs: Boolean,
     isThumbnail: Boolean,
+    instantTransition: Boolean,
 ) {
     val meloColors = LocalMeloColors.current
     val resolvedBitmap =
@@ -172,6 +183,7 @@ private fun NonDynamicBackgroundLayer(
                 bitmap = resolvedBitmap,
                 guardedScrim = animatedScrim,
                 isThumbnail = isThumbnail,
+                instantTransition = instantTransition,
             )
 
             // Layer 3: Contrast-guarded black scrim
@@ -217,13 +229,12 @@ private fun rememberBackgroundBitmap(
     preloadedBitmap: ImageBitmap?,
     isThumbnail: Boolean,
 ): ImageBitmap? {
-    if (preloadedBitmap != null) return preloadedBitmap
     val blurBucket = appearance.effectiveBlurPx.roundToInt().toFloat()
     val useBlur = !(isThumbnail && isThumbnailBlurCostly())
 
     return when (mode) {
         BackgroundMode.OWN_IMAGE ->
-            rememberOwnImageBitmap(
+            preloadedBitmap ?: rememberOwnImageBitmap(
                 fileName = activeImage.storedPath,
                 blurPx = if (useBlur) blurBucket else 0f,
                 decodeMaxPx = if (isThumbnail) 64 else LIVE_BG_DECODE_MAX_PX,
@@ -277,17 +288,36 @@ private fun rememberBlurredCoverBitmap(
             artworkUrl?.let { normalizeArtworkUrl(it, COVER_BG_URL_SIZE_PX) ?: it }
         }
     val loaded by produceState<ImageBitmap?>(
-        initialValue = normalizedUrl?.let { getCachedBlurredArtwork(it, blurSigma) },
+        initialValue =
+            normalizedUrl?.let {
+                getCachedBlurredArtwork(url = it, blurSigmaPx = blurSigma, targetSizePx = decodeMaxPx)
+            },
         key1 = normalizedUrl,
         key2 = blurSigma,
+        key3 = decodeMaxPx,
     ) {
-        if (value == null && normalizedUrl != null) {
-            value =
-                getOrLoadBlurredArtworkBitmap(
+        if (normalizedUrl == null) {
+            value = null
+        } else {
+            val cached =
+                getCachedBlurredArtwork(
                     url = normalizedUrl,
-                    targetSizePx = decodeMaxPx,
                     blurSigmaPx = blurSigma,
+                    targetSizePx = decodeMaxPx,
                 )
+            if (cached != null) {
+                value = cached
+            } else {
+                val nextBitmap =
+                    getOrLoadBlurredArtworkBitmap(
+                        url = normalizedUrl,
+                        targetSizePx = decodeMaxPx,
+                        blurSigmaPx = blurSigma,
+                    )
+                if (nextBitmap != null) {
+                    value = nextBitmap
+                }
+            }
         }
     }
     return loaded
@@ -301,6 +331,7 @@ private fun BackgroundBaseLayer(
     bitmap: ImageBitmap?,
     guardedScrim: Float,
     isThumbnail: Boolean,
+    instantTransition: Boolean,
 ) {
     when (mode) {
         BackgroundMode.FIXED_GRADIENT -> {
@@ -357,25 +388,37 @@ private fun BackgroundBaseLayer(
         }
 
         BackgroundMode.BLURRED_COVER -> {
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.Medium,
-                )
-            } else {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF392B48), Color(0xFF172738)),
+            Crossfade(
+                targetState = bitmap,
+                animationSpec =
+                    if (instantTransition) {
+                        snap()
+                    } else {
+                        tween(BACKGROUND_ACCENT_ANIM_MS, easing = FastOutSlowInEasing)
+                    },
+                modifier = Modifier.fillMaxSize(),
+                label = "BlurredCoverCrossfade",
+            ) { currentBitmap ->
+                if (currentBitmap != null) {
+                    Image(
+                        bitmap = currentBitmap,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        filterQuality = FilterQuality.Medium,
+                    )
+                } else {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFF392B48), Color(0xFF172738)),
+                                    ),
                                 ),
-                            ),
-                )
+                    )
+                }
             }
         }
 

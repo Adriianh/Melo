@@ -11,7 +11,13 @@ private const val MAX_BLURRED_BACKDROP_CACHE_ENTRIES = 4
 private const val DEFAULT_BLUR_TARGET_SIZE_PX = 512
 private const val DEFAULT_BLUR_SIGMA_PX = 7.2f
 
-private val blurredBackdropCache = LinkedHashMap<Pair<String, Float>, ImageBitmap>()
+private data class BlurredBackdropCacheKey(
+    val url: String,
+    val targetSizePx: Int,
+    val blurSigmaPx: Float,
+)
+
+private val blurredBackdropCache = LinkedHashMap<BlurredBackdropCacheKey, ImageBitmap>()
 private val blurredBackdropLock = Any()
 private val blurredBackdropMutex = Mutex()
 
@@ -30,9 +36,10 @@ internal expect suspend fun loadBlurredArtworkBitmap(
 internal fun getCachedBlurredArtwork(
     url: String,
     blurSigmaPx: Float = DEFAULT_BLUR_SIGMA_PX,
+    targetSizePx: Int = DEFAULT_BLUR_TARGET_SIZE_PX,
 ): ImageBitmap? =
     synchronized(blurredBackdropLock as SynchronizedObject) {
-        blurredBackdropCache[url to blurSigmaPx]
+        blurredBackdropCache[BlurredBackdropCacheKey(url, targetSizePx, blurSigmaPx)]
     }
 
 @OptIn(InternalCoroutinesApi::class)
@@ -41,15 +48,15 @@ internal suspend fun getOrLoadBlurredArtworkBitmap(
     targetSizePx: Int = DEFAULT_BLUR_TARGET_SIZE_PX,
     blurSigmaPx: Float = DEFAULT_BLUR_SIGMA_PX,
 ): ImageBitmap? {
-    getCachedBlurredArtwork(url, blurSigmaPx)?.let { return it }
+    getCachedBlurredArtwork(url, blurSigmaPx, targetSizePx)?.let { return it }
     return blurredBackdropMutex.withLock {
-        getCachedBlurredArtwork(url, blurSigmaPx)?.let { return@withLock it }
+        getCachedBlurredArtwork(url, blurSigmaPx, targetSizePx)?.let { return@withLock it }
         val loaded =
             runCatching {
                 loadBlurredArtworkBitmap(url, targetSizePx, blurSigmaPx)
             }.getOrNull()
         if (loaded != null) {
-            val cacheKey = url to blurSigmaPx
+            val cacheKey = BlurredBackdropCacheKey(url, targetSizePx, blurSigmaPx)
             synchronized(blurredBackdropLock as SynchronizedObject) {
                 if (blurredBackdropCache.size >= MAX_BLURRED_BACKDROP_CACHE_ENTRIES) {
                     val eldestKey = blurredBackdropCache.keys.firstOrNull()

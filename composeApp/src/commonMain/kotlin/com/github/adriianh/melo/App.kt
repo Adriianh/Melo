@@ -68,6 +68,7 @@ import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSplashScreen
 import com.github.adriianh.melo.ui.components.layout.BackgroundLayerHost
+import com.github.adriianh.melo.ui.components.layout.LocalCurrentArtworkUrl
 import com.github.adriianh.melo.ui.dock.DockInsetsHolder
 import com.github.adriianh.melo.ui.dock.LocalAppAccent
 import com.github.adriianh.melo.ui.dock.LocalDockInsets
@@ -372,6 +373,7 @@ fun App(
                 LocalDockInsetsHolder provides dockInsetsHolder,
                 LocalDockInsets provides dockInsetsHolder.insets,
                 LocalAppAccent provides themeAccent,
+                LocalCurrentArtworkUrl provides currentArtworkUrl,
                 LocalOnOpenShare provides shareViewModel::open,
             ) {
                 BackgroundLayerHost(

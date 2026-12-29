@@ -92,8 +92,14 @@ private fun BlurredArtworkBackdrop(
         key1 = backdropUrl,
         key2 = blurSigmaPx,
     ) {
-        if (value == null) {
-            value = getOrLoadBlurredArtworkBitmap(backdropUrl, blurSigmaPx = blurSigmaPx)
+        val cached = getCachedBlurredArtwork(backdropUrl, blurSigmaPx)
+        if (cached != null) {
+            value = cached
+        } else {
+            val loaded = getOrLoadBlurredArtworkBitmap(backdropUrl, blurSigmaPx = blurSigmaPx)
+            if (loaded != null) {
+                value = loaded
+            }
         }
     }
     val scrimColor = if (isDark) Color.Black else Color.White
