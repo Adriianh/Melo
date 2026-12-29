@@ -39,8 +39,12 @@ internal fun shouldStartTrackDrag(
     isConsumed: Boolean,
 ): Boolean = pointerType == PointerType.Mouse && isPrimaryPressed && !isConsumed
 
+internal fun resolveDesktopDragThresholdPx(
+    requestedThresholdPx: Float,
+    touchSlopPx: Float,
+): Float = minOf(requestedThresholdPx, (touchSlopPx - 1f).coerceAtLeast(1f))
+
 private val RowDragThreshold = 10.dp
-private val HandleDragThreshold = 4.dp
 private val QuickDragThreshold = 22.dp
 private const val BATCH_TOUCH_HOLD_MS = 200L
 private const val SELECTION_STAGE_EXTRA_HOLD_MS = 400L
@@ -70,7 +74,7 @@ fun Modifier.desktopTrackDragSource(
             }
             if (isDesktop) {
                 this.desktopPayloadDragPointerInput(
-                    dragKey = Triple(track.id, isSelectionMode, isSelected),
+                    dragKey = track.id,
                     enabled = true,
                     consumeDownOnPress = false,
                     thresholdDp = RowDragThreshold,
@@ -96,28 +100,6 @@ fun Modifier.desktopTrackDragSource(
             }
         }
     }
-
-internal fun Modifier.desktopTrackDragHandle(
-    track: Track,
-    enabled: Boolean,
-    isSelectionMode: Boolean = false,
-    isSelected: Boolean = false,
-): Modifier =
-    desktopPayloadDragPointerInput(
-        dragKey = track.id,
-        enabled = enabled,
-        consumeDownOnPress = true,
-        thresholdDp = HandleDragThreshold,
-        buildPayload = { controller ->
-            val batch = controller.activeBatchTracks
-            val useBatch = isSelectionMode && isSelected && batch.isNotEmpty()
-            if (useBatch) {
-                TrackDragPayload(tracks = batch, clearSelectionAfterDrop = true)
-            } else {
-                TrackDragPayload(tracks = listOf(track))
-            }
-        },
-    )
 
 fun Modifier.desktopCollectionDragSource(
     ref: SelectedPlaylistRef,
@@ -469,6 +451,7 @@ private fun Modifier.desktopPayloadDragPointerInput(
             val density = LocalDensity.current
             val dragThresholdPx = remember(density, thresholdDp) { with(density) { thresholdDp.toPx() } }
             val wheelStepPx = remember(density) { with(density) { 64.dp.toPx() } }
+            val latestBuildPayload = rememberUpdatedState(buildPayload)
             var originInRoot by remember { mutableStateOf(Offset.Zero) }
 
             this
@@ -481,6 +464,11 @@ private fun Modifier.desktopPayloadDragPointerInput(
                     wheelStepPx,
                     consumeDownOnPress,
                 ) {
+                    val effectiveThresholdPx =
+                        resolveDesktopDragThresholdPx(
+                            requestedThresholdPx = dragThresholdPx,
+                            touchSlopPx = viewConfiguration.touchSlop,
+                        )
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = true)
                         if (
@@ -525,10 +513,13 @@ private fun Modifier.desktopPayloadDragPointerInput(
                                 tracking = false
                             } else {
                                 val delta = change.position - downPos
-                                if (!dragStarted && hypot(delta.x.toDouble(), delta.y.toDouble()) >= dragThresholdPx) {
+                                if (
+                                    !dragStarted &&
+                                    hypot(delta.x.toDouble(), delta.y.toDouble()) >= effectiveThresholdPx
+                                ) {
                                     dragStarted = true
                                     controller.startDrag(
-                                        payload = buildPayload(controller),
+                                        payload = latestBuildPayload.value(controller),
                                         startInRoot = originInRoot + change.position,
                                     )
                                 }
