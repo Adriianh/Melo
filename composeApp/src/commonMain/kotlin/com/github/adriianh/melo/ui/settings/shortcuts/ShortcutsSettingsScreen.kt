@@ -41,6 +41,10 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.shortcuts_conflict_moved_snackbar
 import com.github.adriianh.melo.resources.shortcuts_empty_search
+import com.github.adriianh.melo.resources.shortcuts_export_error
+import com.github.adriianh.melo.resources.shortcuts_export_success
+import com.github.adriianh.melo.resources.shortcuts_import_applied_snackbar
+import com.github.adriianh.melo.resources.shortcuts_import_invalid
 import com.github.adriianh.melo.resources.shortcuts_reset_all_confirm
 import com.github.adriianh.melo.resources.shortcuts_reset_all_message
 import com.github.adriianh.melo.resources.shortcuts_reset_all_title
@@ -55,9 +59,13 @@ import com.github.adriianh.melo.ui.settings.foldForSearch
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.ThemeFileExportOutcome
+import com.github.adriianh.melo.util.ThemeFileImportOutcome
 import com.github.adriianh.melo.util.currentDesktopOs
 import com.github.adriianh.melo.util.isMacOsPlatform
 import com.github.adriianh.melo.util.rememberHasPhysicalKeyboard
+import com.github.adriianh.melo.util.rememberThemeFileExporter
+import com.github.adriianh.melo.util.rememberThemeFileImporter
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -80,6 +88,28 @@ internal fun ShortcutsSettingsScreen(
     val desktopOs = remember { currentDesktopOs() }
     val keyLabels = rememberKeyLabels()
     val hasPhysicalKeyboard = rememberHasPhysicalKeyboard()
+
+    val fileExporter =
+        rememberThemeFileExporter { outcome ->
+            when (outcome) {
+                ThemeFileExportOutcome.Saved ->
+                    snackbar.show(msg = UiText.Resource(Res.string.shortcuts_export_success))
+                is ThemeFileExportOutcome.Error ->
+                    snackbar.show(msg = UiText.Resource(Res.string.shortcuts_export_error))
+                ThemeFileExportOutcome.Cancelled -> Unit
+            }
+        }
+    val fileImporter =
+        rememberThemeFileImporter { outcome ->
+            when (outcome) {
+                is ThemeFileImportOutcome.Loaded -> viewModel.prepareImport(outcome.json, desktopOs)
+                is ThemeFileImportOutcome.Error ->
+                    snackbar.show(msg = UiText.Resource(Res.string.shortcuts_import_invalid))
+                ThemeFileImportOutcome.Cancelled -> Unit
+            }
+        }
+    val resolvedExport = onRequestExport ?: { fileExporter("melo-keybinds.json", viewModel.exportKeybindsJson()) }
+    val resolvedImport = onRequestImport ?: { fileImporter() }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<ShortcutCategory?>(null) }
@@ -111,7 +141,17 @@ internal fun ShortcutsSettingsScreen(
                 )
                 viewModel.consumeEvent()
             }
-            else -> Unit
+            is ShortcutsUiEvent.ImportApplied -> {
+                snackbar.show(
+                    msg = UiText.Resource(Res.string.shortcuts_import_applied_snackbar, listOf(event.count)),
+                )
+                viewModel.consumeEvent()
+            }
+            ShortcutsUiEvent.ImportInvalid -> {
+                snackbar.show(msg = UiText.Resource(Res.string.shortcuts_import_invalid))
+                viewModel.consumeEvent()
+            }
+            null -> Unit
         }
     }
 
@@ -191,8 +231,8 @@ internal fun ShortcutsSettingsScreen(
             AndroidPhysicalKeyboardBanner(connected = hasPhysicalKeyboard)
         } else {
             ShortcutsDesktopHeader(
-                onImport = onRequestImport,
-                onExport = onRequestExport,
+                onImport = resolvedImport,
+                onExport = resolvedExport,
                 onResetAll = { showResetAllConfirm = true },
             )
         }
@@ -304,6 +344,14 @@ internal fun ShortcutsSettingsScreen(
                 onDismiss = { captureState = CaptureState.Idle },
             )
         }
+    }
+
+    uiState.pendingImportPreview?.let { preview ->
+        KeybindImportSummaryDialog(
+            preview = preview,
+            onConfirm = { viewModel.confirmImport() },
+            onDismiss = { viewModel.dismissImportPreview() },
+        )
     }
 
     if (showResetAllConfirm) {

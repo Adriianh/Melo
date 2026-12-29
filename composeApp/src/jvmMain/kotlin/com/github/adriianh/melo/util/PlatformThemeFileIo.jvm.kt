@@ -14,7 +14,7 @@ actual fun rememberThemeFileExporter(onResult: (ThemeFileExportOutcome) -> Unit)
         { fileName, json ->
             runCatching {
                 val normalized =
-                    if (fileName.endsWith(MELO_THEME_FILE_EXTENSION)) {
+                    if (fileName.endsWith(".json", ignoreCase = true)) {
                         fileName
                     } else {
                         "$fileName$MELO_THEME_FILE_EXTENSION"
