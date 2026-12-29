@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -37,6 +39,7 @@ import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.repository.OfflineRepository
+import com.github.adriianh.core.domain.shortcuts.KeymapResolver
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.app.AppBanners
@@ -53,6 +56,17 @@ import com.github.adriianh.melo.resources.sidebar_drop_added_to_playlist
 import com.github.adriianh.melo.resources.sidebar_drop_already_in_playlist
 import com.github.adriianh.melo.resources.sidebar_drop_failed
 import com.github.adriianh.melo.resources.sidebar_liked_music
+import com.github.adriianh.melo.shortcuts.AppShortcutActionExecutor
+import com.github.adriianh.melo.shortcuts.CaptureModeTracker
+import com.github.adriianh.melo.shortcuts.LocalCaptureModeTracker
+import com.github.adriianh.melo.shortcuts.LocalKeymap
+import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
+import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
+import com.github.adriianh.melo.shortcuts.LocalShortcutContextStack
+import com.github.adriianh.melo.shortcuts.LocalTextInputFocusTracker
+import com.github.adriianh.melo.shortcuts.ShortcutContextStack
+import com.github.adriianh.melo.shortcuts.ShortcutDispatcher
+import com.github.adriianh.melo.shortcuts.TextInputFocusTracker
 import com.github.adriianh.melo.theme.MeloTheme
 import com.github.adriianh.melo.theme.resolveDarkTheme
 import com.github.adriianh.melo.theme.toAccentColor
@@ -79,6 +93,7 @@ import com.github.adriianh.melo.ui.login.LoginViewModel
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
 import com.github.adriianh.melo.ui.player.PlayerViewModel
+import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
 import com.github.adriianh.melo.ui.playlist.merge.MergeReviewViewModel
 import com.github.adriianh.melo.ui.playlist.merge.PlaylistBatchSelectionController
@@ -92,10 +107,10 @@ import com.github.adriianh.melo.ui.share.LocalOnOpenShare
 import com.github.adriianh.melo.ui.share.ShareViewModel
 import com.github.adriianh.melo.ui.sidebar.SIDEBAR_LIKED_MUSIC_ID
 import com.github.adriianh.melo.util.LocalAnimationClock
+import com.github.adriianh.melo.util.LocalWindowActivity
 import com.github.adriianh.melo.util.SharedAnimationClock
 import com.github.adriianh.melo.util.SharedAnimationClockDriver
-import com.github.adriianh.melo.util.isCommandPaletteToggleKey
-import com.github.adriianh.melo.util.isSidebarToggleKey
+import com.github.adriianh.melo.util.isMacOsPlatform
 import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -104,6 +119,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -114,10 +130,13 @@ fun App(
     titleBar: @Composable () -> Unit = {},
     paletteToggleTick: Int = 0,
     sidebarToggleTick: Int = 0,
+    onRegisterWindowKeyHandler: (((KeyEvent) -> Boolean)?) -> Unit = {},
+    onToggleFullscreen: () -> Unit = {},
 ) {
     InitImageLoader()
 
     val playerViewModel: PlayerViewModel = koinViewModel()
+    val queueViewModel: QueueViewModel = koinViewModel()
     val loginViewModel: LoginViewModel = koinViewModel()
     val updateViewModel: UpdateViewModel = koinViewModel()
     val sidebarViewModel: SidebarViewModel = koinViewModel()
@@ -362,6 +381,83 @@ fun App(
                 }
 
             val dockInsetsHolder = remember { DockInsetsHolder() }
+            var localSidebarToggleTick by remember { mutableIntStateOf(0) }
+            val likedMusicLabel = stringResource(Res.string.sidebar_liked_music)
+            val resolvedKeymap = remember(settings.keybinds) { KeymapResolver.resolveAll(settings.keybinds) }
+            val reverseKeymapIndex =
+                remember(resolvedKeymap) { KeymapResolver.buildReverseIndex(resolvedKeymap) }
+            val shortcutContextStack = remember { ShortcutContextStack() }
+            val textInputFocusTracker = remember { TextInputFocusTracker() }
+            val captureModeTracker = remember { CaptureModeTracker() }
+            val isMacOs = remember { isMacOsPlatform() }
+            val openLikedMusic: () -> Unit =
+                remember(settings.sessionCookies, likedMusicLabel, appState) {
+                    {
+                        if (!settings.sessionCookies.isNullOrBlank()) {
+                            appState.navigateTo(
+                                ScreenRoute.Playlist(
+                                    id = SIDEBAR_LIKED_MUSIC_ID,
+                                    title = likedMusicLabel,
+                                ),
+                            )
+                        } else {
+                            appState.selectTab(MainTab.LIBRARY)
+                        }
+                    }
+                }
+            val actionExecutor =
+                remember(
+                    appState,
+                    playerViewModel,
+                    queueViewModel,
+                    shareViewModel,
+                    windowSizeClass.isCompact,
+                    onToggleTheme,
+                    openLikedMusic,
+                    onToggleFullscreen,
+                ) {
+                    AppShortcutActionExecutor(
+                        appState = appState,
+                        playerViewModel = playerViewModel,
+                        queueViewModel = queueViewModel,
+                        shareViewModel = shareViewModel,
+                        isCompact = windowSizeClass.isCompact,
+                        onToggleSidebar = { localSidebarToggleTick++ },
+                        onToggleTheme = onToggleTheme,
+                        onToggleOfflineMode = {
+                            coroutineScope.launch {
+                                updateSettingsUseCase { it.copy(offlineMode = !it.offlineMode) }
+                            }
+                        },
+                        onCheckUpdates = { updateViewModel.checkForUpdates(channel = settings.updateChannel) },
+                        onOpenLikedMusic = openLikedMusic,
+                        onToggleFullscreen = onToggleFullscreen,
+                    )
+                }
+            val reverseIndexState = androidx.compose.runtime.rememberUpdatedState(reverseKeymapIndex)
+            val executorState = androidx.compose.runtime.rememberUpdatedState(actionExecutor)
+            val shortcutDispatcher =
+                remember(shortcutContextStack, textInputFocusTracker, captureModeTracker, isMacOs) {
+                    ShortcutDispatcher(
+                        reverseIndexProvider = { reverseIndexState.value },
+                        contextStack = shortcutContextStack,
+                        isTextInputFocused = { textInputFocusTracker.isFocused },
+                        isCaptureModeActive = { captureModeTracker.isCapturing },
+                        isMacOs = isMacOs,
+                        clockMs = { Clock.System.now().toEpochMilliseconds() },
+                        onExecute = { actionId -> executorState.value.execute(actionId) },
+                    )
+                }
+            val windowActivity = LocalWindowActivity.current
+            LaunchedEffect(windowActivity) {
+                if (!windowActivity.isVisible) {
+                    shortcutDispatcher.clearPressedKeys()
+                }
+            }
+            DisposableEffect(shortcutDispatcher, onRegisterWindowKeyHandler) {
+                onRegisterWindowKeyHandler { event -> shortcutDispatcher.dispatch(event) }
+                onDispose { onRegisterWindowKeyHandler(null) }
+            }
 
             CompositionLocalProvider(
                 LocalMeloSnackbar provides appState.snackbarState,
@@ -375,6 +471,12 @@ fun App(
                 LocalAppAccent provides themeAccent,
                 LocalCurrentArtworkUrl provides currentArtworkUrl,
                 LocalOnOpenShare provides shareViewModel::open,
+                LocalKeymap provides resolvedKeymap,
+                LocalMobileGestureOverrides provides settings.mobileGestures,
+                LocalShortcutContextStack provides shortcutContextStack,
+                LocalTextInputFocusTracker provides textInputFocusTracker,
+                LocalCaptureModeTracker provides captureModeTracker,
+                LocalShortcutActionExecutor provides { actionId -> executorState.value.execute(actionId) },
             ) {
                 BackgroundLayerHost(
                     accentColor = finalAccent,
@@ -384,25 +486,11 @@ fun App(
                     enabled = appState.isAmbientCanvasEnabled,
                     animateOrbs = settings.ambientMotion && isPlaying,
                 ) {
-                    var localSidebarToggleTick by remember { mutableIntStateOf(0) }
-                    val likedMusicLabel = stringResource(Res.string.sidebar_liked_music)
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .onPreviewKeyEvent { event ->
-                                    when {
-                                        !windowSizeClass.isCompact && isCommandPaletteToggleKey(event) -> {
-                                            appState.showCommandPalette = !appState.showCommandPalette
-                                            true
-                                        }
-                                        !windowSizeClass.isCompact && isSidebarToggleKey(event) -> {
-                                            localSidebarToggleTick++
-                                            true
-                                        }
-                                        else -> false
-                                    }
-                                },
+                                .onPreviewKeyEvent { event -> shortcutDispatcher.dispatch(event) },
                     ) {
                         Column(modifier = Modifier.fillMaxSize()) {
                             titleBar()
@@ -443,6 +531,7 @@ fun App(
                                     isDarkTheme = isDarkTheme,
                                     reduceMotion = settings.reduceMotion,
                                     sidebarToggleTick = sidebarToggleTick + localSidebarToggleTick,
+                                    queueToggleTick = appState.queueToggleTick,
                                     hasTrack = hasTrack,
                                     isNowPlayingExpanded = appState.isNowPlayingExpanded,
                                     compactDockUnified = settings.compactDockUnified,

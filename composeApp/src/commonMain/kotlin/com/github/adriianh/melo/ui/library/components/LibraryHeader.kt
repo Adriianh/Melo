@@ -78,6 +78,7 @@ import com.github.adriianh.melo.resources.library_header_default_title
 import com.github.adriianh.melo.resources.library_header_search_placeholder
 import com.github.adriianh.melo.resources.nav_settings
 import com.github.adriianh.melo.resources.nav_settings_update_available
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.library.LibraryCategory
 import com.github.adriianh.melo.ui.library.LibrarySortOrder
 import com.github.adriianh.melo.ui.library.LibraryTab
@@ -334,7 +335,8 @@ fun LibraryHeader(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
+                        .height(52.dp)
+                        .trackTextInputFocus(),
             )
         }
 

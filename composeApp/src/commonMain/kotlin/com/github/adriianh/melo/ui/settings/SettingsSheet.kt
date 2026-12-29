@@ -61,9 +61,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccountProfile
 import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
 import com.github.adriianh.core.domain.model.update.UpdateState
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.settings_title
+import com.github.adriianh.melo.shortcuts.PushShortcutContext
 import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
@@ -95,6 +97,7 @@ internal fun SettingsModal(
     val windowWidth = with(density) { windowInfo.containerSize.width.toDp() }
     val windowHeight = with(density) { windowInfo.containerSize.height.toDp() }
     val isExpandedDialog = windowWidth >= MODAL_DIALOG_MIN_WIDTH && windowHeight >= MODAL_DIALOG_MIN_HEIGHT
+    PushShortcutContext(ShortcutContext.DIALOG_SHEET, enabled = visible)
     val platform = remember { getPlatform() }
     val firstCategory = remember(platform.type) { SettingsCategory.visibleFor(platform.type).firstOrNull() }
 

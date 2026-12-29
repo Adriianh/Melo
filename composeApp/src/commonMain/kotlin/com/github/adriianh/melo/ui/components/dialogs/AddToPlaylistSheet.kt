@@ -79,6 +79,7 @@ import com.github.adriianh.melo.resources.playlist_sheet_more_artists
 import com.github.adriianh.melo.resources.playlist_sheet_new_name_placeholder
 import com.github.adriianh.melo.resources.playlist_sheet_unknown_track
 import com.github.adriianh.melo.resources.playlist_track_count
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
 import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
 import com.github.adriianh.melo.util.MeloAsyncImage
@@ -218,7 +219,7 @@ private fun AddToPlaylistContent(
                 shape = RoundedCornerShape(12.dp),
                 color = accent.copy(alpha = 0.12f),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).trackTextInputFocus(),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -280,7 +281,7 @@ private fun AddToPlaylistContent(
                         focusedTextColor = MeloColors.textPrimary,
                         unfocusedTextColor = MeloColors.textPrimary,
                     ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).trackTextInputFocus(),
             )
         }
 

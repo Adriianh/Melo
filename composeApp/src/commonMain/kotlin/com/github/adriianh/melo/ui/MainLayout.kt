@@ -109,6 +109,7 @@ fun AdaptiveScaffold(
     isDarkTheme: Boolean = true,
     reduceMotion: Boolean = false,
     sidebarToggleTick: Int = 0,
+    queueToggleTick: Int = 0,
     isSelectionMode: Boolean = false,
     hasTrack: Boolean = false,
     isNowPlayingExpanded: Boolean = false,
@@ -152,6 +153,7 @@ fun AdaptiveScaffold(
                 reduceMotion = reduceMotion,
                 hasTrack = hasTrack,
                 sidebarToggleTick = sidebarToggleTick,
+                queueToggleTick = queueToggleTick,
                 onToggleTheme = onToggleTheme,
                 content = { padding -> content(selectedTab, padding) },
             )
@@ -174,7 +176,7 @@ fun AdaptiveScaffold(
     }
 }
 
-@Suppress("LongParameterList", "LongMethod")
+@Suppress("CyclomaticComplexMethod", "LongParameterList", "LongMethod")
 @Composable
 private fun DesktopMainLayout(
     selectedTab: MainTab,
@@ -197,6 +199,7 @@ private fun DesktopMainLayout(
     reduceMotion: Boolean,
     hasTrack: Boolean,
     sidebarToggleTick: Int,
+    queueToggleTick: Int = 0,
     onToggleTheme: () -> Unit,
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -274,6 +277,12 @@ private fun DesktopMainLayout(
         LaunchedEffect(sidebarToggleTick) {
             if (sidebarToggleTick > 0) {
                 toggleSidebarCollapsed()
+            }
+        }
+
+        LaunchedEffect(queueToggleTick) {
+            if (queueToggleTick > 0 && hasTrack) {
+                toggleDockedSection(PanelSection.QUEUE)
             }
         }
 

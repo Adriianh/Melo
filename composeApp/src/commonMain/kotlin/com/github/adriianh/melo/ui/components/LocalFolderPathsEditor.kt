@@ -54,6 +54,7 @@ import com.github.adriianh.melo.resources.folders_choose
 import com.github.adriianh.melo.resources.folders_empty
 import com.github.adriianh.melo.resources.folders_manual_path
 import com.github.adriianh.melo.resources.folders_path_label
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformType
@@ -272,6 +273,6 @@ private fun ManualFolderPathField(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MeloColors.borderStrong,
             ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().trackTextInputFocus(),
     )
 }

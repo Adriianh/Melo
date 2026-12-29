@@ -71,6 +71,7 @@ import com.github.adriianh.melo.resources.settings_search_empty_title
 import com.github.adriianh.melo.resources.settings_search_go_to_category
 import com.github.adriianh.melo.resources.settings_search_placeholder
 import com.github.adriianh.melo.resources.settings_search_results_count
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.pluralStringResource
@@ -210,6 +211,7 @@ internal fun SettingsSearchField(
                         Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester)
+                            .trackTextInputFocus()
                             .semantics { contentDescription = searchPlaceholder }
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {

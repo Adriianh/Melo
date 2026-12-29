@@ -38,6 +38,7 @@ import com.github.adriianh.melo.resources.a11y_account_update_available
 import com.github.adriianh.melo.resources.a11y_clear_search
 import com.github.adriianh.melo.resources.a11y_search
 import com.github.adriianh.melo.resources.search_placeholder_home
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsEntryUpdateBadge
 import com.github.adriianh.melo.util.MeloColors
@@ -129,6 +130,7 @@ fun MeloSearchBar(
                 Modifier
                     .fillMaxWidth()
                     .border(MeloColors.surfaceBorderWidth, MeloColors.pillBorder, RoundedCornerShape(24.dp))
+                    .trackTextInputFocus()
                     .onFocusChanged { onFocusChanged(it.isFocused) }
                     .onKeyEvent { keyEvent ->
                         if (keyEvent.key == Key.Enter && keyEvent.type == KeyEventType.KeyUp) {

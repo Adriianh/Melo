@@ -1,16 +1,21 @@
 package com.github.adriianh.melo.shortcuts
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import com.github.adriianh.core.domain.model.shortcuts.KeyBinding
+import com.github.adriianh.core.domain.model.shortcuts.KeybindOverrides
 import com.github.adriianh.core.domain.model.shortcuts.LogicalKey
 import com.github.adriianh.core.domain.model.shortcuts.NamedKey
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
 import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.core.domain.shortcuts.ActionRegistry
+import com.github.adriianh.core.domain.shortcuts.KeymapResolver
 import com.github.adriianh.melo.util.commandPaletteShortcutLabel
 import com.github.adriianh.melo.util.isMacOsPlatform
 import com.github.adriianh.melo.util.sidebarToggleShortcutLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -192,6 +197,120 @@ class KeyNormalizerAndDispatcherTest {
         assertEquals(
             listOf("Espace"),
             KeyLabelFormatter.keyCapTokens(KeyBinding.named(NamedKey.SPACE), isMacOs = false, labels = frenchLabels),
+        )
+    }
+
+    @Test
+    fun dispatcherIgnoresUnmodifiedKeysAndNeverInterceptsEditingCombosWhenTextFieldFocused() {
+        val executed = mutableListOf<String>()
+        val overrides = KeybindOverrides(overrides = mapOf(ActionIds.PLAYER_MUTE to listOf(KeyBinding.char("c", mod = true))))
+        val reverseIndex = KeymapResolver.buildReverseIndex(KeymapResolver.resolveAll(overrides))
+        var textFocused = true
+        val dispatcher =
+            ShortcutDispatcher(
+                reverseIndexProvider = { reverseIndex },
+                contextStack = ShortcutContextStack(),
+                isTextInputFocused = { textFocused },
+                isCaptureModeActive = { false },
+                isMacOs = false,
+                clockMs = { 1_000L },
+                onExecute = {
+                    executed += it
+                    true
+                },
+            )
+
+        // Unmodified Space and 'k' must not fire while typing in a text field.
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.named(NamedKey.SPACE)))
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("k")))
+        // Mod+C is never intercepted in text fields even if bound.
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("c", mod = true)))
+        assertTrue(executed.isEmpty())
+
+        // Mod+K (Command Palette) still fires even when a text field is focused.
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("k", mod = true)))
+        assertEquals(listOf(ActionIds.NAV_COMMAND_PALETTE), executed)
+
+        // Once text focus leaves, single-key shortcuts fire normally.
+        textFocused = false
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.named(NamedKey.SPACE)))
+        assertEquals(listOf(ActionIds.NAV_COMMAND_PALETTE, ActionIds.PLAYER_PLAY_PAUSE), executed)
+    }
+
+    @Test
+    fun dispatcherRespectsContextPriorityDialogOverScreenOverAppWide() {
+        val executed = mutableListOf<String>()
+        val stack = ShortcutContextStack()
+        val reverseIndex = KeymapResolver.buildReverseIndex(KeymapResolver.resolveAll(null))
+        val dispatcher =
+            ShortcutDispatcher(
+                reverseIndexProvider = { reverseIndex },
+                contextStack = stack,
+                isTextInputFocused = { false },
+                isCaptureModeActive = { false },
+                isMacOs = false,
+                clockMs = { 1_000L },
+                onExecute = {
+                    executed += it
+                    true
+                },
+            )
+
+        // NOW_PLAYING-only action 'y' does NOT fire when only APP_WIDE is active.
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("y")))
+
+        // Pushing NOW_PLAYING activates 'y'.
+        val npToken = stack.push(ShortcutContext.NOW_PLAYING)
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("y")))
+        assertEquals(listOf(ActionIds.PLAYER_TOGGLE_LYRICS), executed)
+        dispatcher.dispatchNormalized(KeyEventType.KeyUp, KeyBinding.char("y"))
+
+        // Pushing DIALOG_SHEET blocks APP_WIDE and NOW_PLAYING actions, while allowing modal-safe Mod+K.
+        val dialogToken = stack.push(ShortcutContext.DIALOG_SHEET)
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.named(NamedKey.SPACE)))
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("y")))
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("k", mod = true)))
+        assertEquals(listOf(ActionIds.PLAYER_TOGGLE_LYRICS, ActionIds.NAV_COMMAND_PALETTE), executed)
+
+        stack.pop(dialogToken)
+        stack.pop(npToken)
+    }
+
+    @Test
+    fun dispatcherRepeatsVolumeAndSeekButNotPlayPauseOrMute() {
+        val executed = mutableListOf<String>()
+        var fakeClockMs = 1_000L
+        val reverseIndex = KeymapResolver.buildReverseIndex(KeymapResolver.resolveAll(null))
+        val dispatcher =
+            ShortcutDispatcher(
+                reverseIndexProvider = { reverseIndex },
+                contextStack = ShortcutContextStack(),
+                isTextInputFocused = { false },
+                isCaptureModeActive = { false },
+                isMacOs = false,
+                clockMs = { fakeClockMs },
+                onExecute = {
+                    executed += it
+                    true
+                },
+            )
+
+        // Non-repeating action (mute = 'm'): held repeat KeyDown is consumed without re-executing.
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("m")))
+        fakeClockMs += 100L
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("m")))
+        assertEquals(listOf(ActionIds.PLAYER_MUTE), executed)
+        dispatcher.dispatchNormalized(KeyEventType.KeyUp, KeyBinding.char("m"))
+
+        // Repeating action (volumeUp = '+'): throttled at >= 70 ms.
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("+")))
+        fakeClockMs += 30L // below 70 ms threshold => skipped
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("+")))
+        fakeClockMs += 50L // 80 ms since last => executes
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("+")))
+        assertEquals(
+            listOf(ActionIds.PLAYER_MUTE, ActionIds.PLAYER_VOLUME_UP, ActionIds.PLAYER_VOLUME_UP),
+            executed,
         )
     }
 }

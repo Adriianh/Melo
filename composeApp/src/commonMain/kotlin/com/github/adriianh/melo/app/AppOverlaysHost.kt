@@ -491,6 +491,8 @@ private fun NowPlayingOverlay(
             lyricsConfig = settings.toNowPlayingLyricsConfig(),
             idleHideDelayMs = settings.resolvedFullscreenIdleHideDelayMs(),
             keepScreenOn = settings.nowPlayingKeepScreenOn,
+            lyricsToggleTick = appState.lyricsToggleTick,
+            queueToggleTick = appState.queueToggleTick,
             onCollapse = { appState.isNowPlayingExpanded = false },
             onArtistClick = { id -> appState.navigateFromOverlay(ScreenRoute.Artist(id)) },
             onAlbumClick = { id -> appState.navigateFromOverlay(ScreenRoute.Album(id)) },

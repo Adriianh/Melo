@@ -1,4 +1,4 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@file:Suppress("CyclomaticComplexMethod", "FunctionNaming", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.ui.components.controls
 
@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -85,7 +86,8 @@ fun MeloSwipeableItem(
     val haptic = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val coroutineScope = rememberCoroutineScope()
-    val swipeEnabled = isSwipeGestureEnabled(enabled)
+    val gestureOverrides = LocalMobileGestureOverrides.current
+    val swipeEnabled = isSwipeGestureEnabled(enabled && gestureOverrides?.enabled != false)
 
     val effectiveTrailing = trailingActions.take(MAX_TRAILING_ACTIONS)
     val maxLeadingPx = with(density) { LeadingMaxDrag.toPx() }

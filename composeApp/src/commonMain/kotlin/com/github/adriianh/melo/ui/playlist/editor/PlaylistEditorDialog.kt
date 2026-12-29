@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.github.adriianh.core.domain.model.MAX_PLAYLIST_TAGS
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
 import com.github.adriianh.core.domain.usecase.library.CreatePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.CreateRemotePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
@@ -93,6 +94,7 @@ import com.github.adriianh.melo.resources.playlist_editor_discard_message
 import com.github.adriianh.melo.resources.playlist_editor_discard_title
 import com.github.adriianh.melo.resources.playlist_editor_edit_title
 import com.github.adriianh.melo.resources.playlist_editor_tags_label
+import com.github.adriianh.melo.shortcuts.PushShortcutContext
 import com.github.adriianh.melo.ui.library.components.PlaylistDeleteDialog
 import com.github.adriianh.melo.ui.library.components.PlaylistLocalOnlyDeleteDialog
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
@@ -183,6 +185,7 @@ internal fun PlaylistEditorDialog(
             ),
     ) {
         val meloColors = LocalMeloColors.current
+        PushShortcutContext(ShortcutContext.DIALOG_SHEET)
         val surfaceModifier =
             if (isCompact) {
                 Modifier.fillMaxSize().statusBarsPadding()

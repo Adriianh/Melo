@@ -60,9 +60,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -77,6 +79,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccentSource
+import com.github.adriianh.core.domain.model.shortcuts.MobileGestureResolver
+import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
 import com.github.adriianh.core.domain.player.RepeatMode
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_expand_fullscreen
@@ -93,6 +97,8 @@ import com.github.adriianh.melo.resources.a11y_playback_progress_of
 import com.github.adriianh.melo.resources.a11y_previous
 import com.github.adriianh.melo.resources.a11y_repeat
 import com.github.adriianh.melo.resources.a11y_shuffle
+import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
+import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
 import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.player.PanelSection
 import com.github.adriianh.melo.ui.player.PlayerViewModel
@@ -118,6 +124,7 @@ private const val DESKTOP_BAR_ANIM_MS = 200
 @Suppress("LongMethod", "LongParameterList")
 @Composable
 internal fun DesktopPlayerBar(
+    modifier: Modifier = Modifier,
     isDockedPaneVisible: Boolean = false,
     activeDockedSection: PanelSection = PanelSection.QUEUE,
     glowFactor: Float = 1.0f,
@@ -125,7 +132,6 @@ internal fun DesktopPlayerBar(
     onToggleLyrics: () -> Unit = {},
     onToggleQueue: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
     val state by viewModel.stableUiState.collectAsState()
@@ -630,6 +636,23 @@ internal fun MobilePlayerRowContent(
             elapsedLabel,
             formatTime(durationMs),
         )
+    val gestureOverrides = LocalMobileGestureOverrides.current
+    val shortcutExecutor = LocalShortcutActionExecutor.current
+    val haptic = LocalHapticFeedback.current
+    val gesturesEnabled = gestureOverrides?.enabled != false
+    val hapticEnabled = gestureOverrides?.hapticFeedback != false
+    val swipeLeftAction =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_LEFT, gestureOverrides)
+    val swipeRightAction =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_RIGHT, gestureOverrides)
+    val swipeUpAction =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_UP, gestureOverrides)
+
+    fun dispatchMiniGesture(actionId: String?) {
+        if (actionId == null) return
+        if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        shortcutExecutor(actionId)
+    }
 
     Box(
         modifier =
@@ -655,7 +678,15 @@ internal fun MobilePlayerRowContent(
                                 )
                             }
                         }
-                }.pointerInput(state.hasNext, state.hasPrevious, reduceMotion) {
+                }.pointerInput(
+                    gesturesEnabled,
+                    swipeLeftAction,
+                    swipeRightAction,
+                    swipeUpAction,
+                    hapticEnabled,
+                    reduceMotion,
+                ) {
+                    if (!gesturesEnabled) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val inEdgeZone =
@@ -672,13 +703,14 @@ internal fun MobilePlayerRowContent(
                             totalY += delta.y
 
                             val verticalDominant = abs(totalY) > abs(totalX)
-                            val canSwipeUp = !triggeredSwipeUp && !lockedHorizontal
-                            val canSwipeHorizontal = !inEdgeZone && !triggeredSwipeUp
+                            val canSwipeUp = !triggeredSwipeUp && !lockedHorizontal && swipeUpAction != null
+                            val hasHorizontalAction = swipeLeftAction != null || swipeRightAction != null
+                            val canSwipeHorizontal = !inEdgeZone && !triggeredSwipeUp && hasHorizontalAction
 
                             if (canSwipeUp && verticalDominant && totalY < -swipeUpThresholdPx) {
                                 triggeredSwipeUp = true
                                 change.consume()
-                                onOpenNowPlaying()
+                                dispatchMiniGesture(swipeUpAction)
                             } else if (canSwipeHorizontal && !verticalDominant && abs(totalX) > 12f) {
                                 lockedHorizontal = true
                                 change.consume()
@@ -688,8 +720,8 @@ internal fun MobilePlayerRowContent(
 
                         if (lockedHorizontal && !triggeredSwipeUp) {
                             when {
-                                totalX <= -swipeHorizontalThresholdPx && state.hasNext -> onNext()
-                                totalX >= swipeHorizontalThresholdPx && state.hasPrevious -> onPrevious()
+                                totalX <= -swipeHorizontalThresholdPx -> dispatchMiniGesture(swipeLeftAction)
+                                totalX >= swipeHorizontalThresholdPx -> dispatchMiniGesture(swipeRightAction)
                             }
                         }
                         rawDragOffsetX = 0f

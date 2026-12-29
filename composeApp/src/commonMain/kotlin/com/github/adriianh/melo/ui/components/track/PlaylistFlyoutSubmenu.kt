@@ -72,6 +72,7 @@ import com.github.adriianh.melo.resources.playlist_sheet_empty
 import com.github.adriianh.melo.resources.playlist_sheet_new_name_placeholder
 import com.github.adriianh.melo.resources.track_menu_new_playlist
 import com.github.adriianh.melo.resources.track_menu_playlist_search_placeholder
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -315,7 +316,7 @@ private fun PlaylistFlyoutSearchBar(
                 singleLine = true,
                 textStyle = MeloType.labelSmall.copy(color = MeloColors.textPrimary),
                 cursorBrush = SolidColor(MeloColors.textPrimary),
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).trackTextInputFocus(),
             )
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,8 +62,12 @@ internal class AppState {
     var settingsInitialCategory by mutableStateOf<SettingsCategory?>(null)
     var highlightedSettingId by mutableStateOf<String?>(null)
     var showCommandPalette by mutableStateOf(false)
+    var showShortcutsHelp by mutableStateOf(false)
     var showLoginDialog by mutableStateOf(false)
     var isNowPlayingExpanded by mutableStateOf(false)
+    var queueToggleTick by mutableIntStateOf(0)
+    var lyricsToggleTick by mutableIntStateOf(0)
+    var focusSearchTick by mutableIntStateOf(0)
     var playlistEditorTarget by mutableStateOf<PlaylistEditorTarget?>(null)
     var activeWrappedYear by mutableStateOf<Int?>(null)
     var rankingsNavSnapshot by mutableStateOf<RankingsNavSnapshot?>(null)

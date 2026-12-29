@@ -62,6 +62,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
+import com.github.adriianh.core.domain.shortcuts.ActionIds
+import com.github.adriianh.core.domain.shortcuts.ActionRegistry
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.palette_a11y_quick_access_count
 import com.github.adriianh.melo.resources.palette_a11y_results_count
@@ -89,6 +92,9 @@ import com.github.adriianh.melo.resources.palette_section_online
 import com.github.adriianh.melo.resources.palette_section_playlists
 import com.github.adriianh.melo.resources.palette_section_settings
 import com.github.adriianh.melo.resources.palette_section_songs
+import com.github.adriianh.melo.shortcuts.LocalKeymap
+import com.github.adriianh.melo.shortcuts.PushShortcutContext
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.MeloColorScheme
 import com.github.adriianh.melo.util.MeloColors
@@ -232,6 +238,11 @@ internal fun CommandPaletteOverlay(
         }
     }
 
+    PushShortcutContext(ShortcutContext.DIALOG_SHEET)
+    val paletteToggleBindings =
+        LocalKeymap.current[ActionIds.NAV_COMMAND_PALETTE]
+            ?: ActionRegistry.defaultBindingsFor(ActionIds.NAV_COMMAND_PALETTE)
+
     val keyCallbacks =
         rememberPaletteKeyCallbacks(
             state = state,
@@ -266,6 +277,7 @@ internal fun CommandPaletteOverlay(
                         itemCount = flatResults.size,
                         selectedIndex = safeSelectedIndex,
                         callbacks = keyCallbacks,
+                        paletteToggleBindings = paletteToggleBindings,
                     )
                 },
         contentAlignment = Alignment.Center,
@@ -481,6 +493,7 @@ private fun PaletteSearchHeader(
                     Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
+                        .trackTextInputFocus()
                         .semantics { contentDescription = searchA11y },
             )
         }

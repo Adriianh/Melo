@@ -10,10 +10,12 @@ import com.github.adriianh.core.domain.model.shortcuts.MobileGestureOverrides
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureResolver
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
 import com.github.adriianh.core.domain.model.shortcuts.NamedKey
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -177,5 +179,106 @@ class ActionRegistryAndOverridesTest {
         // Master toggle disables all gestures.
         val masterOff = MobileGestureOverrides(enabled = false)
         assertNull(MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_LEFT, masterOff))
+    }
+
+    @Test
+    fun conflictDetectionRespectsContextOverlapMatrix() {
+        assertTrue(ShortcutConflictDetector.contextsOverlap(ShortcutContext.APP_WIDE, ShortcutContext.NOW_PLAYING))
+        assertTrue(ShortcutConflictDetector.contextsOverlap(ShortcutContext.APP_WIDE, ShortcutContext.APP_WIDE))
+        assertFalse(ShortcutConflictDetector.contextsOverlap(ShortcutContext.NOW_PLAYING, ShortcutContext.QUEUE_PANE))
+        assertFalse(ShortcutConflictDetector.contextsOverlap(ShortcutContext.DIALOG_SHEET, ShortcutContext.NOW_PLAYING))
+
+        val resolved = KeymapResolver.resolveAll(null)
+        // Binding 'm' (currently APP_WIDE player.mute) onto NOW_PLAYING player.toggleLyrics conflicts.
+        val conflict =
+            ShortcutConflictDetector.findConflict(
+                actionId = ActionIds.PLAYER_TOGGLE_LYRICS,
+                candidate = KeyBinding.char("m"),
+                resolvedKeymap = resolved,
+            )
+        assertNotNull(conflict)
+        assertEquals(ActionIds.PLAYER_MUTE, conflict.conflictingActionId)
+
+        // Binding 'y' (currently NOW_PLAYING player.toggleLyrics) onto QUEUE_PANE queue.playNext does NOT conflict.
+        val nonConflict =
+            ShortcutConflictDetector.findConflict(
+                actionId = ActionIds.QUEUE_PLAY_NEXT,
+                candidate = KeyBinding.char("y"),
+                resolvedKeymap = resolved,
+            )
+        assertNull(nonConflict)
+    }
+
+    @Test
+    fun reservedListRejectsEveryCategoryPerPlatform() {
+        assertEquals(
+            ReservedReason.FOCUS_NAVIGATION,
+            ReservedShortcuts.check(KeyBinding.named(NamedKey.TAB), DesktopOs.WINDOWS),
+        )
+        assertEquals(
+            ReservedReason.DISMISS_CANCEL,
+            ReservedShortcuts.check(KeyBinding.named(NamedKey.ESCAPE), DesktopOs.LINUX),
+        )
+        assertEquals(
+            ReservedReason.CONFIRM_ACTION,
+            ReservedShortcuts.check(KeyBinding.named(NamedKey.ENTER), DesktopOs.WINDOWS),
+        )
+        assertEquals(
+            ReservedReason.TEXT_EDITING,
+            ReservedShortcuts.check(KeyBinding.char("c", mod = true), DesktopOs.WINDOWS),
+        )
+        assertEquals(
+            ReservedReason.OS_WINDOWS_LINUX,
+            ReservedShortcuts.check(KeyBinding.named(NamedKey.F4, alt = true), DesktopOs.WINDOWS),
+        )
+        assertEquals(
+            ReservedReason.OS_MACOS,
+            ReservedShortcuts.check(KeyBinding.char("q", mod = true), DesktopOs.MACOS),
+        )
+        assertEquals(
+            ReservedReason.OS_MACOS,
+            ReservedShortcuts.check(KeyBinding.named(NamedKey.SPACE, mod = true), DesktopOs.MACOS),
+        )
+        assertEquals(
+            ReservedReason.OS_ANDROID,
+            ReservedShortcuts.check(KeyBinding.named(NamedKey.TAB, alt = true), DesktopOs.ANDROID),
+        )
+        // Normal user combo is allowed.
+        assertNull(ReservedShortcuts.check(KeyBinding.char("m", mod = true, shift = true), DesktopOs.WINDOWS))
+    }
+
+    @Test
+    fun importValidationHandlesUnknownIdsReservedCombosAndImportedWinsConflicts() {
+        val raw =
+            KeybindSerializer.encodeExport(
+                overrides =
+                    KeybindOverrides(
+                        overrides =
+                            mapOf(
+                                "unknown.action.v99" to listOf(KeyBinding.char("x")),
+                                // Reserved combo dropped
+                                ActionIds.PLAYER_SHUFFLE to listOf(KeyBinding.named(NamedKey.TAB)),
+                                // Valid combo conflicting with player.next (Mod+Right) => imported wins
+                                ActionIds.PLAYER_MUTE to listOf(KeyBinding.named(NamedKey.ARROW_RIGHT, mod = true)),
+                                // Explicit unassigned preserved
+                                ActionIds.PLAYER_REPEAT to emptyList(),
+                            ),
+                    ),
+                exportedAtIso = "2026-12-24T04:00:00Z",
+            )
+        val envelope = KeybindSerializer.decodeExport(raw).getOrThrow()
+        val preview = ShortcutConflictDetector.validateImport(envelope, currentOverrides = null, os = DesktopOs.WINDOWS)
+
+        assertEquals(listOf("unknown.action.v99"), preview.ignoredUnknownIds)
+        assertEquals(1, preview.droppedReservedCount)
+        assertEquals(1, preview.overwrittenConflictsCount)
+        assertEquals(2, preview.appliedCount)
+
+        val resolved = KeymapResolver.resolveAll(preview.mergedOverrides)
+        assertEquals(listOf(KeyBinding.named(NamedKey.ARROW_RIGHT, mod = true)), resolved[ActionIds.PLAYER_MUTE])
+        assertEquals(emptyList(), resolved[ActionIds.PLAYER_NEXT])
+        assertEquals(emptyList(), resolved[ActionIds.PLAYER_REPEAT])
+        // Shuffle remained default because its only imported binding was reserved.
+        assertEquals(listOf(KeyBinding.char("s")), resolved[ActionIds.PLAYER_SHUFFLE])
     }
 }

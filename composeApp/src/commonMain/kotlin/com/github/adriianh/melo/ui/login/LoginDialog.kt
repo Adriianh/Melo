@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.login
 
 import androidx.compose.foundation.BorderStroke
@@ -69,6 +71,7 @@ import com.github.adriianh.melo.resources.login_title_browser
 import com.github.adriianh.melo.resources.login_title_default
 import com.github.adriianh.melo.resources.login_title_logged_in
 import com.github.adriianh.melo.resources.login_verifying
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.i18n.resolve
 import com.github.adriianh.melo.util.MeloColors
@@ -419,7 +422,7 @@ private fun NotLoggedInContent(
             OutlinedTextField(
                 value = cookies,
                 onValueChange = onCookiesChange,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().trackTextInputFocus(),
                 label = { Text(stringResource(Res.string.login_cookies_label)) },
                 placeholder = { Text(stringResource(Res.string.login_cookies_placeholder)) },
                 minLines = 2,
