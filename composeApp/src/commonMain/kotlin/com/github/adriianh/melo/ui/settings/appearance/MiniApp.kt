@@ -45,6 +45,7 @@ import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.theme.LocalMeloDensity
 import com.github.adriianh.melo.theme.LocalMeloShapes
 import com.github.adriianh.melo.ui.components.layout.BackgroundLayerHost
+import com.github.adriianh.melo.ui.components.layout.LocalCurrentArtworkUrl
 import com.github.adriianh.melo.ui.settings.preview.nonInteractivePreview
 import com.github.adriianh.melo.util.MeloColors
 import kotlin.math.min
@@ -85,6 +86,7 @@ fun MiniApp(
     contentDescription: String,
     modifier: Modifier = Modifier,
     backgroundBitmap: ImageBitmap? = null,
+    artworkUrl: String? = LocalCurrentArtworkUrl.current,
     animateOrbs: Boolean = false,
     consumePointerEvents: Boolean = true,
     sidebarConfig: MiniSidebarConfig = MiniSidebarConfig(),
@@ -106,6 +108,7 @@ fun MiniApp(
                 MiniAppDesignCanvas(
                     isCompactLayout = isCompactLayout,
                     backgroundBitmap = backgroundBitmap,
+                    artworkUrl = artworkUrl,
                     animateOrbs = animateOrbs,
                     sidebarConfig = sidebarConfig,
                     sampleTracks = sampleTracks,
@@ -141,6 +144,7 @@ fun MiniApp(
 private fun MiniAppDesignCanvas(
     isCompactLayout: Boolean,
     backgroundBitmap: ImageBitmap?,
+    artworkUrl: String?,
     animateOrbs: Boolean,
     sidebarConfig: MiniSidebarConfig,
     sampleTracks: List<MiniAppSampleTrack>,
@@ -151,6 +155,7 @@ private fun MiniAppDesignCanvas(
     BackgroundLayerHost(
         accentColor = primary,
         appearance = appearance,
+        artworkUrl = artworkUrl,
         enabled = true,
         animateOrbs = animateOrbs,
         isCompactOverride = isCompactLayout,
