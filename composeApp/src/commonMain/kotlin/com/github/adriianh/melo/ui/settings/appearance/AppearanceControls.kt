@@ -194,6 +194,15 @@ private val GRADIENT_PRESET_PAIRS: List<Pair<Long, Long>> =
         0xFF3B2416L to 0xFF141016L,
     )
 
+private val LIGHT_GRADIENT_PRESET_PAIRS: List<Pair<Long, Long>> =
+    listOf(
+        0xFFE4DCFFL to 0xFFF2F6FDL,
+        0xFFD2EEF5L to 0xFFECF7F2L,
+        0xFFFBDCE9L to 0xFFF7F1F8L,
+        0xFFD5F3E3L to 0xFFF0F6FAL,
+        0xFFFBE5D3L to 0xFFF8F3EEL,
+    )
+
 @Composable
 internal fun BackgroundMode.uiLabel(): String =
     when (this) {
@@ -444,8 +453,9 @@ internal fun BackgroundSlidersBlock(
     val showOrbsToggle =
         state.backgroundMode == BackgroundMode.OWN_IMAGE ||
             state.backgroundMode == BackgroundMode.FIXED_GRADIENT
-    val minGuard = state.minimumRequiredScrim(isCompact)
-    val effectiveScrim = state.effectiveGuardedScrimAlpha(isCompact)
+    val isDarkTheme = MeloColors.isDark
+    val minGuard = state.minimumRequiredScrim(isCompact = isCompact, isDarkTheme = isDarkTheme)
+    val effectiveScrim = state.effectiveGuardedScrimAlpha(isCompact = isCompact, isDarkTheme = isDarkTheme)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -625,6 +635,8 @@ internal fun FixedGradientSelector(
     modifier: Modifier = Modifier,
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val isDarkTheme = MeloColors.isDark
+    val presets = if (isDarkTheme) GRADIENT_PRESET_PAIRS else LIGHT_GRADIENT_PRESET_PAIRS
     val startLabel = stringResource(Res.string.appearance_gradient_start)
     val endLabel = stringResource(Res.string.appearance_gradient_end)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -638,8 +650,9 @@ internal fun FixedGradientSelector(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.selectableGroup(),
         ) {
-            GRADIENT_PRESET_PAIRS.forEachIndexed { index, (start, end) ->
+            presets.forEachIndexed { index, (start, end) ->
                 val isSelected = start == startArgb && end == endArgb
+                val checkTint = if (isDarkTheme) Color.White else MeloColors.textPrimary
                 Box(
                     modifier =
                         Modifier
@@ -648,7 +661,7 @@ internal fun FixedGradientSelector(
                             .background(Brush.linearGradient(listOf(Color(start), Color(end))))
                             .border(
                                 width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) primary else MeloColors.border,
+                                color = if (isSelected) primary else MeloColors.borderStrong,
                                 shape = RoundedCornerShape(10.dp),
                             ).selectable(
                                 selected = isSelected,
@@ -661,7 +674,7 @@ internal fun FixedGradientSelector(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Degradado ${index + 1}",
-                            tint = Color.White,
+                            tint = checkTint,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -767,7 +780,7 @@ private fun AutoAccentCircle(
     val autoLabel = stringResource(Res.string.appearance_accent_auto)
     val autoA11y =
         if (isSelected) stringResource(Res.string.appearance_a11y_option_selected, autoLabel) else autoLabel
-    val ringColor = if (isSelected) Color.White else MeloColors.borderStrong
+    val ringColor = if (isSelected) MeloColors.textPrimary else MeloColors.borderStrong
     Box(
         modifier =
             Modifier
@@ -815,7 +828,7 @@ private fun PresetAccentCircle(
         } else {
             swatchLabel
         }
-    val ringColor = if (isSelected) Color.White else MeloColors.border
+    val ringColor = if (isSelected) MeloColors.textPrimary else MeloColors.border
     val checkTint = if (ColorUtils.contrastRatio(Color.White, swatchColor) >= 3f) Color.White else Color.Black
     Box(
         modifier =
@@ -853,7 +866,7 @@ private fun CustomAccentCircle(
 ) {
     val minTouch = LocalMeloDensity.current.minTouchTarget
     val isHighlighted = customColor != null || isExpanded
-    val ringColor = if (isHighlighted) Color.White else MeloColors.borderStrong
+    val ringColor = if (isHighlighted) MeloColors.textPrimary else MeloColors.borderStrong
     val iconTint =
         if (customColor != null) {
             if (ColorUtils.contrastRatio(Color.White, customColor) >= 3f) Color.White else Color.Black

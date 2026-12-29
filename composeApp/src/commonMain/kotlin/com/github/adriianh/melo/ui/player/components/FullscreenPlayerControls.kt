@@ -68,6 +68,7 @@ import com.github.adriianh.melo.resources.a11y_volume
 import com.github.adriianh.melo.ui.components.controls.MeloSlider
 import com.github.adriianh.melo.ui.components.track.SongMenuAnchor
 import com.github.adriianh.melo.util.MeloAsyncImage
+import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -138,14 +139,14 @@ internal fun FullscreenTrackTitleRow(
                 text = title,
                 style = MeloType.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp),
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MeloColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = artist,
                 style = MeloType.titleMedium,
-                color = Color.White.copy(alpha = 0.74f),
+                color = MeloColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable(onClick = onArtistClick),
@@ -162,7 +163,7 @@ internal fun FullscreenTrackTitleRow(
             Icon(
                 imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 contentDescription = stringResource(Res.string.a11y_favorite),
-                tint = if (isFavorite) activeAccent else Color.White.copy(alpha = 0.78f),
+                tint = if (isFavorite) activeAccent else MeloColors.textSecondary,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -213,7 +214,7 @@ internal fun CompactTrackHeader(
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = stringResource(Res.string.a11y_collapse),
-                        tint = Color.White,
+                        tint = MeloColors.textPrimary,
                         modifier = Modifier.size(30.dp),
                     )
                 }
@@ -235,14 +236,14 @@ internal fun CompactTrackHeader(
                 text = title,
                 style = MeloType.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MeloColors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = artist,
                 style = MeloType.body,
-                color = Color.White.copy(alpha = 0.74f),
+                color = MeloColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable(onClick = onArtistClick),
@@ -275,7 +276,7 @@ internal fun CompactTrackHeader(
                     Icon(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = stringResource(Res.string.a11y_favorite),
-                        tint = if (isFavorite) activeAccent else Color.White.copy(alpha = 0.78f),
+                        tint = if (isFavorite) activeAccent else MeloColors.textSecondary,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -293,7 +294,7 @@ internal fun CompactTrackHeader(
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = stringResource(Res.string.a11y_more_options),
-                        tint = Color.White,
+                        tint = MeloColors.textPrimary,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -369,7 +370,7 @@ internal fun ExpandedUtilityRow(
                     stringResource(
                         if (volume <= 0.01f) Res.string.a11y_unmute else Res.string.a11y_mute,
                     ),
-                tint = Color.White.copy(alpha = if (volume <= 0.01f) 0.5f else 0.85f),
+                tint = MeloColors.textPrimary.copy(alpha = if (volume <= 0.01f) 0.5f else 0.85f),
                 modifier = Modifier.size(density.iconSize),
             )
         }
@@ -379,8 +380,8 @@ internal fun ExpandedUtilityRow(
             onValueChange = onVolumeChange,
             valueRange = 0f..1f,
             activeColor = activeAccent,
-            inactiveColor = Color.White.copy(alpha = 0.22f),
-            thumbColor = Color.White,
+            inactiveColor = MeloColors.textPrimary.copy(alpha = 0.22f),
+            thumbColor = if (MeloColors.isDark) Color.White else activeAccent,
             trackHeight = 4.dp,
             hoverTrackHeight = 6.dp,
             thumbRadius = 6.dp,
@@ -398,7 +399,7 @@ internal fun ExpandedUtilityRow(
                 onRefresh = onRefreshAudioOutputs,
                 onSelect = onSelectAudioOutput,
                 onMenuOpenChanged = onAudioOutputMenuOpenChanged,
-                tint = Color.White.copy(alpha = 0.78f),
+                tint = MeloColors.textSecondary,
                 buttonSize = buttonSize,
                 iconSize = density.iconSize,
             )
@@ -417,9 +418,9 @@ internal fun ExpandedUtilityRow(
                 contentDescription = stringResource(Res.string.a11y_lyrics),
                 tint =
                     when {
-                        !hasLyrics -> Color.White.copy(alpha = 0.30f)
+                        !hasLyrics -> MeloColors.textPrimary.copy(alpha = 0.30f)
                         isLyricsActive -> activeAccent
-                        else -> Color.White.copy(alpha = 0.78f)
+                        else -> MeloColors.textSecondary
                     },
                 modifier = Modifier.size(density.iconSize),
             )
@@ -435,7 +436,7 @@ internal fun ExpandedUtilityRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                 contentDescription = stringResource(Res.string.a11y_panel_queue),
-                tint = if (isQueueActive) activeAccent else Color.White.copy(alpha = 0.78f),
+                tint = if (isQueueActive) activeAccent else MeloColors.textSecondary,
                 modifier = Modifier.size(density.queueIconSize),
             )
         }
@@ -481,15 +482,16 @@ internal fun CompactUtilityRow(
                 contentDescription = stringResource(Res.string.a11y_lyrics),
                 tint =
                     when {
-                        !hasLyrics -> Color.White.copy(alpha = 0.30f)
+                        !hasLyrics -> MeloColors.textPrimary.copy(alpha = 0.30f)
                         isLyricsActive -> activeAccent
-                        else -> Color.White.copy(alpha = 0.78f)
+                        else -> MeloColors.textSecondary
                     },
                 modifier = Modifier.size(22.dp),
             )
         }
 
         if (hasLyrics) {
+            val isDark = MeloColors.isDark
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LyricsTranslationChip(
                     showLanguageMenu = showLanguageMenu,
@@ -501,13 +503,13 @@ internal fun CompactUtilityRow(
                     onToggleTranslation = onToggleTranslation,
                     onSelectLanguage = onSelectLanguage,
                     useAccessibleTouchTarget = true,
-                    inactiveContentColor = Color.White.copy(alpha = 0.85f),
-                    inactiveFillColor = Color.White.copy(alpha = 0.12f),
-                    inactiveBorderColor = Color.White.copy(alpha = 0.16f),
+                    inactiveContentColor = if (isDark) Color.White.copy(alpha = 0.85f) else MeloColors.textPrimary,
+                    inactiveFillColor = if (isDark) Color.White.copy(alpha = 0.12f) else MeloColors.pillSurface,
+                    inactiveBorderColor = if (isDark) Color.White.copy(alpha = 0.16f) else MeloColors.pillBorder,
                 )
                 LyricsLanguagePickerButton(
                     onClick = { showLanguageMenu = true },
-                    tint = Color.White.copy(alpha = 0.78f),
+                    tint = MeloColors.textSecondary,
                     useAccessibleTouchTarget = true,
                 )
             }
@@ -520,7 +522,7 @@ internal fun CompactUtilityRow(
                 activeAccent = activeAccent,
                 onRefresh = onRefreshAudioOutputs,
                 onSelect = onSelectAudioOutput,
-                tint = Color.White.copy(alpha = 0.78f),
+                tint = MeloColors.textSecondary,
                 buttonSize = 48.dp,
                 iconSize = 22.dp,
             )
@@ -536,7 +538,7 @@ internal fun CompactUtilityRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                 contentDescription = stringResource(Res.string.a11y_panel_queue),
-                tint = if (isQueueActive) activeAccent else Color.White.copy(alpha = 0.78f),
+                tint = if (isQueueActive) activeAccent else MeloColors.textSecondary,
                 modifier = Modifier.size(24.dp),
             )
         }

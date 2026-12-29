@@ -116,15 +116,15 @@ private val MeloLightColorScheme =
     )
 
 private val OUTLINE_DARK_GLASS_SURFACE = Color(0x59161618)
-private val OUTLINE_LIGHT_GLASS_SURFACE = Color(0x59FFFFFF)
+private val OUTLINE_LIGHT_GLASS_SURFACE = Color(0x26FFFFFF)
 private val OUTLINE_DARK_GLASS_FILL = Color(0x45161618)
-private val OUTLINE_LIGHT_GLASS_FILL = Color(0x45FFFFFF)
+private val OUTLINE_LIGHT_GLASS_FILL = Color(0x1AFFFFFF)
 private val OUTLINE_DARK_BORDER = Color(0x59FFFFFF)
-private val OUTLINE_LIGHT_BORDER = Color(0x4D000000)
+private val OUTLINE_LIGHT_BORDER = Color(0x52000000)
 private val OUTLINE_DARK_PLAYER_FILL = Color(0x73141416)
-private val OUTLINE_LIGHT_PLAYER_FILL = Color(0x73FFFFFF)
+private val OUTLINE_LIGHT_PLAYER_FILL = Color(0x38FFFFFF)
 private val OUTLINE_DARK_PILL_FILL = Color(0x5218181B)
-private val OUTLINE_LIGHT_PILL_FILL = Color(0x45FFFFFF)
+private val OUTLINE_LIGHT_PILL_FILL = Color(0x14FFFFFF)
 
 private data class SurfaceColorTargets(
     val surface0: Color,
@@ -132,6 +132,7 @@ private data class SurfaceColorTargets(
     val glassFill: Color,
     val glassBorder: Color,
     val playerBarFill: Color,
+    val playerBarBorder: Color,
     val chromePillFill: Color,
     val chromePillBorder: Color,
 )
@@ -155,6 +156,7 @@ private fun resolveSurfaceColorTargets(
                 glassFill = targetColors.glassFill,
                 glassBorder = targetColors.glassBorder,
                 playerBarFill = targetColors.playerBarFill,
+                playerBarBorder = targetColors.playerBarBorder,
                 chromePillFill = targetColors.chromePillFill,
                 chromePillBorder = targetColors.chromePillBorder,
             )
@@ -163,23 +165,43 @@ private fun resolveSurfaceColorTargets(
                 surface0 = surface0,
                 glassSurface = targetColors.surface1,
                 glassFill = targetColors.surface1,
-                glassBorder = targetColors.glassBorder,
+                glassBorder = if (isDarkTheme) targetColors.glassBorder else targetColors.border,
                 playerBarFill = if (isDarkTheme) targetColors.surface2 else targetColors.surface1,
+                playerBarBorder = targetColors.playerBarBorder,
                 chromePillFill = targetColors.surface2,
                 chromePillBorder = targetColors.chromePillBorder,
             )
-        SurfaceStyle.OUTLINE ->
-            SurfaceColorTargets(
-                surface0 = surface0,
-                glassSurface = if (isDarkTheme) OUTLINE_DARK_GLASS_SURFACE else OUTLINE_LIGHT_GLASS_SURFACE,
-                glassFill = if (isDarkTheme) OUTLINE_DARK_GLASS_FILL else OUTLINE_LIGHT_GLASS_FILL,
-                glassBorder = if (isDarkTheme) OUTLINE_DARK_BORDER else OUTLINE_LIGHT_BORDER,
-                playerBarFill = if (isDarkTheme) OUTLINE_DARK_PLAYER_FILL else OUTLINE_LIGHT_PLAYER_FILL,
-                chromePillFill = if (isDarkTheme) OUTLINE_DARK_PILL_FILL else OUTLINE_LIGHT_PILL_FILL,
-                chromePillBorder = if (isDarkTheme) OUTLINE_DARK_BORDER else OUTLINE_LIGHT_BORDER,
-            )
+        SurfaceStyle.OUTLINE -> resolveOutlineSurfaceColorTargets(surface0, isDarkTheme)
     }
 }
+
+private fun resolveOutlineSurfaceColorTargets(
+    surface0: Color,
+    isDarkTheme: Boolean,
+): SurfaceColorTargets =
+    if (isDarkTheme) {
+        SurfaceColorTargets(
+            surface0 = surface0,
+            glassSurface = OUTLINE_DARK_GLASS_SURFACE,
+            glassFill = OUTLINE_DARK_GLASS_FILL,
+            glassBorder = OUTLINE_DARK_BORDER,
+            playerBarFill = OUTLINE_DARK_PLAYER_FILL,
+            playerBarBorder = OUTLINE_DARK_BORDER,
+            chromePillFill = OUTLINE_DARK_PILL_FILL,
+            chromePillBorder = OUTLINE_DARK_BORDER,
+        )
+    } else {
+        SurfaceColorTargets(
+            surface0 = surface0,
+            glassSurface = OUTLINE_LIGHT_GLASS_SURFACE,
+            glassFill = OUTLINE_LIGHT_GLASS_FILL,
+            glassBorder = OUTLINE_LIGHT_BORDER,
+            playerBarFill = OUTLINE_LIGHT_PLAYER_FILL,
+            playerBarBorder = OUTLINE_LIGHT_BORDER,
+            chromePillFill = OUTLINE_LIGHT_PILL_FILL,
+            chromePillBorder = OUTLINE_LIGHT_BORDER,
+        )
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -243,7 +265,7 @@ fun MeloTheme(
     val glassFill by animateColorAsState(surfaceTargets.glassFill, colorAnimSpec, label = "glassFill")
     val glassBorder by animateColorAsState(surfaceTargets.glassBorder, colorAnimSpec, label = "glassBorder")
     val playerBarFill by animateColorAsState(surfaceTargets.playerBarFill, colorAnimSpec, label = "playerBarFill")
-    val playerBarBorder by animateColorAsState(targetColors.playerBarBorder, colorAnimSpec, label = "playerBarBorder")
+    val playerBarBorder by animateColorAsState(surfaceTargets.playerBarBorder, colorAnimSpec, label = "playerBarBorder")
     val chromePillFill by animateColorAsState(surfaceTargets.chromePillFill, colorAnimSpec, label = "chromePillFill")
     val chromePillBorder by animateColorAsState(
         surfaceTargets.chromePillBorder,

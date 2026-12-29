@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.DockedInitialTab
 import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.SurfaceStyle
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.theme.LocalAppearanceState
@@ -312,17 +313,18 @@ private fun DesktopMainLayout(
                         val currentColors = LocalMeloColors.current
                         val contentBgBrush =
                             resolveDesktopContentBackgroundBrush(
-                                reduceTransparency = currentColors.reduceTransparency,
+                                surfaceStyle = currentColors.surfaceStyle,
                                 surface1 = currentColors.surface1,
                                 glassSurface = currentColors.glassSurface,
                                 isDarkTheme = isDarkTheme,
                             )
-                        val contentBorderColor =
-                            if (isDarkTheme) {
-                                currentColors.border.copy(alpha = 0.2f)
-                            } else {
-                                Color.Black.copy(alpha = 0.12f)
-                            }
+                        val (contentBorderWidth, contentBorderColor) =
+                            resolveDesktopContentBorder(
+                                surfaceStyle = currentColors.surfaceStyle,
+                                isDarkTheme = isDarkTheme,
+                                border = currentColors.border,
+                                glassBorder = currentColors.glassBorder,
+                            )
 
                         Box(
                             modifier =
@@ -337,7 +339,7 @@ private fun DesktopMainLayout(
                                         .clip(RoundedCornerShape(20.dp))
                                         .background(contentBgBrush)
                                         .border(
-                                            width = 0.5.dp,
+                                            width = contentBorderWidth,
                                             color = contentBorderColor,
                                             shape = RoundedCornerShape(20.dp),
                                         ),
@@ -491,23 +493,50 @@ private fun resolveInitialDockedSection(settings: Settings): PanelSection =
                 ?: PanelSection.QUEUE
     }
 
+private fun resolveDesktopContentBorder(
+    surfaceStyle: SurfaceStyle,
+    isDarkTheme: Boolean,
+    border: Color,
+    glassBorder: Color,
+): Pair<Dp, Color> {
+    val width = if (surfaceStyle == SurfaceStyle.OUTLINE) 1.5.dp else 1.dp
+    val color =
+        when {
+            surfaceStyle == SurfaceStyle.OUTLINE -> glassBorder
+            isDarkTheme -> border.copy(alpha = 0.25f)
+            else -> border
+        }
+    return width to color
+}
+
 private fun resolveDesktopContentBackgroundBrush(
-    reduceTransparency: Boolean,
+    surfaceStyle: SurfaceStyle,
     surface1: Color,
     glassSurface: Color,
     isDarkTheme: Boolean,
 ): Brush =
-    if (reduceTransparency) {
-        SolidColor(surface1)
-    } else {
-        val glassTint = if (isDarkTheme) glassSurface else Color.Black.copy(alpha = 0.5f)
-        Brush.verticalGradient(
-            colors =
-                listOf(
-                    glassTint.copy(alpha = if (isDarkTheme) 0.18f else 0.12f),
-                    glassTint.copy(alpha = if (isDarkTheme) 0.06f else 0.04f),
-                ),
-        )
+    when (surfaceStyle) {
+        SurfaceStyle.SOLID -> SolidColor(surface1)
+        SurfaceStyle.OUTLINE ->
+            if (isDarkTheme) {
+                Brush.verticalGradient(
+                    colors = listOf(glassSurface.copy(alpha = 0.10f), glassSurface.copy(alpha = 0.04f)),
+                )
+            } else {
+                Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f)),
+                )
+            }
+        SurfaceStyle.GLASS ->
+            if (isDarkTheme) {
+                Brush.verticalGradient(
+                    colors = listOf(glassSurface.copy(alpha = 0.18f), glassSurface.copy(alpha = 0.06f)),
+                )
+            } else {
+                Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.36f)),
+                )
+            }
     }
 
 @Suppress("LongMethod", "LongParameterList")

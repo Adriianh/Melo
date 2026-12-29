@@ -134,7 +134,10 @@ data class AppearanceState(
             backgroundImage
         }
 
-    fun minimumRequiredScrim(isCompact: Boolean = false): Float {
+    fun minimumRequiredScrim(
+        isCompact: Boolean = false,
+        isDarkTheme: Boolean = true,
+    ): Float {
         val luminance =
             when (backgroundMode) {
                 BackgroundMode.OWN_IMAGE -> activeBackgroundImage(isCompact).meanLuminance
@@ -144,23 +147,33 @@ data class AppearanceState(
                             AppearanceContrastMath.relativeLuminanceFromArgb(gradientEndArgb.toInt())
                     ) * 0.5f
                 BackgroundMode.BLURRED_COVER -> 0.25f
-                BackgroundMode.DYNAMIC -> 0.08f
-                BackgroundMode.SOLID_AMOLED -> 0f
+                BackgroundMode.DYNAMIC -> if (isDarkTheme) 0.08f else 0.90f
+                BackgroundMode.SOLID_AMOLED -> if (isDarkTheme) 0f else 0.90f
             }
-        return AppearanceContrastMath.minimumScrimForContrast(luminance)
+        return AppearanceContrastMath.minimumScrimForTheme(
+            imageLuminance = luminance,
+            isDarkTheme = isDarkTheme,
+        )
     }
 
-    fun effectiveGuardedScrimAlpha(isCompact: Boolean = false): Float {
-        val required = minimumRequiredScrim(isCompact)
+    fun effectiveGuardedScrimAlpha(
+        isCompact: Boolean = false,
+        isDarkTheme: Boolean = true,
+    ): Float {
+        val required = minimumRequiredScrim(isCompact = isCompact, isDarkTheme = isDarkTheme)
         return maxOf(effectiveScrimAlpha, required)
     }
 
-    fun currentContrastRatio(isCompact: Boolean = false): Float =
+    fun currentContrastRatio(
+        isCompact: Boolean = false,
+        isDarkTheme: Boolean = true,
+    ): Float =
         when (backgroundMode) {
             BackgroundMode.OWN_IMAGE ->
-                AppearanceContrastMath.whiteTextContrastOverScrim(
+                AppearanceContrastMath.textContrastOverScrim(
                     imageLuminance = activeBackgroundImage(isCompact).meanLuminance,
-                    scrimAlpha = effectiveGuardedScrimAlpha(isCompact),
+                    scrimAlpha = effectiveGuardedScrimAlpha(isCompact = isCompact, isDarkTheme = isDarkTheme),
+                    isDarkTheme = isDarkTheme,
                 )
             BackgroundMode.FIXED_GRADIENT -> {
                 val avgLum =
@@ -168,13 +181,30 @@ data class AppearanceState(
                         AppearanceContrastMath.relativeLuminanceFromArgb(gradientStartArgb.toInt()) +
                             AppearanceContrastMath.relativeLuminanceFromArgb(gradientEndArgb.toInt())
                     ) * 0.5f
-                AppearanceContrastMath.whiteTextContrastOverScrim(avgLum, effectiveGuardedScrimAlpha(isCompact))
+                AppearanceContrastMath.textContrastOverScrim(
+                    imageLuminance = avgLum,
+                    scrimAlpha = effectiveGuardedScrimAlpha(isCompact = isCompact, isDarkTheme = isDarkTheme),
+                    isDarkTheme = isDarkTheme,
+                )
             }
             BackgroundMode.BLURRED_COVER ->
-                AppearanceContrastMath.whiteTextContrastOverScrim(0.25f, effectiveGuardedScrimAlpha(isCompact))
+                AppearanceContrastMath.textContrastOverScrim(
+                    imageLuminance = 0.25f,
+                    scrimAlpha = effectiveGuardedScrimAlpha(isCompact = isCompact, isDarkTheme = isDarkTheme),
+                    isDarkTheme = isDarkTheme,
+                )
             BackgroundMode.DYNAMIC ->
-                AppearanceContrastMath.whiteTextContrastOverScrim(0.08f, MIN_BACKGROUND_SCRIM)
-            BackgroundMode.SOLID_AMOLED -> 21.0f
+                if (isDarkTheme) {
+                    AppearanceContrastMath.whiteTextContrastOverScrim(0.08f, MIN_BACKGROUND_SCRIM)
+                } else {
+                    AppearanceContrastMath.darkTextContrastOverLightScrim(0.90f, MIN_BACKGROUND_SCRIM)
+                }
+            BackgroundMode.SOLID_AMOLED ->
+                if (isDarkTheme) {
+                    21.0f
+                } else {
+                    AppearanceContrastMath.contrastRatioFromArgb(0xFF111315.toInt(), 0xFFF2F4F7.toInt())
+                }
         }
 
     fun normalizedHomeSections(): List<HomeSectionPreference> {

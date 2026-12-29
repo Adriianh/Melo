@@ -1,5 +1,8 @@
+@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.components.controls
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -125,6 +128,7 @@ fun MeloSearchBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .border(MeloColors.surfaceBorderWidth, MeloColors.pillBorder, RoundedCornerShape(24.dp))
                     .onFocusChanged { onFocusChanged(it.isFocused) }
                     .onKeyEvent { keyEvent ->
                         if (keyEvent.key == Key.Enter && keyEvent.type == KeyEventType.KeyUp) {

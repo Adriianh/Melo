@@ -38,6 +38,7 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_collapse
 import com.github.adriianh.melo.resources.a11y_more_options
 import com.github.adriianh.melo.ui.components.track.SongMenuAnchor
+import com.github.adriianh.melo.util.MeloColors
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -48,7 +49,7 @@ internal fun NowPlayingTopBar(
     headerSubtitle: String? = null,
     headerTitle: String? = null,
     onHeaderClick: (() -> Unit)? = null,
-    iconTint: Color = Color.White,
+    iconTint: Color = MeloColors.textPrimary,
 ) {
     var moreButtonBounds by remember { mutableStateOf<Rect?>(null) }
     Row(

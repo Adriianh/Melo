@@ -73,8 +73,8 @@ internal val SidebarPlaylistRowShape = RoundedCornerShape(10.dp)
 
 private val SidebarDarkSurfaceTop = Color(0xFF12141C)
 private val SidebarDarkSurfaceBottom = Color(0xFF0A0B10)
-private val SidebarLightSurfaceTop = Color(0xFFF3F5F9)
-private val SidebarLightSurfaceBottom = Color(0xFFE7EBF2)
+private val SidebarLightSurfaceTop = Color(0xFFFFFFFF)
+private val SidebarLightSurfaceBottom = Color(0xFFF3F5F9)
 
 private fun resolveAtmosphericSurfaceAlphas(
     isDarkTheme: Boolean,
@@ -85,18 +85,18 @@ private fun resolveAtmosphericSurfaceAlphas(
     when {
         isOverlay ->
             if (isOutline) {
-                if (isDarkTheme) 0.80f to 0.86f else 0.82f to 0.88f
+                if (isDarkTheme) 0.80f to 0.86f else 0.78f to 0.84f
             } else {
-                if (isDarkTheme) 0.86f to 0.92f else 0.88f to 0.94f
+                if (isDarkTheme) 0.86f to 0.92f else 0.90f to 0.95f
             }
         isBottomBar ->
             if (isOutline) {
-                if (isDarkTheme) 0.36f to 0.44f else 0.40f to 0.48f
+                if (isDarkTheme) 0.36f to 0.44f else 0.24f to 0.32f
             } else {
-                if (isDarkTheme) 0.56f to 0.66f else 0.60f to 0.68f
+                if (isDarkTheme) 0.56f to 0.66f else 0.68f to 0.78f
             }
-        isOutline -> if (isDarkTheme) 0.28f to 0.38f else 0.34f to 0.44f
-        else -> if (isDarkTheme) 0.44f to 0.58f else 0.52f to 0.66f
+        isOutline -> if (isDarkTheme) 0.28f to 0.38f else 0.18f to 0.26f
+        else -> if (isDarkTheme) 0.44f to 0.58f else 0.66f to 0.76f
     }
 
 private fun resolveSidebarSurfaceBrush(
@@ -146,9 +146,9 @@ private fun resolveSidebarBorderBrush(
             Brush.linearGradient(
                 colors =
                     listOf(
-                        Color.White.copy(alpha = 0.55f),
-                        accent.copy(alpha = (0.16f * glowFactor).coerceAtMost(0.22f)),
-                        Color.Black.copy(alpha = 0.08f),
+                        Color.Black.copy(alpha = 0.10f),
+                        accent.copy(alpha = (0.20f * glowFactor).coerceAtMost(0.28f)),
+                        Color.Black.copy(alpha = 0.14f),
                     ),
             )
         isDarkTheme ->
@@ -164,8 +164,8 @@ private fun resolveSidebarBorderBrush(
             Brush.verticalGradient(
                 colors =
                     listOf(
-                        Color.White.copy(alpha = 0.60f),
-                        Color.Black.copy(alpha = 0.09f),
+                        Color.Black.copy(alpha = 0.10f),
+                        Color.Black.copy(alpha = 0.15f),
                     ),
             )
     }
@@ -230,13 +230,13 @@ private fun DrawScope.drawAtmosphericGlow(
 ) {
     val scale = glowFactor * if (isBottomBar) 0.72f else 1f
     val primaryAlpha =
-        (if (isDarkTheme) 0.14f else 0.09f)
+        (if (isDarkTheme) 0.14f else 0.13f)
             .times(scale)
-            .coerceAtMost(if (isDarkTheme) 0.24f else 0.16f)
+            .coerceAtMost(if (isDarkTheme) 0.24f else 0.20f)
     val secondaryAlpha =
-        (if (isDarkTheme) 0.05f else 0.03f)
+        0.05f
             .times(scale)
-            .coerceAtMost(if (isDarkTheme) 0.10f else 0.06f)
+            .coerceAtMost(if (isDarkTheme) 0.10f else 0.09f)
     val primaryCenter =
         Offset(
             x = size.width * if (isBottomBar) 0.14f else 0.25f,

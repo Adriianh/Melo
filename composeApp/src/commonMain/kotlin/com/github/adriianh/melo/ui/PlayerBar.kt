@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.player.RepeatMode
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_expand_fullscreen
@@ -101,6 +102,7 @@ import com.github.adriianh.melo.ui.player.components.playerBarHorizontalEnter
 import com.github.adriianh.melo.ui.player.components.playerBarHorizontalExit
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.ui.sidebar.sidebarAtmosphericSurface
+import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.LocalWindowActivity
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
@@ -286,7 +288,7 @@ private fun DesktopFavoriteIconButton(
         PlayerBarTooltipIconButton(
             icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             contentDescription = stringResource(Res.string.a11y_favorite),
-            tint = if (isFavorite) activeAccent else MeloColors.textMuted,
+            tint = if (isFavorite) activeAccent else MeloColors.textSecondary,
             buttonSize = buttonSize,
             iconSize = iconSize,
             isActive = isFavorite,
@@ -318,7 +320,7 @@ private fun DesktopPlayerTransportControls(
             PlayerBarTooltipIconButton(
                 icon = Icons.Default.Shuffle,
                 contentDescription = stringResource(Res.string.a11y_shuffle),
-                tint = if (state.shuffleEnabled) activeAccent else MeloColors.textMuted,
+                tint = if (state.shuffleEnabled) activeAccent else MeloColors.textSecondary,
                 buttonSize = 32.dp,
                 iconSize = 18.dp,
                 isActive = state.shuffleEnabled,
@@ -366,7 +368,7 @@ private fun DesktopPlayerTransportControls(
             PlayerBarTooltipIconButton(
                 icon = if (state.repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                 contentDescription = stringResource(Res.string.a11y_repeat),
-                tint = if (repeatActive) activeAccent else MeloColors.textMuted,
+                tint = if (repeatActive) activeAccent else MeloColors.textSecondary,
                 buttonSize = 32.dp,
                 iconSize = 18.dp,
                 isActive = repeatActive,
@@ -386,6 +388,7 @@ private fun DesktopTransportPlayPauseButton(
     activeAccent: Color,
     onClick: () -> Unit,
 ) {
+    val contentTint = if (ColorUtils.contrastRatio(Color.White, activeAccent) >= 3f) Color.White else Color.Black
     FilledIconButton(
         onClick = onClick,
         colors = IconButtonDefaults.filledIconButtonColors(containerColor = activeAccent),
@@ -394,7 +397,7 @@ private fun DesktopTransportPlayPauseButton(
         if (isBuffering) {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
-                color = Color.White,
+                color = contentTint,
                 strokeWidth = 2.dp,
             )
         } else {
@@ -402,7 +405,7 @@ private fun DesktopTransportPlayPauseButton(
                 if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                 contentDescription =
                     stringResource(if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play),
-                tint = Color.White,
+                tint = contentTint,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -458,7 +461,7 @@ private fun DesktopPlayerUtilityActions(
                 PlayerBarTooltipIconButton(
                     icon = Icons.Outlined.Mic,
                     contentDescription = stringResource(Res.string.a11y_panel_lyrics),
-                    tint = if (isLyricsActive) activeAccent else MeloColors.textMuted,
+                    tint = if (isLyricsActive) activeAccent else MeloColors.textSecondary,
                     buttonSize = buttonSize,
                     iconSize = 19.dp,
                     isActive = isLyricsActive,
@@ -469,7 +472,7 @@ private fun DesktopPlayerUtilityActions(
                 PlayerBarTooltipIconButton(
                     icon = Icons.AutoMirrored.Filled.QueueMusic,
                     contentDescription = stringResource(Res.string.a11y_panel_queue),
-                    tint = if (isQueueActive) activeAccent else MeloColors.textMuted,
+                    tint = if (isQueueActive) activeAccent else MeloColors.textSecondary,
                     buttonSize = buttonSize,
                     iconSize = 19.dp,
                     isActive = isQueueActive,
@@ -482,7 +485,7 @@ private fun DesktopPlayerUtilityActions(
         PlayerBarTooltipIconButton(
             icon = Icons.Default.OpenInFull,
             contentDescription = stringResource(Res.string.a11y_expand_fullscreen),
-            tint = MeloColors.textMuted,
+            tint = MeloColors.textSecondary,
             buttonSize = buttonSize,
             iconSize = 19.dp,
             onClick = onOpenNowPlaying,
@@ -817,9 +820,15 @@ private fun IsolatedPlayerProgressBar(
 
 @Composable
 private fun rememberAnimatedPlayerAccent(state: PlayerUiState): State<Color> {
+    val isDark = MeloColors.isDark
+    val appearance = LocalAppearanceState.current
     val targetAccent =
-        if (state.accentColor != MeloColors.textMuted) state.accentColor else MaterialTheme.colorScheme.primary
-    val reduceMotion = LocalAppearanceState.current.isReducedMotion
+        when {
+            appearance.accentSource is AccentSource.FixedColor -> MaterialTheme.colorScheme.primary
+            state.accentColor != MeloColors.textMuted -> ColorUtils.harmonize(state.accentColor, isDarkMode = isDark)
+            else -> MaterialTheme.colorScheme.primary
+        }
+    val reduceMotion = appearance.isReducedMotion
     return animateColorAsState(
         targetValue = targetAccent,
         animationSpec = if (reduceMotion) snap() else tween(durationMillis = 650, easing = FastOutSlowInEasing),

@@ -196,13 +196,17 @@ internal fun LyricsSourceBadge(
     sourceName: String = stringResource(Res.string.player_lyrics_source_lrclib),
 ) {
     val a11yDescription = stringResource(Res.string.a11y_lyrics_source, sourceName)
+    val isDark = MeloColors.isDark
+    val badgeBg = if (isDark) Color.Black.copy(alpha = 0.36f) else MeloColors.pillSurface
+    val badgeBorder = if (isDark) Color.White.copy(alpha = 0.14f) else MeloColors.pillBorder
+    val badgeText = if (isDark) Color.White.copy(alpha = 0.82f) else MeloColors.textPrimary
     Row(
         modifier =
             modifier
                 .semantics { contentDescription = a11yDescription }
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.36f))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                .background(badgeBg)
+                .border(1.dp, badgeBorder, CircleShape)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -210,7 +214,7 @@ internal fun LyricsSourceBadge(
         Text(
             text = sourceName,
             style = MeloType.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-            color = Color.White.copy(alpha = 0.82f),
+            color = badgeText,
         )
     }
 }

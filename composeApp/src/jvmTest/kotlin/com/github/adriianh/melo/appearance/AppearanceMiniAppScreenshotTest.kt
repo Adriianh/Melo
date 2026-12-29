@@ -71,6 +71,49 @@ class AppearanceMiniAppScreenshotTest {
     }
 
     @Test
+    fun lightModeRendersDistinctSurfacesAndProtectsDarkBackgroundContrast() {
+        val darkBitmap = createSolidBitmap(width = 64, height = 64, argb = 0xFF141820.toInt())
+        val surfaceOutputs =
+            SurfaceStyle.entries.map { style ->
+                val state =
+                    AppearanceState(
+                        backgroundMode = BackgroundMode.OWN_IMAGE,
+                        backgroundImage = BackgroundImageConfig(storedPath = "dark.jpg", meanLuminance = 0.04f),
+                        scrimAlpha = 0.25f,
+                        surfaceStyle = style,
+                        accentSource = AccentSource.FixedColor(0xFFE8C858),
+                    )
+                assertTrue(
+                    state.currentContrastRatio(isDarkTheme = false) >= MIN_WCAG_AA_CONTRAST,
+                    "Expected light-mode WCAG AA contrast >= 4.5 for $style",
+                )
+                renderPng(width = 360, height = 220, density = Density(2f, 1f)) {
+                    MeloTheme(state = state, isDarkTheme = false) {
+                        MiniApp(
+                            isCompactLayout = false,
+                            backgroundBitmap = darkBitmap,
+                            animateOrbs = false,
+                            contentDescription = "light-$style",
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        assertFalse(
+            surfaceOutputs[0].contentEquals(surfaceOutputs[1]),
+            "Light GLASS and SOLID must render distinctly",
+        )
+        assertFalse(
+            surfaceOutputs[0].contentEquals(surfaceOutputs[2]),
+            "Light GLASS and OUTLINE must render distinctly",
+        )
+        assertFalse(
+            surfaceOutputs[1].contentEquals(surfaceOutputs[2]),
+            "Light SOLID and OUTLINE must render distinctly",
+        )
+    }
+
+    @Test
     fun miniAppRendersDistinctCornerShapesAndDensities() {
         val shapeOutputs =
             CornerShape.entries.map { shape ->

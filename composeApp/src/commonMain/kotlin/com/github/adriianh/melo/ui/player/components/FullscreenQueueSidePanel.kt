@@ -46,8 +46,18 @@ internal fun FullscreenQueueSidePanel(
     queueContent: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(QUEUE_PANEL_RADIUS)
-    val panelFill = if (MeloColors.reduceTransparency) MeloColors.surface1 else Color.Black.copy(alpha = 0.62f)
-    val panelBorder = if (MeloColors.reduceTransparency) MeloColors.border else Color.White.copy(alpha = 0.12f)
+    val panelFill =
+        when {
+            MeloColors.reduceTransparency -> MeloColors.surface1
+            MeloColors.isDark -> Color.Black.copy(alpha = 0.62f)
+            else -> MeloColors.glassSurface
+        }
+    val panelBorder =
+        when {
+            MeloColors.reduceTransparency -> MeloColors.border
+            MeloColors.isDark -> Color.White.copy(alpha = 0.12f)
+            else -> MeloColors.glassBorder
+        }
     Column(
         modifier =
             modifier
@@ -56,7 +66,7 @@ internal fun FullscreenQueueSidePanel(
                 .fillMaxHeight()
                 .clip(shape)
                 .background(panelFill)
-                .border(width = 1.dp, color = panelBorder, shape = shape)
+                .border(width = MeloColors.surfaceBorderWidth, color = panelBorder, shape = shape)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Row(
@@ -68,7 +78,7 @@ internal fun FullscreenQueueSidePanel(
                 text = stringResource(Res.string.player_sheet_queue_title),
                 style = MeloType.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MeloColors.textPrimary,
             )
             IconButton(
                 onClick = onClose,
@@ -77,7 +87,7 @@ internal fun FullscreenQueueSidePanel(
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = stringResource(Res.string.a11y_close_queue),
-                    tint = Color.White.copy(alpha = 0.82f),
+                    tint = MeloColors.textSecondary,
                     modifier = Modifier.size(22.dp),
                 )
             }

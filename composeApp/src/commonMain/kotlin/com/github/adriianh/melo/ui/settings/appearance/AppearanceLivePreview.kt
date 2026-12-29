@@ -100,7 +100,9 @@ internal fun AppearanceLivePreview(
                 onCropChange = onCropChange,
                 modifier = Modifier.width(96.dp).height(166.dp),
             )
-            LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
+            LegibilityContrastBadge(
+                contrastRatio = previewState.currentContrastRatio(isCompact = isCompact, isDarkTheme = isDarkTheme),
+            )
             if (canDragCrop) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -138,7 +140,9 @@ internal fun AppearanceLivePreview(
                 onCropChange = onCropChange,
                 modifier = Modifier.fillMaxWidth().aspectRatio(1.62f),
             )
-            LegibilityContrastBadge(contrastRatio = previewState.currentContrastRatio(isCompact))
+            LegibilityContrastBadge(
+                contrastRatio = previewState.currentContrastRatio(isCompact = isCompact, isDarkTheme = isDarkTheme),
+            )
         }
     }
 }

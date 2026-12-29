@@ -4,6 +4,7 @@ package com.github.adriianh.melo.ui.components.track
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -120,21 +121,35 @@ fun TrackRow(
         }
     val resolvedLongClick: (() -> Unit)? = onLongClick ?: openContextMenuAction
 
+    val rowShape = RoundedCornerShape(8.dp)
     val backgroundColor =
         when {
             isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
             isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-            showGlassBackground -> MeloColors.glassSurface.copy(alpha = 0.3f)
+            showGlassBackground -> MeloColors.cardSurface
             else -> Transparent
+        }
+    val rowBorderModifier =
+        if (showGlassBackground) {
+            val borderColor =
+                if (isSelected || isCurrent) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                } else {
+                    MeloColors.cardBorder
+                }
+            Modifier.border(MeloColors.surfaceBorderWidth, borderColor, rowShape)
+        } else {
+            Modifier
         }
 
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(rowShape)
                 .alpha(if (isEnabled) 1f else 0.45f)
                 .background(backgroundColor)
+                .then(rowBorderModifier)
                 .hoverable(hoverSource)
                 .onGloballyPositioned { rowBounds = it.boundsInWindow() }
                 .songMenuRightClick(

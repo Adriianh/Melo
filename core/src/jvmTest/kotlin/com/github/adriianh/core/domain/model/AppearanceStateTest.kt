@@ -34,6 +34,32 @@ class AppearanceStateTest {
     }
 
     @Test
+    fun lightThemeScrimGuardProtectsDarkImageAndKeepsBrightImageAtMinimum() {
+        val darkImageGuard = AppearanceContrastMath.minimumLightScrimForContrast(imageLuminance = 0.0f)
+        assertTrue(darkImageGuard >= 0.50f, "Expected light scrim guard >= 0.50 for black image, got $darkImageGuard")
+        val darkContrast = AppearanceContrastMath.darkTextContrastOverLightScrim(0.0f, darkImageGuard)
+        assertTrue(darkContrast >= MIN_WCAG_AA_CONTRAST, "Expected light-mode contrast >= 4.5, got $darkContrast")
+
+        val brightImageGuard = AppearanceContrastMath.minimumLightScrimForContrast(imageLuminance = 0.85f)
+        assertEquals(MIN_BACKGROUND_SCRIM, brightImageGuard, 0.0001f)
+
+        val darkImageState =
+            AppearanceState(
+                backgroundMode = BackgroundMode.OWN_IMAGE,
+                backgroundImage = BackgroundImageConfig(storedPath = "dark_wide.jpg", meanLuminance = 0.02f),
+                scrimAlpha = 0.20f,
+            )
+        assertEquals(
+            AppearanceContrastMath.minimumLightScrimForContrast(0.02f),
+            darkImageState.effectiveGuardedScrimAlpha(isCompact = false, isDarkTheme = false),
+            0.0001f,
+        )
+        assertTrue(
+            darkImageState.currentContrastRatio(isCompact = false, isDarkTheme = false) >= MIN_WCAG_AA_CONTRAST,
+        )
+    }
+
+    @Test
     fun userPushingScrimBelowGuardIsClampedNotHidden() {
         val brightImage = BackgroundImageConfig(storedPath = "bg_wide_1.jpg", meanLuminance = 0.85f)
         val state =

@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.components.layout
 
 import androidx.compose.animation.animateColorAsState
@@ -17,6 +19,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
+import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.LocalWindowActivity
 import com.github.adriianh.melo.util.rememberSharedAnimationTime
@@ -39,15 +43,6 @@ fun AmbientCanvas(
     val isWindowVisible = LocalWindowActivity.current.isVisible
 
     Box(modifier = modifier.fillMaxSize()) {
-        val baseModifier =
-            Modifier
-                .fillMaxSize()
-                .ambientBaseBackground(
-                    isDark = isDark,
-                    surface0 = meloColors.surface0,
-                    surface2 = meloColors.surface2,
-                )
-
         if (enabled) {
             val animatedAccent by animateColorAsState(
                 targetValue = accentColor,
@@ -59,29 +54,69 @@ fun AmbientCanvas(
 
             Box(
                 modifier =
-                    baseModifier.ambientOrbsOverlay(
-                        animatedAccent = animatedAccent,
-                        isDark = isDark,
-                        elapsedSeconds = if (shouldAnimate) sharedTime else null,
-                    ),
+                    Modifier
+                        .fillMaxSize()
+                        .ambientBaseBackground(
+                            isDark = isDark,
+                            surface0 = meloColors.surface0,
+                            surface2 = meloColors.surface2,
+                            accentColor = animatedAccent,
+                        ).ambientOrbsOverlay(
+                            animatedAccent = animatedAccent,
+                            isDark = isDark,
+                            elapsedSeconds = if (shouldAnimate) sharedTime else null,
+                        ),
             )
         } else {
-            Box(modifier = baseModifier)
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .ambientBaseBackground(
+                            isDark = isDark,
+                            surface0 = meloColors.surface0,
+                            surface2 = meloColors.surface2,
+                            accentColor = null,
+                        ),
+            )
         }
         content()
     }
+}
+
+private fun liftAccentForLightBackdrop(
+    color: Color,
+    hueShiftDegrees: Float = 0f,
+): Color {
+    val hsl = ColorUtils.rgbToHsl(color)
+    val hue = (hsl[0] + hueShiftDegrees + 360f) % 360f
+    val saturation = hsl[1].coerceIn(0.68f, 0.92f)
+    val lightness = hsl[2].coerceIn(0.60f, 0.72f)
+    return ColorUtils.hslToRgb(hue = hue, saturation = saturation, lightness = lightness)
 }
 
 private fun Modifier.ambientBaseBackground(
     isDark: Boolean,
     surface0: Color,
     surface2: Color,
+    accentColor: Color?,
 ): Modifier =
     background(
-        if (isDark) {
-            SolidColor(surface0)
-        } else {
-            Brush.verticalGradient(listOf(surface0, surface2.copy(alpha = 0.9f)))
+        when {
+            isDark -> SolidColor(surface0)
+            accentColor != null -> {
+                val aura = liftAccentForLightBackdrop(accentColor)
+                val companion = liftAccentForLightBackdrop(accentColor, hueShiftDegrees = 24f)
+                Brush.linearGradient(
+                    colors =
+                        listOf(
+                            lerp(surface0, aura, 0.16f),
+                            lerp(surface0, aura, 0.08f),
+                            lerp(surface2, companion, 0.18f),
+                        ),
+                )
+            }
+            else -> Brush.verticalGradient(listOf(surface0, surface2.copy(alpha = 0.9f)))
         },
     )
 
@@ -93,8 +128,12 @@ internal fun Modifier.ambientOrbsOverlay(
     drawWithCache {
         val orb1Radius = max(size.width, size.height) * 0.65f
         val orb2Radius = orb1Radius * 0.9f
-        val orb1Alpha = if (isDark) 0.30f else 0.14f
-        val orb2Alpha = if (isDark) 0.20f else 0.10f
+        val orb1Color = if (isDark) animatedAccent else liftAccentForLightBackdrop(animatedAccent)
+        val orb2Color =
+            if (isDark) animatedAccent else liftAccentForLightBackdrop(animatedAccent, hueShiftDegrees = 26f)
+        val orb1Alpha = if (isDark) 0.30f else 0.44f
+        val orb2Alpha = if (isDark) 0.20f else 0.34f
+        val midStopScale = if (isDark) 0.35f else 0.50f
         val baseOrb1X = size.width * 0.72f
         val baseOrb1Y = size.height * 0.28f
         val baseOrb2X = size.width * 0.24f
@@ -104,8 +143,8 @@ internal fun Modifier.ambientOrbsOverlay(
             Brush.radialGradient(
                 colors =
                     listOf(
-                        animatedAccent.copy(alpha = orb1Alpha),
-                        animatedAccent.copy(alpha = orb1Alpha * 0.35f),
+                        orb1Color.copy(alpha = orb1Alpha),
+                        orb1Color.copy(alpha = orb1Alpha * midStopScale),
                         Color.Transparent,
                     ),
                 center = Offset.Zero,
@@ -115,8 +154,8 @@ internal fun Modifier.ambientOrbsOverlay(
             Brush.radialGradient(
                 colors =
                     listOf(
-                        animatedAccent.copy(alpha = orb2Alpha),
-                        animatedAccent.copy(alpha = orb2Alpha * 0.35f),
+                        orb2Color.copy(alpha = orb2Alpha),
+                        orb2Color.copy(alpha = orb2Alpha * midStopScale),
                         Color.Transparent,
                     ),
                 center = Offset.Zero,
