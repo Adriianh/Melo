@@ -1,0 +1,98 @@
+package com.github.adriianh.melo.shortcuts
+
+import com.github.adriianh.core.domain.model.shortcuts.GestureSurface
+import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutCategory
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.allStringResources
+import com.github.adriianh.melo.resources.gesture_slot_mini_swipe_left
+import com.github.adriianh.melo.resources.gesture_slot_mini_swipe_right
+import com.github.adriianh.melo.resources.gesture_slot_mini_swipe_up
+import com.github.adriianh.melo.resources.gesture_slot_np_double_tap
+import com.github.adriianh.melo.resources.gesture_slot_np_double_tap_left
+import com.github.adriianh.melo.resources.gesture_slot_np_double_tap_right
+import com.github.adriianh.melo.resources.gesture_slot_np_swipe_left
+import com.github.adriianh.melo.resources.gesture_slot_np_swipe_right
+import com.github.adriianh.melo.resources.gesture_slot_np_swipe_up
+import com.github.adriianh.melo.resources.gesture_slot_row_swipe_left_primary
+import com.github.adriianh.melo.resources.gesture_slot_row_swipe_left_secondary
+import com.github.adriianh.melo.resources.gesture_slot_row_swipe_right
+import com.github.adriianh.melo.resources.gesture_surface_mini_player
+import com.github.adriianh.melo.resources.gesture_surface_now_playing
+import com.github.adriianh.melo.resources.gesture_surface_track_list
+import com.github.adriianh.melo.resources.shortcut_action_player_play_pause_desc
+import com.github.adriianh.melo.resources.shortcut_action_player_play_pause_title
+import com.github.adriianh.melo.resources.shortcuts_cat_library
+import com.github.adriianh.melo.resources.shortcuts_cat_navigation
+import com.github.adriianh.melo.resources.shortcuts_cat_playback
+import com.github.adriianh.melo.resources.shortcuts_cat_queue
+import com.github.adriianh.melo.resources.shortcuts_cat_window
+import org.jetbrains.compose.resources.StringResource
+
+data class ActionLabelResources(
+    val title: StringResource,
+    val description: StringResource,
+)
+
+object ActionStrings {
+    private val camelCaseRegex = Regex("([a-z0-9])([A-Z])")
+    private val defaultActionLabel =
+        ActionLabelResources(
+            Res.string.shortcut_action_player_play_pause_title,
+            Res.string.shortcut_action_player_play_pause_desc,
+        )
+
+    fun resourceKeyPrefix(actionId: String): String =
+        "shortcut_action_" +
+            actionId
+                .replace(camelCaseRegex, "$1_$2")
+                .replace('.', '_')
+                .lowercase()
+
+    fun hasResourcesFor(actionId: String): Boolean {
+        val prefix = resourceKeyPrefix(actionId)
+        val all = Res.allStringResources
+        return "${prefix}_title" in all && "${prefix}_desc" in all
+    }
+
+    fun resourcesFor(actionId: String): ActionLabelResources {
+        val prefix = resourceKeyPrefix(actionId)
+        val all = Res.allStringResources
+        return ActionLabelResources(
+            title = all["${prefix}_title"] ?: defaultActionLabel.title,
+            description = all["${prefix}_desc"] ?: defaultActionLabel.description,
+        )
+    }
+
+    fun categoryTitle(category: ShortcutCategory): StringResource =
+        when (category) {
+            ShortcutCategory.PLAYBACK -> Res.string.shortcuts_cat_playback
+            ShortcutCategory.NAVIGATION -> Res.string.shortcuts_cat_navigation
+            ShortcutCategory.LIBRARY -> Res.string.shortcuts_cat_library
+            ShortcutCategory.QUEUE -> Res.string.shortcuts_cat_queue
+            ShortcutCategory.WINDOW -> Res.string.shortcuts_cat_window
+        }
+
+    fun gestureSurfaceTitle(surface: GestureSurface): StringResource =
+        when (surface) {
+            GestureSurface.MINI_PLAYER -> Res.string.gesture_surface_mini_player
+            GestureSurface.NOW_PLAYING -> Res.string.gesture_surface_now_playing
+            GestureSurface.TRACK_LIST -> Res.string.gesture_surface_track_list
+        }
+
+    fun gestureSlotTitle(slot: MobileGestureSlot): StringResource =
+        when (slot) {
+            MobileGestureSlot.MINI_PLAYER_SWIPE_LEFT -> Res.string.gesture_slot_mini_swipe_left
+            MobileGestureSlot.MINI_PLAYER_SWIPE_RIGHT -> Res.string.gesture_slot_mini_swipe_right
+            MobileGestureSlot.MINI_PLAYER_SWIPE_UP -> Res.string.gesture_slot_mini_swipe_up
+            MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_LEFT -> Res.string.gesture_slot_np_swipe_left
+            MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_RIGHT -> Res.string.gesture_slot_np_swipe_right
+            MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_UP -> Res.string.gesture_slot_np_swipe_up
+            MobileGestureSlot.NOW_PLAYING_ARTWORK_DOUBLE_TAP -> Res.string.gesture_slot_np_double_tap
+            MobileGestureSlot.NOW_PLAYING_ARTWORK_DOUBLE_TAP_LEFT -> Res.string.gesture_slot_np_double_tap_left
+            MobileGestureSlot.NOW_PLAYING_ARTWORK_DOUBLE_TAP_RIGHT -> Res.string.gesture_slot_np_double_tap_right
+            MobileGestureSlot.TRACK_ROW_SWIPE_RIGHT -> Res.string.gesture_slot_row_swipe_right
+            MobileGestureSlot.TRACK_ROW_SWIPE_LEFT_PRIMARY -> Res.string.gesture_slot_row_swipe_left_primary
+            MobileGestureSlot.TRACK_ROW_SWIPE_LEFT_SECONDARY -> Res.string.gesture_slot_row_swipe_left_secondary
+        }
+}

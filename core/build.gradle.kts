@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("buildsrc.convention.kotlin-multiplatform")
     kotlin("plugin.serialization")
@@ -31,10 +33,141 @@ val generateMeloVersion =
         }
     }
 
+// Generate ActionIds and GeneratedActionCatalog from the declarative JSON catalog.
+val actionCatalogJsonFile = layout.projectDirectory.file("src/commonMain/resources/shortcuts/actions_catalog.json")
+val generateActionCatalog =
+    tasks.register("generateActionCatalog") {
+        group = "build"
+        description = "Generates ActionIds and GeneratedActionCatalog from actions_catalog.json"
+        val outputDir = layout.buildDirectory.dir("generated/action-catalog/kotlin")
+        inputs.file(actionCatalogJsonFile)
+        outputs.dir(outputDir)
+        doLast {
+            @Suppress("UNCHECKED_CAST")
+            val root = JsonSlurper().parse(actionCatalogJsonFile.asFile) as Map<String, Any>
+
+            @Suppress("UNCHECKED_CAST")
+            val actions = root["actions"] as List<Map<String, Any>>
+
+            fun toConstName(id: String): String =
+                id
+                    .replace(Regex("([a-z0-9])([A-Z])"), "$1_$2")
+                    .replace('.', '_')
+                    .uppercase()
+
+            fun escapeKotlinString(value: String): String =
+                value
+                    .replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                    .replace("$", "\\$")
+
+            fun renderBinding(binding: Map<String, Any>): String {
+                val args = mutableListOf<String>()
+                val charVal = binding["char"] as? String
+                val namedVal = binding["named"] as? String
+                val factory =
+                    when {
+                        charVal != null -> {
+                            args += "\"${escapeKotlinString(charVal)}\""
+                            "KeyBinding.char"
+                        }
+                        namedVal != null -> {
+                            args += "NamedKey.$namedVal"
+                            "KeyBinding.named"
+                        }
+                        else -> error("Binding must specify either 'char' or 'named': $binding")
+                    }
+                if (binding["mod"] == true) args += "mod = true"
+                if (binding["ctrl"] == true) args += "ctrl = true"
+                if (binding["alt"] == true) args += "alt = true"
+                if (binding["shift"] == true) args += "shift = true"
+                return "$factory(${args.joinToString(", ")})"
+            }
+
+            val constLines =
+                actions.joinToString("\n") { action ->
+                    val id = action["id"] as String
+                    "    const val ${toConstName(id)} = \"${escapeKotlinString(id)}\""
+                }
+
+            val actionEntries =
+                actions.joinToString("\n") { action ->
+                    val id = action["id"] as String
+                    val constName = toConstName(id)
+                    val category = action["category"] as String
+                    val context = action["context"] as String
+
+                    @Suppress("UNCHECKED_CAST")
+                    val bindings = (action["defaultBindings"] as? List<Map<String, Any>>).orEmpty()
+                    val bindingsExpr =
+                        if (bindings.isEmpty()) {
+                            "emptyList()"
+                        } else {
+                            "listOf(\n" +
+                                bindings.joinToString(",\n") { "                        ${renderBinding(it)}" } +
+                                ",\n                    )"
+                        }
+                    val allowRepeat = action["allowRepeat"] == true
+                    val desktopOnly = action["desktopOnly"] == true
+                    val editable = action["editable"] != false
+
+                    @Suppress("UNCHECKED_CAST")
+                    val gestureSlots = (action["supportedGestureSlots"] as? List<String>).orEmpty()
+                    val gesturesExpr =
+                        if (gestureSlots.isEmpty()) {
+                            "emptySet()"
+                        } else {
+                            "setOf(\n" +
+                                gestureSlots.joinToString(",\n") { "                        MobileGestureSlot.$it" } +
+                                ",\n                    )"
+                        }
+                    buildString {
+                        appendLine("            AppAction(")
+                        appendLine("                id = ActionIds.$constName,")
+                        appendLine("                category = ShortcutCategory.$category,")
+                        appendLine("                context = ShortcutContext.$context,")
+                        appendLine("                defaultBindings = $bindingsExpr,")
+                        if (allowRepeat) appendLine("                allowRepeat = true,")
+                        if (desktopOnly) appendLine("                desktopOnly = true,")
+                        if (!editable) appendLine("                editable = false,")
+                        if (gestureSlots.isNotEmpty()) appendLine("                supportedGestureSlots = $gesturesExpr,")
+                        append("            ),")
+                    }
+                }
+
+            val packageDir = outputDir.get().file("com/github/adriianh/core/domain/shortcuts").asFile
+            packageDir.mkdirs()
+            File(packageDir, "GeneratedActionCatalog.kt").writeText(
+                """
+                package com.github.adriianh.core.domain.shortcuts
+
+                import com.github.adriianh.core.domain.model.shortcuts.AppAction
+                import com.github.adriianh.core.domain.model.shortcuts.KeyBinding
+                import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
+                import com.github.adriianh.core.domain.model.shortcuts.NamedKey
+                import com.github.adriianh.core.domain.model.shortcuts.ShortcutCategory
+                import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
+
+                object ActionIds {
+                $constLines
+                }
+
+                internal object GeneratedActionCatalog {
+                    val actions: List<AppAction> =
+                        listOf(
+                $actionEntries
+                        )
+                }
+                """.trimIndent() + "\n",
+            )
+        }
+    }
+
 kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir(generateMeloVersion.map { it.outputs.files.singleFile })
+            kotlin.srcDir(generateActionCatalog.map { it.outputs.files.singleFile })
             dependencies {
                 implementation(libs.kotlinxDatetime)
                 implementation(libs.kotlinxSerialization)
