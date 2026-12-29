@@ -110,9 +110,9 @@ internal fun SettingsSection(
             SettingsSectionCaption(text = caption)
         }
         Surface(
-            color = MeloColors.surface2.copy(alpha = 0.45f),
+            color = MeloColors.cardSurface,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MeloColors.border),
+            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(

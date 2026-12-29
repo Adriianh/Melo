@@ -400,8 +400,8 @@ internal fun SettingsDialogSurface(
                     }
                 },
         shape = dialogShape,
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = MeloColors.modalSurface,
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
     ) {
         SettingsContent(
             settings = settings,

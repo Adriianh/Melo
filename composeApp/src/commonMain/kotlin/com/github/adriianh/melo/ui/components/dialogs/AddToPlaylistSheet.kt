@@ -106,22 +106,16 @@ fun AddToPlaylistSheet(
 
     if (isDesktop) {
         val shape = RoundedCornerShape(18.dp)
-        val bgColor =
-            if (MeloColors.reduceTransparency) {
-                MeloColors.surface1
-            } else {
-                MeloColors.glassSurface.copy(alpha = 0.96f)
-            }
         Dialog(
             onDismissRequest = onDismissRequest,
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Surface(
                 shape = shape,
-                color = bgColor,
+                color = MeloColors.modalSurface,
                 tonalElevation = 8.dp,
                 shadowElevation = 16.dp,
-                border = BorderStroke(1.dp, MeloColors.borderStrong),
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
                 modifier = modifier.widthIn(min = 380.dp, max = 480.dp).padding(16.dp),
             ) {
                 AddToPlaylistContent(
@@ -140,7 +134,7 @@ fun AddToPlaylistSheet(
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
-            containerColor = MeloColors.surface1,
+            containerColor = MeloColors.menuSheetSurface,
             dragHandle = { BottomSheetDefaults.DragHandle(color = MeloColors.textMuted) },
             modifier = modifier,
         ) {
@@ -280,9 +274,9 @@ private fun AddToPlaylistContent(
                 colors =
                     OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = accent,
-                        unfocusedBorderColor = MeloColors.borderStrong,
-                        focusedContainerColor = MeloColors.surface2.copy(alpha = 0.6f),
-                        unfocusedContainerColor = MeloColors.surface2.copy(alpha = 0.4f),
+                        unfocusedBorderColor = MeloColors.pillBorder,
+                        focusedContainerColor = MeloColors.pillElevatedSurface,
+                        unfocusedContainerColor = MeloColors.pillSurface,
                         focusedTextColor = MeloColors.textPrimary,
                         unfocusedTextColor = MeloColors.textPrimary,
                     ),

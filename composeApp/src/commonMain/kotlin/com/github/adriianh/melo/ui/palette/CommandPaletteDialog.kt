@@ -125,25 +125,14 @@ internal fun rememberPaletteSurfaceTokens(colors: MeloColorScheme): PaletteSurfa
                 colors.isDark -> SCRIM_ALPHA_DARK
                 else -> SCRIM_ALPHA_LIGHT
             }
-        if (colors.isDark) {
-            PaletteSurfaceTokens(
-                scrim = Color.Black.copy(alpha = scrimAlpha),
-                surface = colors.surface2,
-                border = colors.menuPopupBorder,
-                badgeBg = colors.chromePillFill,
-                badgeBorder = colors.menuPopupBorder,
-                skeleton = colors.border,
-            )
-        } else {
-            PaletteSurfaceTokens(
-                scrim = Color.Black.copy(alpha = scrimAlpha),
-                surface = colors.surface1,
-                border = colors.borderStrong,
-                badgeBg = colors.surface2,
-                badgeBorder = colors.borderStrong,
-                skeleton = colors.surface2,
-            )
-        }
+        PaletteSurfaceTokens(
+            scrim = Color.Black.copy(alpha = scrimAlpha),
+            surface = colors.modalSurface,
+            border = colors.modalBorder,
+            badgeBg = colors.pillSurface,
+            badgeBorder = colors.pillBorder,
+            skeleton = if (colors.isDark) colors.border else colors.surface2,
+        )
     }
 
 data class PaletteDisplaySection(
@@ -357,7 +346,7 @@ internal fun CommandPaletteCard(
                 },
         shape = shape,
         color = tokens.surface,
-        border = BorderStroke(1.dp, tokens.border),
+        border = BorderStroke(colors.surfaceBorderWidth, tokens.border),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (state.actionsTarget != null) {

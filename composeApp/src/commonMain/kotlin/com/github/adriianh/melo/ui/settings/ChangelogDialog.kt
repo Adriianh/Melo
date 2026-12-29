@@ -115,8 +115,8 @@ internal fun ChangelogDialogCard(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.border),
+        color = MeloColors.modalSurface,
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
         tonalElevation = 6.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {

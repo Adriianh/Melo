@@ -95,14 +95,14 @@ fun LoginDialog(
             }
         },
         shape = RoundedCornerShape(24.dp),
-        containerColor = MeloColors.surface1.copy(alpha = 0.90f),
+        containerColor = MeloColors.modalSurface,
         textContentColor = MeloColors.textPrimary,
         titleContentColor = MeloColors.textPrimary,
         tonalElevation = 10.dp,
         modifier =
             Modifier
                 .border(
-                    BorderStroke(1.dp, MeloColors.borderStrong),
+                    BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
                     RoundedCornerShape(24.dp),
                 ),
         title = {
