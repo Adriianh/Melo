@@ -78,6 +78,7 @@ import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
 import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.ui.share.LocalOnOpenShare
 import com.github.adriianh.melo.ui.share.ShareDialogRequest
@@ -538,21 +539,32 @@ fun ArtistDetailScreen(
                                             !uiState.isOffline ||
                                                 item.id in libraryState.offlineAlbumIds ||
                                                 hasOfflineTracks
+                                        val albumRef = SelectedPlaylistRef.fromAlbum(item)
+                                        val batchSelection = LocalPlaylistBatchSelection.current
+                                        val toggleAlbum = batchSelection?.let { { it.toggle(albumRef) } }
                                         AlbumCard(
                                             title = item.title,
                                             subtitle = item.author,
                                             artworkUrl = item.artworkUrl,
                                             cardWidth = cardWidth,
+                                            isSelectionMode = batchSelection?.isSelectionMode == true,
+                                            isSelected = batchSelection?.isSelected(albumRef.id) == true,
                                             onClick = {
-                                                onAlbumClick(item.id, item.title, item.artworkUrl, item.author)
+                                                if (batchSelection?.isSelectionMode == true) {
+                                                    batchSelection.toggle(albumRef)
+                                                } else {
+                                                    onAlbumClick(item.id, item.title, item.artworkUrl, item.author)
+                                                }
                                             },
+                                            onLongClick = toggleAlbum,
                                             modifier = Modifier.alpha(if (isAvailable) 1f else 0.45f),
                                             dragModifier =
                                                 Modifier.desktopCollectionDragSource(
-                                                    ref = SelectedPlaylistRef.fromAlbum(item),
+                                                    ref = albumRef,
                                                     artworkUrl = item.artworkUrl,
                                                     subtitle = item.author,
                                                     enabled = isAvailable,
+                                                    onLongPressActivate = toggleAlbum,
                                                 ),
                                         )
                                     }
@@ -587,26 +599,37 @@ fun ArtistDetailScreen(
                                     is SearchResult.Playlist -> {
                                         val isAvailable =
                                             !uiState.isOffline || item.id in libraryState.offlineRemotePlaylistIds
+                                        val plRef = SelectedPlaylistRef.fromRemote(item)
+                                        val batchSelection = LocalPlaylistBatchSelection.current
+                                        val togglePl = batchSelection?.let { { it.toggle(plRef) } }
                                         AlbumCard(
                                             title = item.title,
                                             subtitle = item.author,
                                             artworkUrl = item.artworkUrl,
                                             cardWidth = cardWidth,
+                                            isSelectionMode = batchSelection?.isSelectionMode == true,
+                                            isSelected = batchSelection?.isSelected(plRef.id) == true,
                                             onClick = {
-                                                onPlaylistClick(
-                                                    item.id,
-                                                    item.title,
-                                                    item.artworkUrl,
-                                                    item.author,
-                                                )
+                                                if (batchSelection?.isSelectionMode == true) {
+                                                    batchSelection.toggle(plRef)
+                                                } else {
+                                                    onPlaylistClick(
+                                                        item.id,
+                                                        item.title,
+                                                        item.artworkUrl,
+                                                        item.author,
+                                                    )
+                                                }
                                             },
+                                            onLongClick = togglePl,
                                             modifier = Modifier.alpha(if (isAvailable) 1f else 0.45f),
                                             dragModifier =
                                                 Modifier.desktopCollectionDragSource(
-                                                    ref = SelectedPlaylistRef.fromRemote(item),
+                                                    ref = plRef,
                                                     artworkUrl = item.artworkUrl,
                                                     subtitle = item.author,
                                                     enabled = isAvailable,
+                                                    onLongPressActivate = togglePl,
                                                 ),
                                         )
                                     }

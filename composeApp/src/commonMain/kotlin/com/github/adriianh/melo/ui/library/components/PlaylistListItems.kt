@@ -126,6 +126,7 @@ fun CustomPlaylistCompactRow(
     val accent = MaterialTheme.colorScheme.primary
     val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
     val toggleBatch = { batchSelection?.toggle(batchRef) ?: Unit }
+    val coverUrl = playlist.coverUri ?: playlist.artworks.firstOrNull()
 
     Row(
         modifier =
@@ -137,19 +138,14 @@ fun CustomPlaylistCompactRow(
                     enabled = !isBatchMode,
                     onOpenMenu = { showMenu = true },
                 ).combinedClickable(
-                    onClick = {
-                        if (isBatchMode) {
-                            batchSelection.toggle(batchRef)
-                        } else {
-                            onClick()
-                        }
-                    },
+                    onClick = { if (isBatchMode) toggleBatch() else onClick() },
                     onLongClick = if (isDesktop) toggleBatch else null,
                 ).desktopCollectionDragSource(
                     ref = batchRef,
-                    artworkUrl = playlist.coverUri ?: playlist.artworks.firstOrNull(),
+                    artworkUrl = coverUrl,
                     enabled = isAvailable,
-                    onLongPressRelease = toggleBatch,
+                    onLongPressRelease = { showMenu = true },
+                    onLongPressActivate = toggleBatch,
                 ).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -258,20 +254,14 @@ fun RemotePlaylistCompactRow(
                 .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1)
                 .combinedClickable(
                     enabled = isAvailable,
-                    onClick = {
-                        if (isBatchMode) {
-                            batchSelection.toggle(batchRef)
-                        } else {
-                            onClick()
-                        }
-                    },
+                    onClick = { if (isBatchMode) toggleBatch() else onClick() },
                     onLongClick = if (isDesktop) toggleBatch else null,
                 ).desktopCollectionDragSource(
                     ref = batchRef,
                     artworkUrl = playlist.artworkUrl,
                     subtitle = playlist.author,
                     enabled = isAvailable,
-                    onLongPressRelease = toggleBatch,
+                    onLongPressActivate = toggleBatch,
                 ).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

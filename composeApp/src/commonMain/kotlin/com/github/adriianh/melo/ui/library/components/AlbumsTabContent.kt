@@ -112,7 +112,7 @@ fun AlbumsTabContent(
                                 artworkUrl = album.artworkUrl,
                                 subtitle = album.author,
                                 enabled = isAvailable,
-                                onLongPressRelease = toggleAlbum,
+                                onLongPressActivate = toggleAlbum,
                             ),
                     shape = RoundedCornerShape(12.dp),
                     colors =
@@ -225,7 +225,7 @@ fun AlbumsTabContent(
                                 artworkUrl = album.artworkUrl,
                                 subtitle = album.author,
                                 enabled = isAvailable,
-                                onLongPressRelease = toggleAlbum,
+                                onLongPressActivate = toggleAlbum,
                             ).padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),

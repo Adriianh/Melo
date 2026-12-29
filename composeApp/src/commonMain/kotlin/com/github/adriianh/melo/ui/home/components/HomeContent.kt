@@ -295,7 +295,8 @@ fun HomeContent(
                                                 ),
                                         )
 
-                                    is SearchResult.Album ->
+                                    is SearchResult.Album -> {
+                                        val albumRef = SelectedPlaylistRef.fromAlbum(item)
                                         VideoCard(
                                             title = item.title,
                                             subtitle = item.author,
@@ -312,14 +313,16 @@ fun HomeContent(
                                             onOpenContextMenu = openMenu,
                                             dragModifier =
                                                 Modifier.desktopCollectionDragSource(
-                                                    ref = SelectedPlaylistRef.fromAlbum(item),
+                                                    ref = albumRef,
                                                     artworkUrl = item.artworkUrl,
                                                     subtitle = item.author,
                                                     onLongPressRelease = openMenuDefault,
                                                 ),
                                         )
+                                    }
 
-                                    is SearchResult.Playlist ->
+                                    is SearchResult.Playlist -> {
+                                        val plRef = SelectedPlaylistRef.fromRemote(item)
                                         VideoCard(
                                             title = item.title,
                                             subtitle = item.author,
@@ -336,12 +339,13 @@ fun HomeContent(
                                             onOpenContextMenu = openMenu,
                                             dragModifier =
                                                 Modifier.desktopCollectionDragSource(
-                                                    ref = SelectedPlaylistRef.fromRemote(item),
+                                                    ref = plRef,
                                                     artworkUrl = item.artworkUrl,
                                                     subtitle = item.author,
                                                     onLongPressRelease = openMenuDefault,
                                                 ),
                                         )
+                                    }
 
                                     is SearchResult.Artist ->
                                         ArtistCircle(
@@ -507,7 +511,8 @@ private fun HomeCollectionCard(
                 ref = ref,
                 artworkUrl = artworkUrl,
                 subtitle = subtitle,
-                onLongPressRelease = toggleRef ?: onOpenContextMenu?.let { { it(null) } },
+                onLongPressRelease = onOpenContextMenu?.let { { it(null) } },
+                onLongPressActivate = toggleRef,
             ),
     )
 }

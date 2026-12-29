@@ -168,7 +168,9 @@ fun CategoryBrowsingContent(
                                             ref = albumRef,
                                             artworkUrl = item.artworkUrl,
                                             subtitle = item.author,
-                                            onLongPressRelease = batchSelection?.let { { it.toggle(albumRef) } },
+                                            onLongPressRelease =
+                                                entityMenu?.let { menu -> { menu.openAlbum(item, null) } },
+                                            onLongPressActivate = batchSelection?.let { { it.toggle(albumRef) } },
                                         ),
                                 )
                             }
@@ -212,7 +214,9 @@ fun CategoryBrowsingContent(
                                             ref = plRef,
                                             artworkUrl = item.artworkUrl,
                                             subtitle = item.author,
-                                            onLongPressRelease = batchSelection?.let { { it.toggle(plRef) } },
+                                            onLongPressRelease =
+                                                entityMenu?.let { menu -> { menu.openPlaylist(item, null) } },
+                                            onLongPressActivate = batchSelection?.let { { it.toggle(plRef) } },
                                         ),
                                 )
                             }

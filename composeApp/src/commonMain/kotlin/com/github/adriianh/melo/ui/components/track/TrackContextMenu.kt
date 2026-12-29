@@ -42,6 +42,7 @@ fun TrackContextMenu(
     onGoToAlbum: () -> Unit,
     onViewStats: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onSelectTrack: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
     onDeleteDownload: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
@@ -72,6 +73,7 @@ fun TrackContextMenu(
             containingPlaylistIds,
             onViewStats,
             onShare,
+            onSelectTrack,
             onRemoveFromPlaylist,
             onRemoveFromLibrary,
         ) {
@@ -97,6 +99,7 @@ fun TrackContextMenu(
                         onCreatePlaylistAndAdd = onCreatePlaylistAndAdd,
                         onDownload = onDownload,
                         onDeleteDownload = onDeleteDownload,
+                        onSelectTrack = onSelectTrack,
                         onGoToArtist = onGoToArtist,
                         onGoToAlbum = onGoToAlbum,
                         onViewStats = onViewStats,
@@ -142,6 +145,7 @@ fun TrackInteractionContextMenu(
     isOnArtistScreen: Boolean = false,
     isOnAlbumScreen: Boolean = false,
     onViewStats: ((Track) -> Unit)? = null,
+    onSelectTrack: ((Track) -> Unit)? = null,
 ) {
     val track = interaction.contextMenuTrack
     val effectiveOnViewStats = onViewStats ?: LocalOnOpenTrackStats.current
@@ -218,6 +222,13 @@ fun TrackInteractionContextMenu(
                     shareHandler = shareHandler,
                     onDismiss = interaction::dismissContextMenu,
                 ),
+            onSelectTrack =
+                onSelectTrack?.let { handler ->
+                    {
+                        interaction.dismissContextMenu()
+                        handler(track)
+                    }
+                },
             onDownload = {
                 interaction.downloadTrack(track, activeAccent)
                 interaction.dismissContextMenu()

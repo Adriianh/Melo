@@ -59,6 +59,10 @@ fun ExploreContent(
     queueViewModel: QueueViewModel,
     onMoreClick: (Track) -> Unit,
     modifier: Modifier = Modifier,
+    isSelectionMode: Boolean = false,
+    selectedTrackIds: Set<String> = emptySet(),
+    onToggleSelectTrack: ((Track) -> Unit)? = null,
+    onTrackLongClick: ((Track) -> Unit)? = null,
 ) {
     val isEmpty =
         uiState.recentHistory.isEmpty() &&
@@ -118,6 +122,10 @@ fun ExploreContent(
                     onTrackClick = { track -> queueViewModel.playTrack(track) },
                     modifier = Modifier.padding(top = 8.dp),
                     onMoreClick = onMoreClick,
+                    isSelectionMode = isSelectionMode,
+                    selectedTrackIds = selectedTrackIds,
+                    onToggleSelectTrack = onToggleSelectTrack,
+                    onTrackLongClick = onTrackLongClick,
                 )
             }
         }
@@ -138,6 +146,10 @@ fun ExploreContent(
                                 onTrackClick = { track -> queueViewModel.playTrack(track) },
                                 modifier = Modifier.padding(top = 8.dp),
                                 onMoreClick = onMoreClick,
+                                isSelectionMode = isSelectionMode,
+                                selectedTrackIds = selectedTrackIds,
+                                onToggleSelectTrack = onToggleSelectTrack,
+                                onTrackLongClick = onTrackLongClick,
                             )
                         }
                     }
@@ -187,7 +199,9 @@ fun ExploreContent(
                                                 ref = plRef,
                                                 artworkUrl = item.artworkUrl,
                                                 subtitle = item.author,
-                                                onLongPressRelease = batchSelection?.let { { it.toggle(plRef) } },
+                                                onLongPressRelease =
+                                                    entityMenu?.let { menu -> { menu.openPlaylist(item, null) } },
+                                                onLongPressActivate = batchSelection?.let { { it.toggle(plRef) } },
                                             ),
                                     )
                                 }
@@ -218,7 +232,9 @@ fun ExploreContent(
                                                 ref = albumRef,
                                                 artworkUrl = item.artworkUrl,
                                                 subtitle = item.author,
-                                                onLongPressRelease = batchSelection?.let { { it.toggle(albumRef) } },
+                                                onLongPressRelease =
+                                                    entityMenu?.let { menu -> { menu.openAlbum(item, null) } },
+                                                onLongPressActivate = batchSelection?.let { { it.toggle(albumRef) } },
                                             ),
                                     )
                                 }

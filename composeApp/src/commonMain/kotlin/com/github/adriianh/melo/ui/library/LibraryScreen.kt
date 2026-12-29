@@ -114,6 +114,7 @@ fun LibraryScreen(
         activeAccent = activeAccent,
         onArtistClick = { id -> onArtistClick(id, id, null) },
         onAlbumWithArtistClick = { album, artist -> onAlbumClick(album, album, null, artist) },
+        onSelectTrack = { track -> selectedTrackIds = selectedTrackIds + track.id },
     )
 
     val platform = remember { getPlatform() }

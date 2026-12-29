@@ -89,6 +89,7 @@ import com.github.adriianh.melo.ui.detail.components.detailTrackItems
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.QueueViewModel
+import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
 import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.ui.share.LocalOnOpenShare
 import com.github.adriianh.melo.ui.share.ShareDialogRequest
@@ -176,6 +177,7 @@ fun AlbumDetailScreen(
         onArtistClick = onArtistClick,
         onAlbumClick = onAlbumClick,
         isOnAlbumScreen = true,
+        onSelectTrack = { track -> selectedTrackIds = selectedTrackIds + track.id },
     )
 
     Scaffold(
@@ -598,17 +600,30 @@ fun AlbumDetailScreen(
                                 minCardWidth = 130.dp,
                                 spacing = 12.dp,
                             ) { item, cardWidth ->
+                                val itemRef = SelectedPlaylistRef.fromAlbum(item)
+                                val batchSelection = LocalPlaylistBatchSelection.current
+                                val toggleItem = batchSelection?.let { { it.toggle(itemRef) } }
                                 AlbumCard(
                                     title = item.title,
                                     subtitle = item.author,
                                     artworkUrl = item.artworkUrl,
                                     cardWidth = cardWidth,
-                                    onClick = { onAlbumClick(item.id) },
+                                    isSelectionMode = batchSelection?.isSelectionMode == true,
+                                    isSelected = batchSelection?.isSelected(itemRef.id) == true,
+                                    onClick = {
+                                        if (batchSelection?.isSelectionMode == true) {
+                                            batchSelection.toggle(itemRef)
+                                        } else {
+                                            onAlbumClick(item.id)
+                                        }
+                                    },
+                                    onLongClick = toggleItem,
                                     dragModifier =
                                         Modifier.desktopCollectionDragSource(
-                                            ref = SelectedPlaylistRef.fromAlbum(item),
+                                            ref = itemRef,
                                             artworkUrl = item.artworkUrl,
                                             subtitle = item.author,
+                                            onLongPressActivate = toggleItem,
                                         ),
                                 )
                             }

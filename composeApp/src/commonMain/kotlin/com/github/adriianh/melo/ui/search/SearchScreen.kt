@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.search_placeholder_library
@@ -123,7 +124,14 @@ fun SearchScreen(
                         .distinctBy { it.id }
                 }
 
-                else -> emptyList()
+                else -> {
+                    val exploreSongs =
+                        uiState.exploreSections
+                            .flatMap { it.items }
+                            .filterIsInstance<SearchResult.Song>()
+                            .map { it.track }
+                    (uiState.recentHistory + exploreSongs).distinctBy { it.id }
+                }
             }
         }
 
@@ -140,6 +148,7 @@ fun SearchScreen(
         onArtistClick = onArtistClick,
         onAlbumClick = onAlbumClick,
         onAlbumWithArtistClick = onAlbumWithArtistClick,
+        onSelectTrack = { track -> selectedTrackIds = selectedTrackIds + track.id },
     )
 
     EntityContextMenuHost(
@@ -187,6 +196,17 @@ fun SearchScreen(
 
             Box(modifier = Modifier.weight(1f)) {
                 val queueSwipeContext = interaction.rememberQueueSwipeContext(activeAccent)
+                val toggleSelectTrack: (Track) -> Unit = { track ->
+                    selectedTrackIds =
+                        if (track.id in selectedTrackIds) {
+                            selectedTrackIds - track.id
+                        } else {
+                            selectedTrackIds + track.id
+                        }
+                }
+                val startTrackSelection: (Track) -> Unit = { track ->
+                    if (!isSelectionMode) selectedTrackIds = setOf(track.id)
+                }
                 CompositionLocalProvider(
                     LocalQueueSwipeContext provides queueSwipeContext,
                     LocalEntityContextMenu provides entityMenuState,
@@ -218,17 +238,8 @@ fun SearchScreen(
                                     },
                                     isSelectionMode = isSelectionMode,
                                     selectedTrackIds = selectedTrackIds,
-                                    onToggleSelectTrack = { track ->
-                                        selectedTrackIds =
-                                            if (track.id in selectedTrackIds) {
-                                                selectedTrackIds - track.id
-                                            } else {
-                                                selectedTrackIds + track.id
-                                            }
-                                    },
-                                    onTrackLongClick = { track ->
-                                        if (!isSelectionMode) selectedTrackIds = setOf(track.id)
-                                    },
+                                    onToggleSelectTrack = toggleSelectTrack,
+                                    onTrackLongClick = startTrackSelection,
                                 )
 
                             "results" ->
@@ -249,17 +260,8 @@ fun SearchScreen(
                                     },
                                     isSelectionMode = isSelectionMode,
                                     selectedTrackIds = selectedTrackIds,
-                                    onToggleSelectTrack = { track ->
-                                        selectedTrackIds =
-                                            if (track.id in selectedTrackIds) {
-                                                selectedTrackIds - track.id
-                                            } else {
-                                                selectedTrackIds + track.id
-                                            }
-                                    },
-                                    onTrackLongClick = { track ->
-                                        if (!isSelectionMode) selectedTrackIds = setOf(track.id)
-                                    },
+                                    onToggleSelectTrack = toggleSelectTrack,
+                                    onTrackLongClick = startTrackSelection,
                                 )
 
                             "explore" ->
@@ -271,6 +273,10 @@ fun SearchScreen(
                                     onBrowseCategory = viewModel::browseCategory,
                                     queueViewModel = queueViewModel,
                                     onMoreClick = { interaction.openContextMenu(it) },
+                                    isSelectionMode = isSelectionMode,
+                                    selectedTrackIds = selectedTrackIds,
+                                    onToggleSelectTrack = toggleSelectTrack,
+                                    onTrackLongClick = startTrackSelection,
                                 )
                         }
                     }
