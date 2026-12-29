@@ -452,7 +452,7 @@ private fun PlaylistFlyoutItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val highlight = if (isHovered || isFocused) Color.White.copy(alpha = 0.08f) else Color.Transparent
+    val highlight = if (isHovered || isFocused) MeloColors.textPrimary.copy(alpha = 0.08f) else Color.Transparent
 
     Row(
         modifier =
@@ -508,7 +508,7 @@ private fun FlyoutActionRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val highlight = if (isHovered || isFocused) Color.White.copy(alpha = 0.08f) else Color.Transparent
+    val highlight = if (isHovered || isFocused) MeloColors.textPrimary.copy(alpha = 0.08f) else Color.Transparent
 
     Row(
         modifier =

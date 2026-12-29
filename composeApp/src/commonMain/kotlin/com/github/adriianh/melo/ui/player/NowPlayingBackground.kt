@@ -44,6 +44,7 @@ fun NowPlayingBackground(
     val surface0 = MeloColors.surface0
     val isDark = MeloColors.isDark
     val isBlurActive = blurEnabled && blurIntensity != NowPlayingBlurIntensity.OFF
+    val extraScrimColor = if (isDark) Color.Black else Color(0xFFF5F7FA)
 
     Box(modifier = modifier.fillMaxSize().background(surface0)) {
         if (!isBlurActive) {
@@ -52,7 +53,7 @@ fun NowPlayingBackground(
                 isDark = isDark,
             )
             if (extraDarkScrimAlpha > 0f) {
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = extraDarkScrimAlpha)))
+                Box(modifier = Modifier.fillMaxSize().background(extraScrimColor.copy(alpha = extraDarkScrimAlpha)))
             }
             return@Box
         }
@@ -73,7 +74,7 @@ fun NowPlayingBackground(
         }
 
         if (extraDarkScrimAlpha > 0f) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = extraDarkScrimAlpha)))
+            Box(modifier = Modifier.fillMaxSize().background(extraScrimColor.copy(alpha = extraDarkScrimAlpha)))
         }
     }
 }
@@ -102,16 +103,17 @@ private fun BlurredArtworkBackdrop(
             }
         }
     }
-    val scrimColor = if (isDark) Color.Black else Color.White
+    val scrimColor = if (isDark) Color.Black else Color(0xFFF5F7FA)
     val scrimBrush =
-        remember(scrimColor, backdropScrim) {
+        remember(scrimColor, backdropScrim, isDark) {
+            val lightFloor = if (isDark) 0f else 0.52f
             Brush.verticalGradient(
                 colors =
                     listOf(
-                        scrimColor.copy(alpha = backdropScrim.topAlpha),
-                        scrimColor.copy(alpha = backdropScrim.upperMidAlpha),
-                        scrimColor.copy(alpha = backdropScrim.lowerMidAlpha),
-                        scrimColor.copy(alpha = backdropScrim.bottomAlpha),
+                        scrimColor.copy(alpha = max(backdropScrim.topAlpha, lightFloor)),
+                        scrimColor.copy(alpha = max(backdropScrim.upperMidAlpha, lightFloor)),
+                        scrimColor.copy(alpha = max(backdropScrim.lowerMidAlpha, lightFloor + 0.06f)),
+                        scrimColor.copy(alpha = max(backdropScrim.bottomAlpha, lightFloor + 0.12f)),
                     ),
             )
         }

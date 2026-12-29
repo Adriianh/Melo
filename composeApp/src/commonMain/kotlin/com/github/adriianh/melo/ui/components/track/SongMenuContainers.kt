@@ -460,8 +460,8 @@ private fun PopupMenuRow(
 
     val highlightColor =
         when {
-            isFocused && isKeyboardMode -> Color.White.copy(alpha = 0.12f)
-            isHovered || isSubmenuExpanded -> Color.White.copy(alpha = 0.08f)
+            isFocused && isKeyboardMode -> MeloColors.textPrimary.copy(alpha = 0.12f)
+            isHovered || isSubmenuExpanded -> MeloColors.textPrimary.copy(alpha = 0.08f)
             else -> Color.Transparent
         }
     val positionedModifier =

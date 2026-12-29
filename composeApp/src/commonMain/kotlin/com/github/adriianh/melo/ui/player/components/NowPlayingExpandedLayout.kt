@@ -56,6 +56,7 @@ import com.github.adriianh.core.domain.model.ArtworkCornerStyle
 import com.github.adriianh.core.domain.player.AudioOutputDevice
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.player_lyrics_unavailable
+import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlayerProgressState
 import com.github.adriianh.melo.util.PlayerUiState
@@ -474,8 +475,8 @@ private fun ExpandedControlsBlock(
             activeAccent = activeAccent,
             onSeekTo = actions.onSeekTo,
             progressState = progressFlow,
-            timeLabelColor = Color.White.copy(alpha = 0.72f),
-            inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+            timeLabelColor = MeloColors.textSecondary,
+            inactiveTrackColor = MeloColors.textPrimary.copy(alpha = 0.22f),
             showRemainingTime = showRemainingTime,
             onToggleShowRemainingTime = actions.onToggleShowRemainingTime,
         )
@@ -496,8 +497,8 @@ private fun ExpandedControlsBlock(
             onPlayNext = actions.onPlayNext,
             onToggleRepeat = actions.onToggleRepeat,
             playButtonSize = metrics.playButtonSize,
-            primaryIconTint = Color.White,
-            mutedIconTint = Color.White.copy(alpha = 0.68f),
+            primaryIconTint = MeloColors.textPrimary,
+            mutedIconTint = MeloColors.textSecondary,
         )
 
         Spacer(modifier = Modifier.height(metrics.transportToUtilityGap))
@@ -525,7 +526,7 @@ private fun ExpandedControlsBlock(
             Text(
                 text = stringResource(Res.string.player_lyrics_unavailable),
                 style = MeloType.labelSmall,
-                color = Color.White.copy(alpha = 0.68f),
+                color = MeloColors.textSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )

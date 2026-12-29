@@ -40,6 +40,7 @@ import com.github.adriianh.melo.resources.a11y_previous
 import com.github.adriianh.melo.resources.a11y_repeat
 import com.github.adriianh.melo.resources.a11y_shuffle
 import com.github.adriianh.melo.ui.player.PlayerViewModel
+import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.PlayerUiState
 import org.jetbrains.compose.resources.stringResource
@@ -84,7 +85,7 @@ fun PlayerTransportControls(
     onToggleRepeat: () -> Unit,
     modifier: Modifier = Modifier,
     playButtonSize: Dp = 68.dp,
-    primaryIconTint: Color = Color.White,
+    primaryIconTint: Color = MeloColors.textPrimary,
     mutedIconTint: Color = MeloColors.textMuted,
 ) {
     val repeatActive = repeatMode != RepeatMode.NONE
@@ -125,35 +126,14 @@ fun PlayerTransportControls(
             )
         }
 
-        Surface(
-            shape = CircleShape,
-            color = activeAccent,
-            modifier =
-                Modifier
-                    .size(playButtonSize)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onTogglePlayPause),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (isBuffering) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(playIconSize * 0.8f),
-                        color = Color.White,
-                        strokeWidth = 3.dp,
-                    )
-                } else {
-                    Icon(
-                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription =
-                            stringResource(
-                                if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play,
-                            ),
-                        tint = Color.White,
-                        modifier = Modifier.size(playIconSize),
-                    )
-                }
-            }
-        }
+        PlayPauseCircleButton(
+            isPlaying = isPlaying,
+            isBuffering = isBuffering,
+            activeAccent = activeAccent,
+            playButtonSize = playButtonSize,
+            playIconSize = playIconSize,
+            onClick = onTogglePlayPause,
+        )
 
         IconButton(
             onClick = onPlayNext,
@@ -186,6 +166,47 @@ fun PlayerTransportControls(
                 tint = if (repeatActive) activeAccent else mutedIconTint,
                 modifier = Modifier.size(secondaryIconSize),
             )
+        }
+    }
+}
+
+@Composable
+private fun PlayPauseCircleButton(
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    activeAccent: Color,
+    playButtonSize: Dp,
+    playIconSize: Dp,
+    onClick: () -> Unit,
+) {
+    val contentTint = if (ColorUtils.contrastRatio(Color.White, activeAccent) >= 3f) Color.White else Color.Black
+    Surface(
+        shape = CircleShape,
+        color = activeAccent,
+        modifier =
+            Modifier
+                .size(playButtonSize)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(playIconSize * 0.8f),
+                    color = contentTint,
+                    strokeWidth = 3.dp,
+                )
+            } else {
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription =
+                        stringResource(
+                            if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play,
+                        ),
+                    tint = contentTint,
+                    modifier = Modifier.size(playIconSize),
+                )
+            }
         }
     }
 }

@@ -210,8 +210,7 @@ private fun FullscreenLyricsBody(
     isIdleHidden: Boolean,
     reducedMotion: Boolean,
 ) {
-    val secondaryTextColor =
-        if (style == FullscreenLyricsStyle.Docked) MeloColors.textSecondary else Color.White.copy(alpha = 0.72f)
+    val secondaryTextColor = MeloColors.textSecondary
     when {
         isLoading -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -288,10 +287,10 @@ private fun FullscreenLyricsFloatingControls(
     onSelectLanguage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isDocked = style == FullscreenLyricsStyle.Docked
-    val controlContentColor = if (isDocked) MeloColors.textPrimary else Color.White.copy(alpha = 0.85f)
-    val controlFillColor = if (isDocked) MeloColors.pillSurface else Color.Black.copy(alpha = 0.36f)
-    val controlBorderColor = if (isDocked) MeloColors.pillBorder else Color.White.copy(alpha = 0.14f)
+    val useThemePills = style == FullscreenLyricsStyle.Docked || !MeloColors.isDark
+    val controlContentColor = if (useThemePills) MeloColors.textPrimary else Color.White.copy(alpha = 0.85f)
+    val controlFillColor = if (useThemePills) MeloColors.pillSurface else Color.Black.copy(alpha = 0.36f)
+    val controlBorderColor = if (useThemePills) MeloColors.pillBorder else Color.White.copy(alpha = 0.14f)
 
     Row(
         modifier = modifier,
@@ -579,8 +578,7 @@ private fun FullscreenLyricEntryRow(
     val lineColor =
         when {
             isActive && lyricsConfig.activeLineColor == LyricsActiveLineColor.ACCENT -> activeAccent
-            style == FullscreenLyricsStyle.Docked -> MeloColors.textPrimary
-            else -> Color.White
+            else -> MeloColors.textPrimary
         }
 
     val blurModifier =
@@ -787,12 +785,7 @@ private fun FullscreenPlainLyricsView(
                     lineHeight = style.plainLineHeight,
                     fontWeight = FontWeight.Medium,
                 ),
-            color =
-                if (style == FullscreenLyricsStyle.Docked) {
-                    MeloColors.textPrimary.copy(alpha = 0.92f)
-                } else {
-                    Color.White.copy(alpha = 0.92f)
-                },
+            color = MeloColors.textPrimary.copy(alpha = 0.92f),
             textAlign = if (isCentered) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
         )

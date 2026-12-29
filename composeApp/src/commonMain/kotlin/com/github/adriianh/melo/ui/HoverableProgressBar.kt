@@ -119,31 +119,32 @@ internal fun HoverableProgressBar(
         }
 
         val trackBgColor = MeloColors.borderStrong
+        val playHeadHaloColor = if (MeloColors.isDark) Color.White else MeloColors.textPrimary.copy(alpha = 0.25f)
         Canvas(modifier = Modifier.fillMaxWidth().height(containerHeight)) {
             drawPath(
                 path = fullPath,
                 color = trackBgColor,
-                style = Stroke(width = barHeight.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = barHeight.toPx(), cap = StrokeCap.Round),
             )
 
             if (progressDistance > 0f) {
                 drawPath(
                     path = activePath,
                     color = accentColor,
-                    style = Stroke(width = barHeight.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = barHeight.toPx(), cap = StrokeCap.Round),
                 )
             }
 
             if (activeHover) {
                 drawCircle(
-                    color = Color.White,
+                    color = playHeadHaloColor,
                     radius = markerSize.toPx() / 2f + 1.5.dp.toPx(),
-                    center = playHeadPos
+                    center = playHeadPos,
                 )
                 drawCircle(
                     color = accentColor,
                     radius = markerSize.toPx() / 2f,
-                    center = playHeadPos
+                    center = playHeadPos,
                 )
             }
         }
@@ -154,28 +155,30 @@ internal fun HoverableProgressBar(
                 color = MeloColors.surface2,
                 border = BorderStroke(1.dp, MeloColors.borderStrong),
                 shadowElevation = 8.dp,
-                modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        val xPx = (playHeadPos.x - placeable.width / 2f)
-                            .coerceIn(
-                                8.dp.toPx(),
-                                (maxWidth.toPx() - placeable.width - 8.dp.toPx()).coerceAtLeast(0f)
-                            )
-                        val yPx =
-                            (playHeadPos.y - markerSize.toPx() / 2f - placeable.height - 4.dp.toPx())
-                                .coerceAtLeast(0f)
-                        layout(placeable.width, placeable.height) {
-                            placeable.placeRelative(xPx.roundToInt(), yPx.roundToInt())
-                        }
-                    }
+                modifier =
+                    Modifier
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val xPx =
+                                (playHeadPos.x - placeable.width / 2f)
+                                    .coerceIn(
+                                        8.dp.toPx(),
+                                        (maxWidth.toPx() - placeable.width - 8.dp.toPx()).coerceAtLeast(0f),
+                                    )
+                            val yPx =
+                                (playHeadPos.y - markerSize.toPx() / 2f - placeable.height - 4.dp.toPx())
+                                    .coerceAtLeast(0f)
+                            layout(placeable.width, placeable.height) {
+                                placeable.placeRelative(xPx.roundToInt(), yPx.roundToInt())
+                            }
+                        },
             ) {
                 Text(
                     text = elapsedLabel,
                     style = MeloType.labelSmall.copy(fontSize = 11.sp),
                     fontWeight = FontWeight.Bold,
                     color = MeloColors.textPrimary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
         }

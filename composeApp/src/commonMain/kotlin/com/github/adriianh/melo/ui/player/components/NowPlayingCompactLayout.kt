@@ -63,6 +63,7 @@ import com.github.adriianh.melo.resources.player_lyrics_header
 import com.github.adriianh.melo.resources.player_now_playing_from_album
 import com.github.adriianh.melo.resources.player_now_playing_header_label
 import com.github.adriianh.melo.util.LocalWindowActivity
+import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlayerProgressState
 import com.github.adriianh.melo.util.PlayerUiState
@@ -375,7 +376,7 @@ private fun CompactLiveLyricStrip(
 
     val textAlign = if (lyricsConfig.alignment == LyricsAlignment.CENTER) TextAlign.Center else TextAlign.Start
     val activeColor =
-        if (lyricsConfig.activeLineColor == LyricsActiveLineColor.ACCENT) activeAccent else Color.White
+        if (lyricsConfig.activeLineColor == LyricsActiveLineColor.ACCENT) activeAccent else MeloColors.textPrimary
     val activeWeight = lyricsConfig.activeLineWeight.toComposeFontWeight()
     val nextAlpha = lyricAlphaForDistance(1, lyricsConfig.inactiveOpacity)
     val nextBlur = if (!reducedMotion && lyricsConfig.blurEnabled) lyricBlurForDistance(1) else 0.dp
@@ -391,7 +392,7 @@ private fun CompactLiveLyricStrip(
     ) {
         HorizontalDivider(
             thickness = 1.dp,
-            color = Color.White.copy(alpha = 0.12f),
+            color = MeloColors.textPrimary.copy(alpha = 0.12f),
         )
 
         Column(
@@ -404,7 +405,7 @@ private fun CompactLiveLyricStrip(
                 lineHeight = 12.sp,
                 letterSpacing = 0.10.em,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.48f),
+                color = MeloColors.textMuted,
                 textAlign = textAlign,
                 maxLines = 1,
                 modifier = Modifier.fillMaxWidth(),
@@ -453,7 +454,7 @@ private fun CompactLiveLyricStrip(
                                     lineHeight = 19.sp,
                                     fontWeight = FontWeight.Medium,
                                 ),
-                            color = Color.White.copy(alpha = nextAlpha),
+                            color = MeloColors.textPrimary.copy(alpha = nextAlpha),
                             textAlign = textAlign,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

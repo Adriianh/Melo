@@ -95,7 +95,7 @@ fun PlayerSlider(
             },
             activeColor = activeAccent,
             inactiveColor = inactiveTrackColor,
-            thumbColor = Color.White,
+            thumbColor = if (MeloColors.isDark) Color.White else activeAccent,
             trackHeight = 4.dp,
             hoverTrackHeight = 6.dp,
             thumbRadius = 6.dp,
