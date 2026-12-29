@@ -6,6 +6,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private const val SRGB_THRESHOLD = 0.03928f
+private const val SRGB_LINEAR_THRESHOLD = 0.0031308f
 private const val SRGB_LOW_DIVISOR = 12.92f
 private const val SRGB_OFFSET = 0.055f
 private const val SRGB_HIGH_DIVISOR = 1.055f
@@ -15,7 +16,10 @@ private const val LUMA_GREEN = 0.7152f
 private const val LUMA_BLUE = 0.0722f
 private const val WCAG_OFFSET = 0.05f
 private const val MIN_LUMINANCE_EPSILON = 0.0001f
+private const val LIGHT_TEXT_LUMINANCE = 0.0056f
+private const val LIGHT_SCRIM_SRGB = 0.96f
 
+@Suppress("TooManyFunctions")
 object AppearanceContrastMath {
     fun srgbChannelToLinear(channel: Float): Float {
         val clamped = channel.coerceIn(0f, 1f)
@@ -23,6 +27,15 @@ object AppearanceContrastMath {
             clamped / SRGB_LOW_DIVISOR
         } else {
             ((clamped + SRGB_OFFSET) / SRGB_HIGH_DIVISOR).pow(SRGB_GAMMA)
+        }
+    }
+
+    fun linearToSrgbChannel(linear: Float): Float {
+        val clamped = linear.coerceIn(0f, 1f)
+        return if (clamped <= SRGB_LINEAR_THRESHOLD) {
+            clamped * SRGB_LOW_DIVISOR
+        } else {
+            (SRGB_HIGH_DIVISOR * clamped.pow(1f / SRGB_GAMMA)) - SRGB_OFFSET
         }
     }
 
@@ -99,6 +112,62 @@ object AppearanceContrastMath {
         val effectiveBg = effectiveScrimmedLuminance(imageLuminance, scrimAlpha)
         return contrastRatio(luminanceA = 1f, luminanceB = effectiveBg)
     }
+
+    fun effectiveLightScrimmedLuminance(
+        imageLuminance: Float,
+        scrimAlpha: Float,
+    ): Float {
+        val clampedScrim = scrimAlpha.coerceIn(0f, 1f)
+        val imgSrgb = linearToSrgbChannel(imageLuminance)
+        val blendedSrgb = (imgSrgb * (1f - clampedScrim) + LIGHT_SCRIM_SRGB * clampedScrim).coerceIn(0f, 1f)
+        return srgbChannelToLinear(blendedSrgb).coerceIn(0f, 1f)
+    }
+
+    fun minimumLightScrimForContrast(
+        imageLuminance: Float,
+        minContrast: Float = MIN_WCAG_AA_CONTRAST,
+    ): Float {
+        val minEffectiveLum = (minContrast * (LIGHT_TEXT_LUMINANCE + WCAG_OFFSET)) - WCAG_OFFSET
+        val minEffectiveSrgb = linearToSrgbChannel(minEffectiveLum)
+        val imgSrgb = linearToSrgbChannel(imageLuminance)
+        if (imgSrgb >= minEffectiveSrgb) {
+            return MIN_BACKGROUND_SCRIM
+        }
+        val denom = max(LIGHT_SCRIM_SRGB - imgSrgb, MIN_LUMINANCE_EPSILON)
+        val rawGuard = (minEffectiveSrgb - imgSrgb) / denom
+        val roundedUp = ceil(rawGuard * 100f) / 100f
+        return roundedUp.coerceIn(MIN_BACKGROUND_SCRIM, MAX_GUARD_SCRIM)
+    }
+
+    fun darkTextContrastOverLightScrim(
+        imageLuminance: Float,
+        scrimAlpha: Float,
+    ): Float {
+        val effectiveBg = effectiveLightScrimmedLuminance(imageLuminance, scrimAlpha)
+        return contrastRatio(luminanceA = LIGHT_TEXT_LUMINANCE, luminanceB = effectiveBg)
+    }
+
+    fun minimumScrimForTheme(
+        imageLuminance: Float,
+        isDarkTheme: Boolean,
+        minContrast: Float = MIN_WCAG_AA_CONTRAST,
+    ): Float =
+        if (isDarkTheme) {
+            minimumScrimForContrast(imageLuminance, minContrast)
+        } else {
+            minimumLightScrimForContrast(imageLuminance, minContrast)
+        }
+
+    fun textContrastOverScrim(
+        imageLuminance: Float,
+        scrimAlpha: Float,
+        isDarkTheme: Boolean,
+    ): Float =
+        if (isDarkTheme) {
+            whiteTextContrastOverScrim(imageLuminance, scrimAlpha)
+        } else {
+            darkTextContrastOverLightScrim(imageLuminance, scrimAlpha)
+        }
 
     fun formatContrastRatio(
         ratio: Float,
