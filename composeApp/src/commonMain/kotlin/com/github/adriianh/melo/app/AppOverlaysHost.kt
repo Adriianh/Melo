@@ -79,6 +79,7 @@ import com.github.adriianh.melo.ui.settings.appearance.AppearancePeekOverlayBar
 import com.github.adriianh.melo.ui.settings.appearance.AppearanceViewModel
 import com.github.adriianh.melo.ui.settings.rememberSettingsActions
 import com.github.adriianh.melo.ui.share.ShareDialogHost
+import com.github.adriianh.melo.ui.shortcuts.ShortcutsHelpSheet
 import com.github.adriianh.melo.ui.wrapped.WrappedScreen
 import com.github.adriianh.melo.util.MeloMotion
 import kotlinx.coroutines.CoroutineScope
@@ -178,6 +179,14 @@ internal fun AppOverlaysHost(
             updateSettingsUseCase = updateSettingsUseCase,
             onToggleTheme = onToggleTheme,
             onToggleSidebar = onToggleSidebar,
+        )
+    }
+
+    if (appState.showShortcutsHelp) {
+        ShortcutsHelpSheet(
+            isCompact = overlayState.isCompact,
+            onCustomize = { appState.openSettings(category = SettingsCategory.SHORTCUTS) },
+            onDismiss = { appState.showShortcutsHelp = false },
         )
     }
 

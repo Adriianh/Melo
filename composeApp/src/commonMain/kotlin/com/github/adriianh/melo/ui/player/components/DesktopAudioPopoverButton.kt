@@ -41,15 +41,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +87,7 @@ import com.github.adriianh.melo.resources.player_audio_output_default
 import com.github.adriianh.melo.resources.player_audio_output_default_hint
 import com.github.adriianh.melo.resources.player_audio_output_title
 import com.github.adriianh.melo.theme.LocalAppearanceState
+import com.github.adriianh.melo.ui.components.MeloShortcutTooltip
 import com.github.adriianh.melo.ui.components.controls.MeloSlider
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -584,6 +581,7 @@ internal fun PlayerBarTooltipIconButton(
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    actionId: String? = null,
     buttonSize: Dp = 34.dp,
     iconSize: Dp = 19.dp,
     enabled: Boolean = true,
@@ -599,18 +597,11 @@ internal fun PlayerBarTooltipIconButton(
         label = "playerBarActiveDot",
     )
 
-    DisposableEffect(tooltipState) {
-        onDispose { tooltipState.dismiss() }
-    }
-
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = {
-            PlainTooltip {
-                Text(text = contentDescription, style = MeloType.labelSmall)
-            }
-        },
-        state = tooltipState,
+    MeloShortcutTooltip(
+        label = contentDescription,
+        actionId = actionId,
+        anchor = TooltipAnchorPosition.Above,
+        tooltipState = tooltipState,
     ) {
         Box(
             modifier = modifier.size(buttonSize),

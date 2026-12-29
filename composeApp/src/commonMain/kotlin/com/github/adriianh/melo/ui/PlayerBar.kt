@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,6 +83,7 @@ import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureResolver
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
 import com.github.adriianh.core.domain.player.RepeatMode
+import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_expand_fullscreen
 import com.github.adriianh.melo.resources.a11y_favorite
@@ -100,6 +102,7 @@ import com.github.adriianh.melo.resources.a11y_shuffle
 import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
 import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
 import com.github.adriianh.melo.theme.LocalAppearanceState
+import com.github.adriianh.melo.ui.components.MeloShortcutTooltip
 import com.github.adriianh.melo.ui.player.PanelSection
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.components.DesktopAudioPopoverButton
@@ -295,6 +298,7 @@ private fun DesktopFavoriteIconButton(
             icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             contentDescription = stringResource(Res.string.a11y_favorite),
             tint = if (isFavorite) activeAccent else MeloColors.textSecondary,
+            actionId = ActionIds.PLAYER_TOGGLE_FAVORITE,
             buttonSize = buttonSize,
             iconSize = iconSize,
             isActive = isFavorite,
@@ -327,6 +331,7 @@ private fun DesktopPlayerTransportControls(
                 icon = Icons.Default.Shuffle,
                 contentDescription = stringResource(Res.string.a11y_shuffle),
                 tint = if (state.shuffleEnabled) activeAccent else MeloColors.textSecondary,
+                actionId = ActionIds.PLAYER_SHUFFLE,
                 buttonSize = 32.dp,
                 iconSize = 18.dp,
                 isActive = state.shuffleEnabled,
@@ -344,6 +349,7 @@ private fun DesktopPlayerTransportControls(
                 icon = Icons.Default.SkipPrevious,
                 contentDescription = stringResource(Res.string.a11y_previous),
                 tint = if (state.hasPrevious) MeloColors.textPrimary else MeloColors.textMuted.copy(alpha = 0.4f),
+                actionId = ActionIds.PLAYER_PREVIOUS,
                 buttonSize = 34.dp,
                 iconSize = 22.dp,
                 enabled = state.hasPrevious,
@@ -359,6 +365,7 @@ private fun DesktopPlayerTransportControls(
                 icon = Icons.Default.SkipNext,
                 contentDescription = stringResource(Res.string.a11y_next),
                 tint = if (state.hasNext) MeloColors.textPrimary else MeloColors.textMuted.copy(alpha = 0.4f),
+                actionId = ActionIds.PLAYER_NEXT,
                 buttonSize = 34.dp,
                 iconSize = 22.dp,
                 enabled = state.hasNext,
@@ -375,6 +382,7 @@ private fun DesktopPlayerTransportControls(
                 icon = if (state.repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                 contentDescription = stringResource(Res.string.a11y_repeat),
                 tint = if (repeatActive) activeAccent else MeloColors.textSecondary,
+                actionId = ActionIds.PLAYER_REPEAT,
                 buttonSize = 32.dp,
                 iconSize = 18.dp,
                 isActive = repeatActive,
@@ -387,6 +395,7 @@ private fun DesktopPlayerTransportControls(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DesktopTransportPlayPauseButton(
     isPlaying: Boolean,
@@ -395,25 +404,30 @@ private fun DesktopTransportPlayPauseButton(
     onClick: () -> Unit,
 ) {
     val contentTint = if (ColorUtils.contrastRatio(Color.White, activeAccent) >= 3f) Color.White else Color.Black
-    FilledIconButton(
-        onClick = onClick,
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = activeAccent),
-        modifier = Modifier.size(38.dp),
+    val playPauseLabel = stringResource(if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play)
+    MeloShortcutTooltip(
+        label = playPauseLabel,
+        actionId = ActionIds.PLAYER_PLAY_PAUSE,
     ) {
-        if (isBuffering) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = contentTint,
-                strokeWidth = 2.dp,
-            )
-        } else {
-            Icon(
-                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription =
-                    stringResource(if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play),
-                tint = contentTint,
-                modifier = Modifier.size(22.dp),
-            )
+        FilledIconButton(
+            onClick = onClick,
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = activeAccent),
+            modifier = Modifier.size(38.dp),
+        ) {
+            if (isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = contentTint,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = playPauseLabel,
+                    tint = contentTint,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }
@@ -468,6 +482,7 @@ private fun DesktopPlayerUtilityActions(
                     icon = Icons.Outlined.Mic,
                     contentDescription = stringResource(Res.string.a11y_panel_lyrics),
                     tint = if (isLyricsActive) activeAccent else MeloColors.textSecondary,
+                    actionId = ActionIds.PLAYER_TOGGLE_LYRICS,
                     buttonSize = buttonSize,
                     iconSize = 19.dp,
                     isActive = isLyricsActive,
@@ -479,6 +494,7 @@ private fun DesktopPlayerUtilityActions(
                     icon = Icons.AutoMirrored.Filled.QueueMusic,
                     contentDescription = stringResource(Res.string.a11y_panel_queue),
                     tint = if (isQueueActive) activeAccent else MeloColors.textSecondary,
+                    actionId = ActionIds.QUEUE_TOGGLE,
                     buttonSize = buttonSize,
                     iconSize = 19.dp,
                     isActive = isQueueActive,
@@ -492,6 +508,7 @@ private fun DesktopPlayerUtilityActions(
             icon = Icons.Default.OpenInFull,
             contentDescription = stringResource(Res.string.a11y_expand_fullscreen),
             tint = MeloColors.textSecondary,
+            actionId = ActionIds.PLAYER_OPEN_NOW_PLAYING,
             buttonSize = buttonSize,
             iconSize = 19.dp,
             onClick = onOpenNowPlaying,

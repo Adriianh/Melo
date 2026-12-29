@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.model.update.UpdateState
+import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
 import com.github.adriianh.core.domain.usecase.search.GetEntityDetailsUseCase
 import com.github.adriianh.core.domain.usecase.search.SearchArtistsUseCase
@@ -245,6 +246,7 @@ internal fun CommandPaletteHost(
                             title = homeTitle,
                             keywords = listOf("home", "inicio", "principal"),
                             icon = MainTab.HOME.icon,
+                            actionId = ActionIds.NAV_HOME,
                             onOpen = { onSelectTab(MainTab.HOME) },
                         ),
                         NavigationDestination(
@@ -252,6 +254,7 @@ internal fun CommandPaletteHost(
                             title = exploreTitle,
                             keywords = listOf("search", "explore", "buscar", "explorar"),
                             icon = MainTab.SEARCH.icon,
+                            actionId = ActionIds.NAV_EXPLORE,
                             onOpen = { onSelectTab(MainTab.SEARCH) },
                         ),
                         NavigationDestination(
@@ -259,6 +262,7 @@ internal fun CommandPaletteHost(
                             title = libraryTitle,
                             keywords = listOf("library", "biblioteca", "coleccion"),
                             icon = MainTab.LIBRARY.icon,
+                            actionId = ActionIds.NAV_LIBRARY,
                             onOpen = { onSelectTab(MainTab.LIBRARY) },
                         ),
                         NavigationDestination(
@@ -266,6 +270,7 @@ internal fun CommandPaletteHost(
                             title = settingsNavTitle,
                             keywords = listOf("settings", "ajustes", "preferencias", "configuracion"),
                             icon = Icons.Default.Settings,
+                            actionId = ActionIds.WINDOW_SETTINGS,
                             onOpen = { onOpenSettings(null, null) },
                         ),
                     )

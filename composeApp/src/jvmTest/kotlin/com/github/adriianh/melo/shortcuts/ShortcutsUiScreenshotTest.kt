@@ -24,14 +24,17 @@ import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.shortcuts.KeyBinding
 import com.github.adriianh.core.domain.model.shortcuts.NamedKey
 import com.github.adriianh.core.domain.shortcuts.ActionIds
+import com.github.adriianh.core.domain.shortcuts.KeymapResolver
 import com.github.adriianh.core.domain.shortcuts.ReservedReason
 import com.github.adriianh.melo.theme.MeloTheme
+import com.github.adriianh.melo.ui.components.MeloShortcutTooltipBubble
 import com.github.adriianh.melo.ui.settings.shortcuts.CaptureState
 import com.github.adriianh.melo.ui.settings.shortcuts.InPlaceCapturingCard
 import com.github.adriianh.melo.ui.settings.shortcuts.InPlaceConflictCard
 import com.github.adriianh.melo.ui.settings.shortcuts.InPlaceReservedCard
 import com.github.adriianh.melo.ui.settings.shortcuts.NormalShortcutRow
 import com.github.adriianh.melo.ui.settings.shortcuts.ShortcutCaptureSheetBody
+import com.github.adriianh.melo.ui.shortcuts.ShortcutsHelpSheetBody
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.commandPaletteShortcutLabel
 import com.github.adriianh.melo.util.isMacOsPlatform
@@ -222,6 +225,51 @@ class ShortcutsUiScreenshotTest {
         }
         assertTrue(!normalPng.contentEquals(customPng), "Normal and customized rows must render distinctly")
         assertTrue(!customPng.contentEquals(unassignedPng), "Custom and unassigned rows must render distinctly")
+    }
+
+    @Test
+    fun group4TooltipAndTwoColumnHelpSheetRenderCleanly() {
+        val tooltipWithKeyPng =
+            renderPng(width = 320, height = 80) {
+                MeloTheme(isDarkTheme = true) {
+                    MeloShortcutTooltipBubble(
+                        label = "Siguiente",
+                        binding = KeyBinding.named(NamedKey.ARROW_RIGHT, mod = true),
+                        isMacOs = false,
+                        keyLabels = KeyLabels.Default,
+                    )
+                }
+            }
+        val tooltipWithoutKeyPng =
+            renderPng(width = 320, height = 80) {
+                MeloTheme(isDarkTheme = true) {
+                    MeloShortcutTooltipBubble(
+                        label = "Siguiente",
+                        binding = null,
+                        isMacOs = false,
+                        keyLabels = KeyLabels.Default,
+                    )
+                }
+            }
+        val helpSheetPng =
+            renderPng(width = 760, height = 640) {
+                MeloTheme(isDarkTheme = true) {
+                    ShortcutsHelpSheetBody(
+                        keymap = KeymapResolver.resolveAll(null),
+                        isCompact = false,
+                        isMacOs = false,
+                        keyLabels = KeyLabels.Default,
+                        canCustomize = true,
+                        onCustomize = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+
+        assertTrue(tooltipWithKeyPng.size > 500)
+        assertTrue(tooltipWithoutKeyPng.size > 500)
+        assertTrue(!tooltipWithKeyPng.contentEquals(tooltipWithoutKeyPng))
+        assertTrue(helpSheetPng.size > 2_000)
     }
 
     private fun renderPng(
