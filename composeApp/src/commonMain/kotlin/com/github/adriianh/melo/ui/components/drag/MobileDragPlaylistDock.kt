@@ -183,8 +183,8 @@ private fun MobileDragPlaylistDockCard(
                     .fillMaxWidth()
                     .shadow(16.dp, DockShape),
             shape = DockShape,
-            color = MeloColors.surface1.copy(alpha = 0.98f),
-            border = BorderStroke(1.dp, MeloColors.borderStrong),
+            color = MeloColors.popupSurface,
+            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

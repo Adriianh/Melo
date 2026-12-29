@@ -369,8 +369,8 @@ private fun AudioPopoverCard(
                 .width(cardWidth)
                 .trackPointerHover(onHoverChanged),
         shape = RoundedCornerShape(16.dp),
-        color = MeloColors.surface1,
-        border = BorderStroke(1.dp, MeloColors.borderStrong),
+        color = MeloColors.popupSurface,
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
         shadowElevation = 16.dp,
     ) {
         Column(

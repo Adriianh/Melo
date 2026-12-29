@@ -327,7 +327,7 @@ internal fun DetailChartCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = detailCardContainerColor(),
-        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -601,7 +601,7 @@ internal fun PlaybackSourcesCard(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = detailCardContainerColor(),
-        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
@@ -723,7 +723,7 @@ internal fun CompletionRateCard(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = detailCardContainerColor(),
-        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
@@ -826,7 +826,7 @@ internal fun DetailKpiTile(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = detailCardContainerColor(),
-        border = BorderStroke(1.dp, MeloColors.glassBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
         modifier = modifier,
     ) {
         Column(

@@ -100,11 +100,11 @@ internal fun StatsDateRangePopover(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        containerColor = MeloColors.surface1,
+        containerColor = MeloColors.popupSurface,
         tonalElevation = 0.dp,
         shadowElevation = 16.dp,
         shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, MeloColors.borderStrong),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
     ) {
         StatsDateRangePopoverContent(
             initialRange = initialRange,

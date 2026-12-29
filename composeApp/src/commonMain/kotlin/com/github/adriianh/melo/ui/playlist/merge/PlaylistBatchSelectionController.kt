@@ -196,8 +196,8 @@ fun PlaylistBatchSelectionBar(
                         .fillMaxWidth()
                         .shadow(16.dp, RoundedCornerShape(18.dp)),
                 shape = RoundedCornerShape(18.dp),
-                color = MeloColors.surface1,
-                border = BorderStroke(1.dp, MeloColors.borderStrong),
+                color = MeloColors.popupSurface,
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
             ) {
                 Row(
                     modifier =

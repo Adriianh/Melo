@@ -170,7 +170,7 @@ internal fun SongMenuPopupSurface(
         modifier = popupModifier,
         shape = RoundedCornerShape(12.dp),
         color = MeloColors.menuPopupSurface,
-        border = BorderStroke(1.dp, MeloColors.menuPopupBorder),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.menuPopupBorder),
         shadowElevation = 12.dp,
     ) {
         SongMenuPopupEntriesColumn(

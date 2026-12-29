@@ -112,8 +112,8 @@ fun MeloSearchBar(
             keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
             colors =
                 TextFieldDefaults.colors(
-                    focusedContainerColor = MeloColors.glassSurface,
-                    unfocusedContainerColor = MeloColors.glassSurface.copy(alpha = 0.45f),
+                    focusedContainerColor = MeloColors.pillElevatedSurface,
+                    unfocusedContainerColor = MeloColors.pillSurface,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,

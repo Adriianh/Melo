@@ -188,7 +188,7 @@ fun HomeContent(
                                 label = { Text(chip.title, style = MeloType.labelMedium) },
                                 colors =
                                     FilterChipDefaults.filterChipColors(
-                                        containerColor = MeloColors.glassSurface.copy(alpha = 0.5f),
+                                        containerColor = MeloColors.pillSurface,
                                         labelColor = MeloColors.textPrimary,
                                         selectedContainerColor =
                                             MaterialTheme.colorScheme.primary.copy(
@@ -200,8 +200,10 @@ fun HomeContent(
                                     FilterChipDefaults.filterChipBorder(
                                         enabled = true,
                                         selected = uiState.selectedChip == chip,
-                                        borderColor = MeloColors.glassBorder,
+                                        borderColor = MeloColors.pillBorder,
                                         selectedBorderColor = MaterialTheme.colorScheme.primary,
+                                        borderWidth = MeloColors.surfaceBorderWidth,
+                                        selectedBorderWidth = MeloColors.surfaceBorderWidth,
                                     ),
                             )
                         }

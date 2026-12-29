@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,8 +97,8 @@ fun BatchSelectionBottomBar(
                         .fillMaxWidth()
                         .shadow(16.dp, RoundedCornerShape(18.dp)),
                 shape = RoundedCornerShape(18.dp),
-                color = MeloColors.surface1,
-                border = BorderStroke(1.dp, MeloColors.borderStrong),
+                color = MeloColors.popupSurface,
+                border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
             ) {
                 Row(
                     modifier =
@@ -203,7 +204,8 @@ private fun BatchActionButton(
             modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(MeloColors.surface2)
+                .background(MeloColors.pillElevatedSurface)
+                .border(MeloColors.surfaceBorderWidth, MeloColors.pillBorder, CircleShape)
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

@@ -2,6 +2,7 @@
 
 package com.github.adriianh.melo.ui.components.cards
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -75,7 +76,12 @@ fun CuratedHighlightCard(
             modifier
                 .width(330.dp)
                 .clip(RoundedCornerShape(16.dp)),
-        colors = CardDefaults.cardColors(containerColor = MeloColors.surface1),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MeloColors.cardSurface,
+                contentColor = MeloColors.textPrimary,
+            ),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
         shape = RoundedCornerShape(16.dp),
     ) {
         Column(
@@ -206,7 +212,8 @@ fun CuratedHighlightCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MeloColors.surface2,
+                    color = MeloColors.pillElevatedSurface,
+                    border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                     modifier = Modifier.size(44.dp).clickable(onClick = onPlayAll),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -221,7 +228,8 @@ fun CuratedHighlightCard(
 
                 Surface(
                     shape = CircleShape,
-                    color = MeloColors.surface2,
+                    color = MeloColors.pillElevatedSurface,
+                    border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                     modifier = Modifier.size(44.dp).clickable(onClick = onRadioClick),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -236,7 +244,8 @@ fun CuratedHighlightCard(
 
                 Surface(
                     shape = CircleShape,
-                    color = MeloColors.surface2,
+                    color = MeloColors.pillElevatedSurface,
+                    border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                     modifier = Modifier.size(44.dp).clickable(onClick = onBookmarkClick),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
