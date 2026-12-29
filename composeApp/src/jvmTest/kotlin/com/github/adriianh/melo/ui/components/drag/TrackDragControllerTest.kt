@@ -135,6 +135,13 @@ class TrackDragControllerTest {
     }
 
     @Test
+    fun resolveDesktopDragThresholdPx_staysBelowTouchSlopToBeatParentSwipe() {
+        assertEquals(10f, resolveDesktopDragThresholdPx(requestedThresholdPx = 10f, touchSlopPx = 18f))
+        assertEquals(17f, resolveDesktopDragThresholdPx(requestedThresholdPx = 20f, touchSlopPx = 18f))
+        assertEquals(1f, resolveDesktopDragThresholdPx(requestedThresholdPx = 10f, touchSlopPx = 0f))
+    }
+
+    @Test
     fun readOnlyTarget_tracksHoverFeedbackWithoutDropping() {
         var dropped = false
         val controller = TrackDragController(onDrop = { _, _ -> dropped = true })
