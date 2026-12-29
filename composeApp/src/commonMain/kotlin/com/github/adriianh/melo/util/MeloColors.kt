@@ -37,7 +37,7 @@ interface MeloColorScheme {
             when (surfaceStyle) {
                 SurfaceStyle.SOLID -> surface1
                 SurfaceStyle.OUTLINE -> glassFill
-                SurfaceStyle.GLASS -> surface1.copy(alpha = 0.52f)
+                SurfaceStyle.GLASS -> surface1.copy(alpha = if (isDark) 0.52f else 0.72f)
             }
 
     val cardBorder: Color
@@ -48,15 +48,15 @@ interface MeloColorScheme {
             when (surfaceStyle) {
                 SurfaceStyle.SOLID -> surface1
                 SurfaceStyle.OUTLINE -> chromePillFill
-                SurfaceStyle.GLASS -> glassSurface.copy(alpha = 0.50f)
+                SurfaceStyle.GLASS -> if (isDark) glassSurface.copy(alpha = 0.50f) else surface1.copy(alpha = 0.68f)
             }
 
     val pillElevatedSurface: Color
         get() =
             when (surfaceStyle) {
                 SurfaceStyle.SOLID -> surface2
-                SurfaceStyle.OUTLINE -> glassSurface
-                SurfaceStyle.GLASS -> glassSurface.copy(alpha = 0.64f)
+                SurfaceStyle.OUTLINE -> if (isDark) glassSurface else surface1.copy(alpha = 0.24f)
+                SurfaceStyle.GLASS -> if (isDark) glassSurface.copy(alpha = 0.64f) else surface1.copy(alpha = 0.84f)
             }
 
     val pillBorder: Color
@@ -138,18 +138,18 @@ object LightMeloColors : MeloColorScheme {
     override val surface0 = Color(0xFFF2F4F7)
     override val surface1 = Color(0xFFFFFFFF)
     override val surface2 = Color(0xFFE9ECEF)
-    override val border = Color(0x14000000)
-    override val borderStrong = Color(0x24000000)
+    override val border = Color(0x1A000000)
+    override val borderStrong = Color(0x2E000000)
     override val textPrimary = Color(0xFF111315)
-    override val textSecondary = Color(0xFF555B62)
-    override val textMuted = Color(0xFF8A929B)
-    override val glassSurface = Color(0xD9FFFFFF)
-    override val glassFill = Color(0xB3FFFFFF)
-    override val glassBorder = Color(0x1F000000)
-    override val playerBarFill = Color(0x99EEF1F6)
-    override val playerBarBorder = Color(0x1F000000)
-    override val chromePillFill = Color(0x0A000000)
-    override val chromePillBorder = Color(0x14000000)
+    override val textSecondary = Color(0xFF3E444C)
+    override val textMuted = Color(0xFF5E6670)
+    override val glassSurface = Color(0xCCFFFFFF)
+    override val glassFill = Color(0xADFFFFFF)
+    override val glassBorder = Color(0x24000000)
+    override val playerBarFill = Color(0xB8F4F6FA)
+    override val playerBarBorder = Color(0x22000000)
+    override val chromePillFill = Color(0x99FFFFFF)
+    override val chromePillBorder = Color(0x22000000)
 }
 
 data class AnimatedMeloColors(

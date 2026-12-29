@@ -89,8 +89,8 @@ private fun resolveDockGlassSurfaceBrush(
     val isOutline = surfaceStyle == SurfaceStyle.OUTLINE
     val (topAlpha, bottomAlpha) =
         when {
-            isOutline -> if (isDarkTheme) 0.68f to 0.78f else 0.72f to 0.82f
-            else -> if (isDarkTheme) 0.78f to 0.88f else 0.82f to 0.90f
+            isOutline -> if (isDarkTheme) 0.68f to 0.78f else 0.32f to 0.42f
+            else -> if (isDarkTheme) 0.78f to 0.88f else 0.78f to 0.88f
         }
     val topColor = if (isDarkTheme) DockGlassDarkTop else DockGlassLightTop
     val bottomColor = if (isDarkTheme) DockGlassDarkBottom else DockGlassLightBottom
