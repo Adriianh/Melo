@@ -2,6 +2,7 @@
 
 package com.github.adriianh.melo.ui.library.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -345,7 +346,7 @@ private fun ManageFoldersDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MeloColors.surface1,
+        containerColor = MeloColors.modalSurface,
         title = {
             Text(
                 text = stringResource(Res.string.library_local_folders_title),
@@ -380,8 +381,9 @@ private fun ManageFoldersDialog(
                     )
                     defaultPaths.forEach { path ->
                         Surface(
-                            color = MeloColors.surface2.copy(alpha = 0.5f),
+                            color = MeloColors.pillSurface,
                             shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -439,8 +441,9 @@ private fun LocalTrackRow(
     var moreButtonBounds by remember { mutableStateOf<Rect?>(null) }
 
     Surface(
-        color = MeloColors.surface1,
+        color = MeloColors.cardSurface,
         shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
         modifier =
             Modifier
                 .fillMaxWidth()

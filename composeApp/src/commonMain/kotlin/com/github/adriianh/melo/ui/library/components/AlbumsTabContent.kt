@@ -2,8 +2,10 @@
 
 package com.github.adriianh.melo.ui.library.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -117,7 +119,13 @@ fun AlbumsTabContent(
                     shape = RoundedCornerShape(12.dp),
                     colors =
                         CardDefaults.cardColors(
-                            containerColor = if (isSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1,
+                            containerColor = if (isSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface,
+                            contentColor = MeloColors.textPrimary,
+                        ),
+                    border =
+                        BorderStroke(
+                            MeloColors.surfaceBorderWidth,
+                            if (isSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
                         ),
                 ) {
                     Column(modifier = Modifier.padding(8.dp)) {
@@ -175,6 +183,7 @@ fun AlbumsTabContent(
                             text = album.title,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
+                            color = MeloColors.textPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -203,14 +212,19 @@ fun AlbumsTabContent(
                 val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
                 val toggleAlbum = { batchSelection?.toggle(albumRef) ?: Unit }
 
+                val rowShape = RoundedCornerShape(12.dp)
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(rowShape)
                             .alpha(if (isAvailable) 1f else 0.45f)
-                            .background(if (isSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1)
-                            .combinedClickable(
+                            .background(if (isSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
+                            .border(
+                                MeloColors.surfaceBorderWidth,
+                                if (isSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
+                                rowShape,
+                            ).combinedClickable(
                                 enabled = isAvailable,
                                 onClick = {
                                     if (isBatchMode) {

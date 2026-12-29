@@ -7,7 +7,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -132,7 +134,8 @@ fun LibraryHeader(
                 SettingsEntryUpdateBadge(showDot = hasAvailableUpdate, dotSize = 10.dp) {
                     Surface(
                         shape = CircleShape,
-                        color = MeloColors.surface2,
+                        color = MeloColors.pillElevatedSurface,
+                        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.pillBorder),
                         modifier =
                             Modifier
                                 .size(42.dp)
@@ -211,7 +214,9 @@ fun LibraryHeader(
                     DropdownMenu(
                         expanded = showSortMenu,
                         onDismissRequest = { showSortMenu = false },
-                        modifier = Modifier.background(MeloColors.surface2),
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = MeloColors.popupSurface,
+                        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.popupBorder),
                     ) {
                         LibrarySortOrder.entries.forEach { order ->
                             DropdownMenuItem(
@@ -319,9 +324,9 @@ fun LibraryHeader(
                 colors =
                     OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MeloColors.border,
-                        focusedContainerColor = MeloColors.surface1,
-                        unfocusedContainerColor = MeloColors.surface1,
+                        unfocusedBorderColor = MeloColors.pillBorder,
+                        focusedContainerColor = MeloColors.pillElevatedSurface,
+                        unfocusedContainerColor = MeloColors.pillSurface,
                         focusedTextColor = MeloColors.textPrimary,
                         unfocusedTextColor = MeloColors.textPrimary,
                         cursorColor = MaterialTheme.colorScheme.primary,
@@ -333,18 +338,20 @@ fun LibraryHeader(
             )
         }
 
+        val categoryBarShape = RoundedCornerShape(12.dp)
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MeloColors.surface1)
+                    .clip(categoryBarShape)
+                    .background(MeloColors.pillSurface)
+                    .border(MeloColors.surfaceBorderWidth, MeloColors.pillBorder, categoryBarShape)
                     .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             LibraryCategory.entries.forEach { category ->
                 val isSelected = activeCategory == category
-                val background = if (isSelected) MeloColors.surface2 else Color.Transparent
+                val background = if (isSelected) MeloColors.pillElevatedSurface else Color.Transparent
                 val textColor =
                     if (isSelected) MaterialTheme.colorScheme.primary else MeloColors.textSecondary
                 val fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
@@ -420,10 +427,10 @@ fun LibraryHeader(
                         },
                         colors =
                             FilterChipDefaults.filterChipColors(
-                                containerColor = MeloColors.surface1,
+                                containerColor = MeloColors.pillSurface,
                                 labelColor = MeloColors.textPrimary,
                                 iconColor = MeloColors.textSecondary,
-                                selectedContainerColor = MeloColors.surface2,
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary,
                                 selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
                             ),
@@ -431,8 +438,10 @@ fun LibraryHeader(
                             FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
-                                borderColor = MeloColors.borderStrong,
+                                borderColor = MeloColors.pillBorder,
                                 selectedBorderColor = MaterialTheme.colorScheme.primary,
+                                borderWidth = MeloColors.surfaceBorderWidth,
+                                selectedBorderWidth = MeloColors.surfaceBorderWidth,
                             ),
                     )
                 }

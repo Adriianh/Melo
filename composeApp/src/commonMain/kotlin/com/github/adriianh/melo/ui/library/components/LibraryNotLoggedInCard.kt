@@ -1,5 +1,8 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.github.adriianh.melo.ui.library.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,9 +17,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,9 +42,12 @@ fun LibraryNotLoggedInCard(
         modifier = modifier.fillMaxSize().padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        ElevatedCard(
+        Surface(
             modifier = Modifier.fillMaxWidth(0.85f),
             shape = RoundedCornerShape(16.dp),
+            color = MeloColors.cardSurface,
+            contentColor = MeloColors.textPrimary,
+            border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -58,6 +64,7 @@ fun LibraryNotLoggedInCard(
                     text = stringResource(Res.string.library_login_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
+                    color = MeloColors.textPrimary,
                 )
                 Text(
                     text = stringResource(Res.string.library_login_subtitle),

@@ -2,6 +2,7 @@
 
 package com.github.adriianh.melo.ui.library.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,7 +77,12 @@ fun CreatePlaylistGridCard(
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MeloColors.surface1),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MeloColors.cardSurface,
+                contentColor = MeloColors.textPrimary,
+            ),
+        border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.cardBorder),
     ) {
         Column(
             modifier =
@@ -171,7 +177,13 @@ fun CustomPlaylistGridCard(
         shape = RoundedCornerShape(12.dp),
         colors =
             CardDefaults.cardColors(
-                containerColor = if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1,
+                containerColor = if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface,
+                contentColor = MeloColors.textPrimary,
+            ),
+        border =
+            BorderStroke(
+                MeloColors.surfaceBorderWidth,
+                if (isBatchSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
             ),
     ) {
         Column(
@@ -362,7 +374,13 @@ fun RemotePlaylistGridCard(
         shape = RoundedCornerShape(12.dp),
         colors =
             CardDefaults.cardColors(
-                containerColor = if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.surface1,
+                containerColor = if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface,
+                contentColor = MeloColors.textPrimary,
+            ),
+        border =
+            BorderStroke(
+                MeloColors.surfaceBorderWidth,
+                if (isBatchSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
             ),
     ) {
         Column(
