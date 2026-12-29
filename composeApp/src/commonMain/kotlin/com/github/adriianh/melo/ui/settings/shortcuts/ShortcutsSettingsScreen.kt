@@ -1,0 +1,341 @@
+@file:Suppress(
+    "CyclomaticComplexMethod",
+    "FunctionNaming",
+    "LongMethod",
+    "LongParameterList",
+    "ktlint:standard:function-naming",
+)
+
+package com.github.adriianh.melo.ui.settings.shortcuts
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutCategory
+import com.github.adriianh.core.domain.shortcuts.ActionRegistry
+import com.github.adriianh.core.domain.shortcuts.KeymapResolver
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.common_action_undo
+import com.github.adriianh.melo.resources.shortcuts_conflict_moved_snackbar
+import com.github.adriianh.melo.resources.shortcuts_empty_search
+import com.github.adriianh.melo.resources.shortcuts_reset_all_confirm
+import com.github.adriianh.melo.resources.shortcuts_reset_all_message
+import com.github.adriianh.melo.resources.shortcuts_reset_all_title
+import com.github.adriianh.melo.shortcuts.ActionStrings
+import com.github.adriianh.melo.shortcuts.KeyLabelFormatter
+import com.github.adriianh.melo.shortcuts.LocalCaptureModeTracker
+import com.github.adriianh.melo.shortcuts.rememberKeyLabels
+import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
+import com.github.adriianh.melo.ui.i18n.UiText
+import com.github.adriianh.melo.ui.settings.SettingsConfirmDialog
+import com.github.adriianh.melo.ui.settings.foldForSearch
+import com.github.adriianh.melo.util.MeloColors
+import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.currentDesktopOs
+import com.github.adriianh.melo.util.isMacOsPlatform
+import com.github.adriianh.melo.util.rememberHasPhysicalKeyboard
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+@Composable
+internal fun ShortcutsSettingsScreen(
+    platformType: PlatformType,
+    isCompactLayout: Boolean,
+    horizontalPadding: Dp = 20.dp,
+    onRequestExport: (() -> Unit)? = null,
+    onRequestImport: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    viewModel: ShortcutsViewModel = koinViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val captureModeTracker = LocalCaptureModeTracker.current
+    val snackbar = LocalMeloSnackbar.current
+    val accent = MaterialTheme.colorScheme.primary
+    val isMacOs = remember { isMacOsPlatform() }
+    val desktopOs = remember { currentDesktopOs() }
+    val keyLabels = rememberKeyLabels()
+    val hasPhysicalKeyboard = rememberHasPhysicalKeyboard()
+
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf<ShortcutCategory?>(null) }
+    var captureState by remember { mutableStateOf<CaptureState>(CaptureState.Idle) }
+    var showResetAllConfirm by remember { mutableStateOf(false) }
+
+    val isCaptureActive = captureState != CaptureState.Idle
+    DisposableEffect(captureModeTracker, isCaptureActive) {
+        captureModeTracker.isCapturing = isCaptureActive
+        onDispose { captureModeTracker.isCapturing = false }
+    }
+
+    LaunchedEffect(hasPhysicalKeyboard) {
+        if (!hasPhysicalKeyboard && captureState != CaptureState.Idle) {
+            captureState = CaptureState.Idle
+        }
+    }
+
+    LaunchedEffect(uiState.pendingEvent) {
+        when (val event = uiState.pendingEvent) {
+            is ShortcutsUiEvent.ConflictMoved -> {
+                val fromName = getString(ActionStrings.resourcesFor(event.fromActionId).title)
+                val toName = getString(ActionStrings.resourcesFor(event.toActionId).title)
+                snackbar.show(
+                    msg = UiText.Resource(Res.string.shortcuts_conflict_moved_snackbar, listOf(fromName, toName)),
+                    action = UiText.Resource(Res.string.common_action_undo),
+                    actionColor = accent,
+                    onAction = { viewModel.undoLastConflictMove() },
+                )
+                viewModel.consumeEvent()
+            }
+            else -> Unit
+        }
+    }
+
+    fun applyEffect(effect: CaptureEffect) {
+        when (effect) {
+            CaptureEffect.None -> Unit
+            is CaptureEffect.ApplyBinding ->
+                viewModel.assignBinding(effect.actionId, effect.slotIndex, effect.binding)
+            is CaptureEffect.ClearSlot ->
+                viewModel.clearBinding(effect.actionId, effect.slotIndex)
+            is CaptureEffect.ReplaceConflict ->
+                viewModel.replaceConflict(
+                    actionId = effect.actionId,
+                    slotIndex = effect.slotIndex,
+                    binding = effect.binding,
+                    conflictingActionId = effect.conflictingActionId,
+                )
+        }
+    }
+
+    fun handleCaptureKeyEvent(event: KeyEvent): Boolean {
+        val transition =
+            processCaptureKeyEvent(
+                event = event,
+                state = captureState,
+                resolvedKeymap = uiState.resolvedKeymap,
+                isMacOs = isMacOs,
+                os = desktopOs,
+            )
+        captureState = transition.nextState
+        applyEffect(transition.effect)
+        return transition.consumed
+    }
+
+    val visibleActions =
+        remember(platformType) {
+            ActionRegistry.actions.filter { action ->
+                platformType == PlatformType.DESKTOP || !action.desktopOnly
+            }
+        }
+
+    val resolvedTitles =
+        visibleActions.associate { action ->
+            val res = ActionStrings.resourcesFor(action.id)
+            action.id to (stringResource(res.title) to stringResource(res.description))
+        }
+
+    val filteredActions =
+        remember(visibleActions, selectedCategory, searchQuery, resolvedTitles, uiState.resolvedKeymap, keyLabels) {
+            val foldedQuery = foldForSearch(searchQuery.trim())
+            visibleActions.filter { action ->
+                val matchesCategory = selectedCategory == null || action.category == selectedCategory
+                if (!matchesCategory) {
+                    false
+                } else if (foldedQuery.isEmpty()) {
+                    true
+                } else {
+                    val (title, desc) = resolvedTitles[action.id] ?: ("" to "")
+                    val bindingsText =
+                        uiState.resolvedKeymap[action.id]
+                            .orEmpty()
+                            .joinToString(" ") { KeyLabelFormatter.searchableText(it, isMacOs, keyLabels) }
+                    foldForSearch("$title $desc $bindingsText").contains(foldedQuery)
+                }
+            }
+        }
+
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (isCompactLayout && platformType == PlatformType.ANDROID) {
+            AndroidPhysicalKeyboardBanner(connected = hasPhysicalKeyboard)
+        } else {
+            ShortcutsDesktopHeader(
+                onImport = onRequestImport,
+                onExport = onRequestExport,
+                onResetAll = { showResetAllConfirm = true },
+            )
+        }
+
+        ShortcutsSearchAndFilterBar(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            selectedCategory = selectedCategory,
+            onSelectCategory = { selectedCategory = it },
+            isCompactLayout = isCompactLayout,
+        )
+
+        if (filteredActions.isEmpty()) {
+            Text(
+                text = stringResource(Res.string.shortcuts_empty_search, searchQuery),
+                style = MeloType.body,
+                color = MeloColors.textSecondary,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+        } else {
+            val grouped =
+                ShortcutCategory.entries.mapNotNull { category ->
+                    val items = filteredActions.filter { it.category == category }
+                    if (items.isEmpty()) null else category to items
+                }
+
+            grouped.forEach { (category, items) ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(ActionStrings.categoryTitle(category)).uppercase(),
+                        style = MeloType.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp,
+                        color = MeloColors.textMuted,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                    )
+                    items.forEach { action ->
+                        val (title, description) = resolvedTitles[action.id] ?: (action.id to "")
+                        val bindings = uiState.resolvedKeymap[action.id].orEmpty()
+                        val isCustom = KeymapResolver.isCustomized(action.id, uiState.overrides)
+
+                        if (isCompactLayout) {
+                            CompactShortcutCard(
+                                title = title,
+                                bindings = bindings,
+                                isCustomized = isCustom,
+                                isMacOs = isMacOs,
+                                keyLabels = keyLabels,
+                                onEdit = {
+                                    if (hasPhysicalKeyboard) {
+                                        captureState = ShortcutCaptureStateMachine.startCapture(action.id, 0)
+                                    }
+                                },
+                            )
+                        } else {
+                            DesktopShortcutRow(
+                                action = action,
+                                title = title,
+                                description = description,
+                                bindings = bindings,
+                                isCustomized = isCustom,
+                                captureState = captureState.forAction(action.id),
+                                isMacOs = isMacOs,
+                                keyLabels = keyLabels,
+                                onStartCapture = { slot ->
+                                    captureState = ShortcutCaptureStateMachine.startCapture(action.id, slot)
+                                },
+                                onReset = { viewModel.resetAction(action.id) },
+                                onCaptureKeyEvent = ::handleCaptureKeyEvent,
+                                onConfirmReplace = {
+                                    val transition = ShortcutCaptureStateMachine.confirmReplace(captureState)
+                                    captureState = transition.nextState
+                                    applyEffect(transition.effect)
+                                },
+                                onCancelCapture = { captureState = CaptureState.Idle },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Phase-2 Wayland global-shortcuts note (hidden in v1 per spec).
+        WaylandGlobalShortcutsNoteCard(visible = false)
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    if (isCompactLayout && captureState != CaptureState.Idle) {
+        val activeActionId = captureState.activeActionIdOrNull()
+        if (activeActionId != null) {
+            val activeTitle = resolvedTitles[activeActionId]?.first ?: activeActionId
+            ShortcutCaptureBottomSheet(
+                captureState = captureState,
+                actionTitle = activeTitle,
+                isMacOs = isMacOs,
+                keyLabels = keyLabels,
+                onKeyEvent = ::handleCaptureKeyEvent,
+                onRemove = {
+                    val slot = captureState.activeSlotIndexOrNull() ?: 0
+                    viewModel.clearBinding(activeActionId, slot)
+                    captureState = CaptureState.Idle
+                },
+                onConfirmReplace = {
+                    val transition = ShortcutCaptureStateMachine.confirmReplace(captureState)
+                    captureState = transition.nextState
+                    applyEffect(transition.effect)
+                },
+                onDismiss = { captureState = CaptureState.Idle },
+            )
+        }
+    }
+
+    if (showResetAllConfirm) {
+        SettingsConfirmDialog(
+            title = stringResource(Res.string.shortcuts_reset_all_title),
+            message = stringResource(Res.string.shortcuts_reset_all_message),
+            confirmText = stringResource(Res.string.shortcuts_reset_all_confirm),
+            icon = Icons.Default.RestartAlt,
+            onConfirm = {
+                showResetAllConfirm = false
+                captureState = CaptureState.Idle
+                viewModel.resetAllShortcuts()
+            },
+            onDismiss = { showResetAllConfirm = false },
+        )
+    }
+}
+
+private fun CaptureState.forAction(id: String): CaptureState? = takeIf { activeActionIdOrNull() == id }
+
+private fun CaptureState.activeActionIdOrNull(): String? =
+    when (this) {
+        CaptureState.Idle -> null
+        is CaptureState.Capturing -> actionId
+        is CaptureState.Conflict -> actionId
+        is CaptureState.Reserved -> actionId
+    }
+
+private fun CaptureState.activeSlotIndexOrNull(): Int? =
+    when (this) {
+        CaptureState.Idle -> null
+        is CaptureState.Capturing -> slotIndex
+        is CaptureState.Conflict -> slotIndex
+        is CaptureState.Reserved -> slotIndex
+    }

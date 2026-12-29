@@ -3,6 +3,7 @@ package com.github.adriianh.melo.shortcuts
 import com.github.adriianh.core.domain.model.shortcuts.GestureSurface
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
 import com.github.adriianh.core.domain.model.shortcuts.ShortcutCategory
+import com.github.adriianh.core.domain.shortcuts.ReservedReason
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.allStringResources
 import com.github.adriianh.melo.resources.gesture_slot_mini_swipe_left
@@ -27,6 +28,14 @@ import com.github.adriianh.melo.resources.shortcuts_cat_navigation
 import com.github.adriianh.melo.resources.shortcuts_cat_playback
 import com.github.adriianh.melo.resources.shortcuts_cat_queue
 import com.github.adriianh.melo.resources.shortcuts_cat_window
+import com.github.adriianh.melo.resources.shortcuts_reserved_confirm_action
+import com.github.adriianh.melo.resources.shortcuts_reserved_dismiss_cancel
+import com.github.adriianh.melo.resources.shortcuts_reserved_focus_navigation
+import com.github.adriianh.melo.resources.shortcuts_reserved_modifier_only
+import com.github.adriianh.melo.resources.shortcuts_reserved_os_android
+import com.github.adriianh.melo.resources.shortcuts_reserved_os_macos
+import com.github.adriianh.melo.resources.shortcuts_reserved_os_windows_linux
+import com.github.adriianh.melo.resources.shortcuts_reserved_text_editing
 import org.jetbrains.compose.resources.StringResource
 
 data class ActionLabelResources(
@@ -94,5 +103,17 @@ object ActionStrings {
             MobileGestureSlot.TRACK_ROW_SWIPE_RIGHT -> Res.string.gesture_slot_row_swipe_right
             MobileGestureSlot.TRACK_ROW_SWIPE_LEFT_PRIMARY -> Res.string.gesture_slot_row_swipe_left_primary
             MobileGestureSlot.TRACK_ROW_SWIPE_LEFT_SECONDARY -> Res.string.gesture_slot_row_swipe_left_secondary
+        }
+
+    fun reservedReasonMessage(reason: ReservedReason): StringResource =
+        when (reason) {
+            ReservedReason.MODIFIER_ONLY -> Res.string.shortcuts_reserved_modifier_only
+            ReservedReason.FOCUS_NAVIGATION -> Res.string.shortcuts_reserved_focus_navigation
+            ReservedReason.DISMISS_CANCEL -> Res.string.shortcuts_reserved_dismiss_cancel
+            ReservedReason.CONFIRM_ACTION -> Res.string.shortcuts_reserved_confirm_action
+            ReservedReason.TEXT_EDITING -> Res.string.shortcuts_reserved_text_editing
+            ReservedReason.OS_WINDOWS_LINUX -> Res.string.shortcuts_reserved_os_windows_linux
+            ReservedReason.OS_MACOS -> Res.string.shortcuts_reserved_os_macos
+            ReservedReason.OS_ANDROID -> Res.string.shortcuts_reserved_os_android
         }
 }

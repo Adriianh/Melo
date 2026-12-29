@@ -96,9 +96,13 @@ import com.github.adriianh.melo.ui.settings.preview.DiscordPresencePreviewCard
 import com.github.adriianh.melo.ui.settings.preview.NowPlayingPreviewMode
 import com.github.adriianh.melo.ui.settings.preview.NowPlayingSettingsLivePreview
 import com.github.adriianh.melo.ui.settings.preview.SettingsLivePreviewFrame
+import com.github.adriianh.melo.ui.settings.shortcuts.MobileGesturesSettingsScreen
+import com.github.adriianh.melo.ui.settings.shortcuts.ShortcutsSettingsScreen
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.getPlatform
+import com.github.adriianh.melo.util.rememberHasPhysicalKeyboard
+import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -130,7 +134,16 @@ internal fun SettingsContent(
     highlightedSettingId: String? = null,
 ) {
     val platform = remember { getPlatform() }
-    val categories = remember(platform.type) { SettingsCategory.visibleFor(platform.type) }
+    val sizeClass = rememberMeloWindowSizeClass()
+    val hasPhysicalKeyboard = rememberHasPhysicalKeyboard()
+    val categories =
+        remember(platform.type, sizeClass.isCompact, hasPhysicalKeyboard) {
+            SettingsCategory.visibleFor(
+                platformType = platform.type,
+                isCompact = sizeClass.isCompact,
+                hasPhysicalKeyboard = hasPhysicalKeyboard,
+            )
+        }
 
     val (activeCategoryName, setSelectedCategoryName) =
         rememberHoistedState(
@@ -342,6 +355,7 @@ private fun SettingsExpandedLayout(
                         entries = entries,
                         settings = settings,
                         platformType = platformType,
+                        isCompactLayout = false,
                         horizontalPadding = 24.dp,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
@@ -547,6 +561,7 @@ private fun SettingsCompactBody(
                     entries = entries,
                     settings = settings,
                     platformType = platformType,
+                    isCompactLayout = true,
                     horizontalPadding = 20.dp,
                     modifier = backModifier.padding(top = 8.dp),
                 )
@@ -574,7 +589,9 @@ private fun SettingsCompactBody(
 private fun SettingsCategory?.hasLivePreview(): Boolean =
     this == SettingsCategory.APPEARANCE ||
         this == SettingsCategory.NOW_PLAYING ||
-        this == SettingsCategory.INTEGRATIONS
+        this == SettingsCategory.INTEGRATIONS ||
+        this == SettingsCategory.SHORTCUTS ||
+        this == SettingsCategory.GESTURES
 
 @Composable
 private fun SettingsPreviewCategoryHost(
@@ -582,10 +599,25 @@ private fun SettingsPreviewCategoryHost(
     entries: List<SettingEntry>,
     settings: Settings,
     platformType: com.github.adriianh.melo.util.PlatformType,
+    isCompactLayout: Boolean,
     horizontalPadding: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
 ) {
     when (category) {
+        SettingsCategory.SHORTCUTS -> {
+            ShortcutsSettingsScreen(
+                platformType = platformType,
+                isCompactLayout = isCompactLayout,
+                horizontalPadding = horizontalPadding,
+                modifier = modifier,
+            )
+        }
+        SettingsCategory.GESTURES -> {
+            MobileGesturesSettingsScreen(
+                horizontalPadding = horizontalPadding,
+                modifier = modifier,
+            )
+        }
         SettingsCategory.APPEARANCE -> {
             AppearanceSettingsScreen(
                 settings = settings,

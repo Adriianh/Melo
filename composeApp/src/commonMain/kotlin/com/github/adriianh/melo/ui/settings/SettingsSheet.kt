@@ -71,6 +71,8 @@ import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.getPlatform
+import com.github.adriianh.melo.util.rememberHasPhysicalKeyboard
+import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
 import org.jetbrains.compose.resources.stringResource
 
 private val MODAL_DIALOG_MIN_WIDTH = 600.dp
@@ -99,7 +101,17 @@ internal fun SettingsModal(
     val isExpandedDialog = windowWidth >= MODAL_DIALOG_MIN_WIDTH && windowHeight >= MODAL_DIALOG_MIN_HEIGHT
     PushShortcutContext(ShortcutContext.DIALOG_SHEET, enabled = visible)
     val platform = remember { getPlatform() }
-    val firstCategory = remember(platform.type) { SettingsCategory.visibleFor(platform.type).firstOrNull() }
+    val sizeClass = rememberMeloWindowSizeClass()
+    val hasPhysicalKeyboard = rememberHasPhysicalKeyboard()
+    val firstCategory =
+        remember(platform.type, sizeClass.isCompact, hasPhysicalKeyboard) {
+            SettingsCategory
+                .visibleFor(
+                    platformType = platform.type,
+                    isCompact = sizeClass.isCompact,
+                    hasPhysicalKeyboard = hasPhysicalKeyboard,
+                ).firstOrNull()
+        }
 
     var selectedCategoryName by rememberSaveable {
         mutableStateOf(

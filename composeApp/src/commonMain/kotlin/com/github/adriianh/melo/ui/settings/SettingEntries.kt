@@ -15,6 +15,13 @@ import com.github.adriianh.core.domain.model.update.UpdateChannel
 import com.github.adriianh.core.domain.model.update.UpdateState
 import com.github.adriianh.core.domain.player.AudioOutputDevice
 import com.github.adriianh.core.util.MeloVersion
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.gestures_screen_subtitle
+import com.github.adriianh.melo.resources.gestures_screen_title
+import com.github.adriianh.melo.resources.settings_cat_gestures
+import com.github.adriianh.melo.resources.settings_cat_shortcuts
+import com.github.adriianh.melo.resources.shortcuts_screen_subtitle
+import com.github.adriianh.melo.resources.shortcuts_screen_title
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.settings.entries.addAccountEntries
 import com.github.adriianh.melo.ui.settings.entries.addAppearanceEntries
@@ -25,6 +32,9 @@ import com.github.adriianh.melo.ui.settings.entries.addNowPlayingEntries
 import com.github.adriianh.melo.ui.settings.entries.addPlaybackEntries
 import com.github.adriianh.melo.ui.settings.entries.addUpdateEntries
 import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.rememberHasPhysicalKeyboard
+import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun rememberSettingEntries(
@@ -75,6 +85,7 @@ internal fun rememberSettingEntries(
             actions = actions,
             initialManualFolderExpanded = initialManualFolderExpanded,
         )
+        addShortcutAndGestureEntries(platformType = platformType)
         addAccountEntries(
             settings = settings,
             isLoggedIn = isLoggedIn,
@@ -107,6 +118,43 @@ internal fun rememberSettingEntries(
             onInstallUpdate = onInstallUpdate,
         )
     }
+
+@Composable
+private fun MutableList<SettingEntry>.addShortcutAndGestureEntries(platformType: PlatformType) {
+    val sizeClass = rememberMeloWindowSizeClass()
+    val hasPhysicalKeyboard = rememberHasPhysicalKeyboard()
+    val shortcutsVisible = platformType != PlatformType.IOS && (!sizeClass.isCompact || hasPhysicalKeyboard)
+    val gesturesVisible = platformType != PlatformType.DESKTOP || sizeClass.isCompact
+    val shortcutsCatTitle = stringResource(Res.string.settings_cat_shortcuts)
+    val gesturesCatTitle = stringResource(Res.string.settings_cat_gestures)
+
+    add(
+        SettingEntry(
+            id = "shortcuts_custom_keybinds",
+            category = SettingsCategory.SHORTCUTS,
+            section = shortcutsCatTitle,
+            categoryTitle = shortcutsCatTitle,
+            title = stringResource(Res.string.shortcuts_screen_title),
+            description = stringResource(Res.string.shortcuts_screen_subtitle),
+            keywords = listOf("shortcuts", "keybinds", "keyboard", "atajos", "teclado", "hotkeys", "ctrl", "cmd"),
+            visible = shortcutsVisible,
+            content = {},
+        ),
+    )
+    add(
+        SettingEntry(
+            id = "mobile_touch_gestures",
+            category = SettingsCategory.GESTURES,
+            section = gesturesCatTitle,
+            categoryTitle = gesturesCatTitle,
+            title = stringResource(Res.string.gestures_screen_title),
+            description = stringResource(Res.string.gestures_screen_subtitle),
+            keywords = listOf("gestures", "swipe", "touch", "double tap", "gestos", "deslizar", "tactil"),
+            visible = gesturesVisible,
+            content = {},
+        ),
+    )
+}
 
 @Composable
 internal fun rememberUpdateSettingEntries(
