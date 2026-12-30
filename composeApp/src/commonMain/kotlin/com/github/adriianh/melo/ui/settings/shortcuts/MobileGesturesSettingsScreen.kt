@@ -486,15 +486,13 @@ private fun GestureActionRow(
                     style = MeloType.body,
                     fontWeight = FontWeight.Medium,
                     color = if (enabled) MeloColors.textPrimary else MeloColors.textMuted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = description,
                     style = MeloType.labelSmall,
                     color = MeloColors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -590,7 +588,7 @@ private fun GestureSlotBadgePill(
                 text = stringResource(ActionStrings.gestureSlotTitle(slot)),
                 style = MeloType.labelSmall,
                 color = if (enabled) MeloColors.textPrimary else MeloColors.textMuted,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

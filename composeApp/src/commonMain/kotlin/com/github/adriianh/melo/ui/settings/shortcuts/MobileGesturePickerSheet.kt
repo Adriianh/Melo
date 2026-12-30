@@ -92,11 +92,14 @@ internal fun gestureSlotIcon(slot: MobileGestureSlot): ImageVector =
         MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_LEFT,
         MobileGestureSlot.TRACK_ROW_SWIPE_LEFT_PRIMARY,
         MobileGestureSlot.TRACK_ROW_SWIPE_LEFT_SECONDARY,
+        MobileGestureSlot.COLLECTION_ROW_SWIPE_LEFT_PRIMARY,
+        MobileGestureSlot.COLLECTION_ROW_SWIPE_LEFT_SECONDARY,
         -> Icons.AutoMirrored.Filled.ArrowBack
 
         MobileGestureSlot.MINI_PLAYER_SWIPE_RIGHT,
         MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_RIGHT,
         MobileGestureSlot.TRACK_ROW_SWIPE_RIGHT,
+        MobileGestureSlot.COLLECTION_ROW_SWIPE_RIGHT,
         -> Icons.AutoMirrored.Filled.ArrowForward
 
         MobileGestureSlot.MINI_PLAYER_SWIPE_UP,
@@ -296,8 +299,9 @@ private fun AssignedGestureChip(
                 text = label,
                 style = MeloType.labelMedium,
                 color = MeloColors.textPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Icon(
                 imageVector = Icons.Default.Close,
@@ -387,14 +391,15 @@ private fun AvailableGestureOptionRow(
                 style = MeloType.body,
                 fontWeight = FontWeight.Medium,
                 color = MeloColors.textPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = surfaceLabel,
                 style = MeloType.labelSmall,
                 color = MeloColors.textMuted,
-                maxLines = 1,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Icon(
@@ -493,14 +498,14 @@ private fun InUseGestureOptionRow(
                 text = stringResource(ActionStrings.gestureSlotTitle(slot)),
                 style = MeloType.body,
                 color = MeloColors.textSecondary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = stringResource(Res.string.gestures_sheet_used_by, ownerTitle),
                 style = MeloType.labelSmall,
                 color = warnColor,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

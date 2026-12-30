@@ -219,7 +219,7 @@ internal fun ShortcutsSettingsScreen(
     val visibleActions =
         remember(platformType) {
             ActionRegistry.actions.filter { action ->
-                platformType == PlatformType.DESKTOP || !action.desktopOnly
+                !action.gestureOnly && (platformType == PlatformType.DESKTOP || !action.desktopOnly)
             }
         }
 

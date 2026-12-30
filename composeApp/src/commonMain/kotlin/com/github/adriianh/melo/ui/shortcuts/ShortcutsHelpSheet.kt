@@ -58,6 +58,7 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_close
 import com.github.adriianh.melo.resources.shortcuts_help_customize
 import com.github.adriianh.melo.resources.shortcuts_help_footer
+import com.github.adriianh.melo.resources.shortcuts_help_nav_hint
 import com.github.adriianh.melo.resources.shortcuts_screen_title
 import com.github.adriianh.melo.shortcuts.ActionIcons
 import com.github.adriianh.melo.shortcuts.ActionStrings
@@ -258,11 +259,21 @@ internal fun ShortcutsHelpSheetBody(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(Res.string.shortcuts_help_footer, footerCombo),
-                    style = MeloType.labelMedium,
-                    color = MeloColors.textSecondary,
-                )
+                Column(
+                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.shortcuts_help_footer, footerCombo),
+                        style = MeloType.labelMedium,
+                        color = MeloColors.textSecondary,
+                    )
+                    Text(
+                        text = stringResource(Res.string.shortcuts_help_nav_hint),
+                        style = MeloType.labelSmall,
+                        color = MeloColors.textMuted,
+                    )
+                }
                 if (canCustomize) {
                     Surface(
                         modifier =
@@ -329,7 +340,7 @@ private fun HelpCategoryBlock(
 ) {
     val actions =
         remember(category, keymap) {
-            ActionRegistry.byCategory(category).filter { keymap[it.id].orEmpty().isNotEmpty() }
+            ActionRegistry.byCategory(category).filter { !it.gestureOnly && keymap[it.id].orEmpty().isNotEmpty() }
         }
     if (actions.isEmpty()) return
 
@@ -363,7 +374,7 @@ private fun HelpCategoryBlock(
                         text = stringResource(ActionStrings.resourcesFor(action.id).title),
                         style = MeloType.labelMedium,
                         color = MeloColors.textPrimary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

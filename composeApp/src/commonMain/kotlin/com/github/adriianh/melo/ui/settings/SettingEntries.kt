@@ -187,7 +187,7 @@ private fun MutableList<SettingEntry>.addShortcutActionSearchEntries(
     val resolvedKeymap = KeymapResolver.resolveAll(settings.keybinds)
 
     ActionRegistry.actions
-        .filter { platformType == PlatformType.DESKTOP || !it.desktopOnly }
+        .filter { !it.gestureOnly && (platformType == PlatformType.DESKTOP || !it.desktopOnly) }
         .forEach { action ->
             val res = ActionStrings.resourcesFor(action.id)
             val title = stringResource(res.title)

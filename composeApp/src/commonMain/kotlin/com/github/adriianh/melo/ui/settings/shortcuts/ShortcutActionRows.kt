@@ -229,7 +229,7 @@ internal fun NormalShortcutRow(
                     text = description,
                     style = MeloType.labelSmall,
                     color = MeloColors.textSecondary,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

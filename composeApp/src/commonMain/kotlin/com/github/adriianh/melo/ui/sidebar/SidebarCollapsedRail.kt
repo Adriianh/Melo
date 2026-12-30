@@ -65,16 +65,22 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccountProfile
+import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_new_playlist
+import com.github.adriianh.melo.resources.shortcut_action_window_toggle_sidebar_title
 import com.github.adriianh.melo.resources.sidebar_account_profile
 import com.github.adriianh.melo.resources.sidebar_account_sign_in
 import com.github.adriianh.melo.resources.sidebar_expand_tooltip
 import com.github.adriianh.melo.resources.sidebar_nav_landmark
 import com.github.adriianh.melo.resources.sidebar_playlist_playing_a11y
 import com.github.adriianh.melo.resources.sidebar_playlists_landmark
+import com.github.adriianh.melo.resources.sidebar_search
 import com.github.adriianh.melo.resources.sidebar_search_tooltip
 import com.github.adriianh.melo.resources.sidebar_state_collapsed
+import com.github.adriianh.melo.shortcuts.KeyLabelFormatter
+import com.github.adriianh.melo.shortcuts.LocalKeymap
+import com.github.adriianh.melo.shortcuts.rememberKeyLabels
 import com.github.adriianh.melo.ui.components.drag.BindTrackDragScrollZone
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.TrackDragPayload
@@ -82,8 +88,7 @@ import com.github.adriianh.melo.ui.components.drag.TrackDropTarget
 import com.github.adriianh.melo.ui.components.drag.clipBoundsToViewport
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.util.LocalMeloColors
-import com.github.adriianh.melo.util.commandPaletteShortcutLabel
-import com.github.adriianh.melo.util.sidebarToggleShortcutLabel
+import com.github.adriianh.melo.util.isMacOsPlatform
 import org.jetbrains.compose.resources.stringResource
 
 private data class CollapsedRailMetrics(
@@ -143,11 +148,30 @@ internal fun SidebarCollapsedRail(
     onLogout: () -> Unit,
 ) {
     val meloColors = LocalMeloColors.current
-    val expandShortcut = remember { sidebarToggleShortcutLabel() }
-    val searchShortcut = remember { commandPaletteShortcutLabel().replace("+", " ") }
-    val expandTooltip = stringResource(Res.string.sidebar_expand_tooltip, expandShortcut)
+    val keymap = LocalKeymap.current
+    val isMacOs = remember { isMacOsPlatform() }
+    val keyLabels = rememberKeyLabels()
+    val expandShortcut =
+        keymap[ActionIds.WINDOW_TOGGLE_SIDEBAR]
+            ?.firstOrNull()
+            ?.let { KeyLabelFormatter.compactShortcutLabel(it, isMacOs, keyLabels) }
+    val searchShortcut =
+        keymap[ActionIds.NAV_COMMAND_PALETTE]
+            ?.firstOrNull()
+            ?.let { KeyLabelFormatter.keyCapTokens(it, isMacOs, keyLabels).joinToString(" ") }
+    val expandTooltip =
+        if (expandShortcut != null) {
+            stringResource(Res.string.sidebar_expand_tooltip, expandShortcut)
+        } else {
+            stringResource(Res.string.shortcut_action_window_toggle_sidebar_title)
+        }
     val collapsedStateText = stringResource(Res.string.sidebar_state_collapsed)
-    val searchTooltip = stringResource(Res.string.sidebar_search_tooltip, searchShortcut)
+    val searchTooltip =
+        if (searchShortcut != null) {
+            stringResource(Res.string.sidebar_search_tooltip, searchShortcut)
+        } else {
+            stringResource(Res.string.sidebar_search)
+        }
     val newPlaylistLabel = stringResource(Res.string.a11y_new_playlist)
     val navLandmark = stringResource(Res.string.sidebar_nav_landmark)
     val playlistsLandmark = stringResource(Res.string.sidebar_playlists_landmark)
