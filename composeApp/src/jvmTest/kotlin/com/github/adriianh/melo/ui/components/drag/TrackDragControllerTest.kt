@@ -142,6 +142,58 @@ class TrackDragControllerTest {
     }
 
     @Test
+    fun resolveDesktopDragAxisDecision_yieldsHorizontalToSwipeAndStartsOnVerticalOrDiagonal() {
+        assertEquals(
+            DesktopDragAxisDecision.PENDING,
+            resolveDesktopDragAxisDecision(
+                delta = Offset(6f, 6f),
+                thresholdPx = 10f,
+                requireVerticalBias = true,
+            ),
+        )
+        assertEquals(
+            DesktopDragAxisDecision.START_DRAG,
+            resolveDesktopDragAxisDecision(
+                delta = Offset(-12f, 0f),
+                thresholdPx = 10f,
+                requireVerticalBias = false,
+            ),
+        )
+        assertEquals(
+            DesktopDragAxisDecision.YIELD_TO_SWIPE,
+            resolveDesktopDragAxisDecision(
+                delta = Offset(-12f, 0f),
+                thresholdPx = 10f,
+                requireVerticalBias = true,
+            ),
+        )
+        assertEquals(
+            DesktopDragAxisDecision.YIELD_TO_SWIPE,
+            resolveDesktopDragAxisDecision(
+                delta = Offset(10f, 5f),
+                thresholdPx = 10f,
+                requireVerticalBias = true,
+            ),
+        )
+        assertEquals(
+            DesktopDragAxisDecision.START_DRAG,
+            resolveDesktopDragAxisDecision(
+                delta = Offset(-10f, 7.5f),
+                thresholdPx = 10f,
+                requireVerticalBias = true,
+            ),
+        )
+        assertEquals(
+            DesktopDragAxisDecision.START_DRAG,
+            resolveDesktopDragAxisDecision(
+                delta = Offset(0f, -12f),
+                thresholdPx = 10f,
+                requireVerticalBias = true,
+            ),
+        )
+    }
+
+    @Test
     fun readOnlyTarget_tracksHoverFeedbackWithoutDropping() {
         var dropped = false
         val controller = TrackDragController(onDrop = { _, _ -> dropped = true })
