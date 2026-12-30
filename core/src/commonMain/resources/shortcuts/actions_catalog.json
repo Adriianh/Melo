@@ -314,7 +314,104 @@
       ],
       "supportedGestureSlots": [
         "NOW_PLAYING_ARTWORK_LONG_PRESS",
-        "MINI_PLAYER_LONG_PRESS"
+        "MINI_PLAYER_LONG_PRESS",
+        "TRACK_ROW_SWIPE_RIGHT",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "library.addToPlaylist",
+      "category": "LIBRARY",
+      "context": "QUEUE_PANE",
+      "defaultBindings": [],
+      "supportedGestureSlots": [
+        "TRACK_ROW_SWIPE_RIGHT",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "library.downloadTrack",
+      "category": "LIBRARY",
+      "context": "QUEUE_PANE",
+      "defaultBindings": [],
+      "supportedGestureSlots": [
+        "TRACK_ROW_SWIPE_RIGHT",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.play",
+      "category": "PLAYBACK",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.playShuffled",
+      "category": "PLAYBACK",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.playNext",
+      "category": "QUEUE",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.addToQueue",
+      "category": "QUEUE",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.addToPlaylist",
+      "category": "LIBRARY",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.selectForMerge",
+      "category": "LIBRARY",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
       ]
     },
     {

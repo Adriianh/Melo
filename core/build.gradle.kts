@@ -109,6 +109,7 @@ val generateActionCatalog =
                         }
                     val allowRepeat = action["allowRepeat"] == true
                     val desktopOnly = action["desktopOnly"] == true
+                    val gestureOnly = action["gestureOnly"] == true
                     val editable = action["editable"] != false
 
                     @Suppress("UNCHECKED_CAST")
@@ -129,6 +130,7 @@ val generateActionCatalog =
                         appendLine("                defaultBindings = $bindingsExpr,")
                         if (allowRepeat) appendLine("                allowRepeat = true,")
                         if (desktopOnly) appendLine("                desktopOnly = true,")
+                        if (gestureOnly) appendLine("                gestureOnly = true,")
                         if (!editable) appendLine("                editable = false,")
                         if (gestureSlots.isNotEmpty()) appendLine("                supportedGestureSlots = $gesturesExpr,")
                         append("            ),")

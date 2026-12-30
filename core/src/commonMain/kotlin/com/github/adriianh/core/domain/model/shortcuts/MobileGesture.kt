@@ -9,6 +9,7 @@ enum class GestureSurface {
     MINI_PLAYER,
     NOW_PLAYING,
     TRACK_LIST,
+    COLLECTION_LIST,
     HARDWARE_SENSORS,
 }
 
@@ -42,6 +43,9 @@ enum class MobileGestureSlot(
     TRACK_ROW_SWIPE_RIGHT(GestureSurface.TRACK_LIST, "player.toggleFavorite"),
     TRACK_ROW_SWIPE_LEFT_PRIMARY(GestureSurface.TRACK_LIST, "queue.playNext"),
     TRACK_ROW_SWIPE_LEFT_SECONDARY(GestureSurface.TRACK_LIST, "queue.addToQueue"),
+    COLLECTION_ROW_SWIPE_RIGHT(GestureSurface.COLLECTION_LIST, "collection.playShuffled"),
+    COLLECTION_ROW_SWIPE_LEFT_PRIMARY(GestureSurface.COLLECTION_LIST, "collection.playNext"),
+    COLLECTION_ROW_SWIPE_LEFT_SECONDARY(GestureSurface.COLLECTION_LIST, "collection.addToQueue"),
     SENSOR_SHAKE(GestureSurface.HARDWARE_SENSORS, null),
     SENSOR_FLIP_FACE_DOWN(GestureSurface.HARDWARE_SENSORS, null),
     HARDWARE_VOLUME_UP_LONG_PRESS(GestureSurface.HARDWARE_SENSORS, null),

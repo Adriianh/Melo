@@ -27,6 +27,7 @@ data class AppAction(
     val defaultBindings: List<KeyBinding>,
     val allowRepeat: Boolean = false,
     val desktopOnly: Boolean = false,
+    val gestureOnly: Boolean = false,
     val editable: Boolean = true,
     val supportedGestureSlots: Set<MobileGestureSlot> = emptySet(),
 )

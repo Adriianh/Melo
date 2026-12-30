@@ -50,6 +50,14 @@ class ActionRegistryAndOverridesTest {
                 ActionIds.LIBRARY_NEW_PLAYLIST,
                 ActionIds.LIBRARY_TOGGLE_OFFLINE,
                 ActionIds.LIBRARY_SHARE_CURRENT,
+                ActionIds.LIBRARY_ADD_TO_PLAYLIST,
+                ActionIds.LIBRARY_DOWNLOAD_TRACK,
+                ActionIds.COLLECTION_PLAY,
+                ActionIds.COLLECTION_PLAY_SHUFFLED,
+                ActionIds.COLLECTION_PLAY_NEXT,
+                ActionIds.COLLECTION_ADD_TO_QUEUE,
+                ActionIds.COLLECTION_ADD_TO_PLAYLIST,
+                ActionIds.COLLECTION_SELECT_FOR_MERGE,
                 ActionIds.QUEUE_TOGGLE,
                 ActionIds.QUEUE_PLAY_NEXT,
                 ActionIds.QUEUE_ADD_TO_QUEUE,
@@ -308,5 +316,43 @@ class ActionRegistryAndOverridesTest {
             listOf(KeyBinding.char("s", mod = true), KeyBinding.char("s")),
             resolved[ActionIds.PLAYER_SHUFFLE],
         )
+    }
+
+    @Test
+    fun collectionSwipeSlotsHaveIndependentDefaultsAndGestureOnlyFlag() {
+        assertEquals(
+            ActionIds.COLLECTION_PLAY_SHUFFLED,
+            MobileGestureResolver.resolveActionId(MobileGestureSlot.COLLECTION_ROW_SWIPE_RIGHT, null),
+        )
+        assertEquals(
+            ActionIds.COLLECTION_PLAY_NEXT,
+            MobileGestureResolver.resolveActionId(MobileGestureSlot.COLLECTION_ROW_SWIPE_LEFT_PRIMARY, null),
+        )
+        assertEquals(
+            ActionIds.COLLECTION_ADD_TO_QUEUE,
+            MobileGestureResolver.resolveActionId(MobileGestureSlot.COLLECTION_ROW_SWIPE_LEFT_SECONDARY, null),
+        )
+
+        val playAction = ActionRegistry.actions.firstOrNull { it.id == ActionIds.COLLECTION_PLAY }
+        assertNotNull(playAction)
+        assertTrue(playAction.gestureOnly)
+
+        val custom =
+            MobileGestureResolver.withOverride(
+                current = null,
+                slot = MobileGestureSlot.COLLECTION_ROW_SWIPE_RIGHT,
+                actionId = ActionIds.COLLECTION_ADD_TO_PLAYLIST,
+            )
+        assertEquals(
+            ActionIds.COLLECTION_ADD_TO_PLAYLIST,
+            MobileGestureResolver.resolveActionId(MobileGestureSlot.COLLECTION_ROW_SWIPE_RIGHT, custom),
+        )
+        val disabled =
+            MobileGestureResolver.withOverride(
+                current = custom,
+                slot = MobileGestureSlot.COLLECTION_ROW_SWIPE_LEFT_SECONDARY,
+                actionId = null,
+            )
+        assertNull(MobileGestureResolver.resolveActionId(MobileGestureSlot.COLLECTION_ROW_SWIPE_LEFT_SECONDARY, disabled))
     }
 }
