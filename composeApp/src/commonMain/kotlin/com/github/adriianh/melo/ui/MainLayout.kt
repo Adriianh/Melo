@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -288,29 +289,31 @@ private fun DesktopMainLayout(
 
         Column(modifier = Modifier.fillMaxSize()) {
             Row(modifier = Modifier.weight(1f)) {
-                MainSidebar(
-                    selectedTab = selectedTab,
-                    onTabSelected = onTabSelected,
-                    onPlaylistClick = onPlaylistClick,
-                    collapsed = effectiveSidebarCollapsed,
-                    onToggleCollapsed = ::toggleSidebarCollapsed,
-                    isDarkTheme = isDarkTheme,
-                    reduceMotion = reduceMotion,
-                    glowFactor = settings.resolveSidebarGlowFactor(),
-                    showPlaylistsWhenCollapsed = settings.sidebarShowPlaylistsWhenCollapsed,
-                    onCreatePlaylist = onCreatePlaylist,
-                    onEditPlaylist = onEditPlaylist,
-                    onOpenLikedMusic = onOpenLikedMusic,
-                    onViewAllInLibrary = { onTabSelected(MainTab.LIBRARY) },
-                    onToggleTheme = onToggleTheme,
-                    onOpenSettings = onOpenSettings,
-                    onOpenAccountSettings = onOpenAccountSettings,
-                    onOpenStatistics = onOpenStatistics,
-                    isStatisticsSelected = isStatisticsSelected,
-                    onOpenLogin = onOpenLogin,
-                    onLogout = onLogout,
-                    onOpenCommandPalette = onOpenCommandPalette,
-                )
+                Box(modifier = Modifier.focusGroup()) {
+                    MainSidebar(
+                        selectedTab = selectedTab,
+                        onTabSelected = onTabSelected,
+                        onPlaylistClick = onPlaylistClick,
+                        collapsed = effectiveSidebarCollapsed,
+                        onToggleCollapsed = ::toggleSidebarCollapsed,
+                        isDarkTheme = isDarkTheme,
+                        reduceMotion = reduceMotion,
+                        glowFactor = settings.resolveSidebarGlowFactor(),
+                        showPlaylistsWhenCollapsed = settings.sidebarShowPlaylistsWhenCollapsed,
+                        onCreatePlaylist = onCreatePlaylist,
+                        onEditPlaylist = onEditPlaylist,
+                        onOpenLikedMusic = onOpenLikedMusic,
+                        onViewAllInLibrary = { onTabSelected(MainTab.LIBRARY) },
+                        onToggleTheme = onToggleTheme,
+                        onOpenSettings = onOpenSettings,
+                        onOpenAccountSettings = onOpenAccountSettings,
+                        onOpenStatistics = onOpenStatistics,
+                        isStatisticsSelected = isStatisticsSelected,
+                        onOpenLogin = onOpenLogin,
+                        onLogout = onLogout,
+                        onOpenCommandPalette = onOpenCommandPalette,
+                    )
+                }
 
                 Row(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     Column(
@@ -339,7 +342,8 @@ private fun DesktopMainLayout(
                             modifier =
                                 Modifier
                                     .weight(1f)
-                                    .fillMaxWidth(),
+                                    .fillMaxWidth()
+                                    .focusGroup(),
                         ) {
                             Box(
                                 modifier =
@@ -382,7 +386,7 @@ private fun DesktopMainLayout(
                             onToggleLyrics = { toggleDockedSection(PanelSection.LYRICS) },
                             onToggleQueue = { toggleDockedSection(PanelSection.QUEUE) },
                             onArtistClick = onArtistClick,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().focusGroup(),
                         )
                     }
 
@@ -408,7 +412,7 @@ private fun DesktopMainLayout(
                             },
                     ) {
                         DesktopNowPlayingDockedPane(
-                            modifier = Modifier.width(dockWidth),
+                            modifier = Modifier.width(dockWidth).focusGroup(),
                             onExpandToFullscreen = onOpenNowPlaying,
                             onClose = { isDesktopPaneVisible = false },
                             onArtistClick = onArtistClick,

@@ -7,6 +7,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ripple.RippleAlpha
@@ -29,6 +31,7 @@ import com.github.adriianh.core.domain.model.BackgroundMode
 import com.github.adriianh.core.domain.model.SurfaceStyle
 import com.github.adriianh.core.domain.model.ThemeMode
 import com.github.adriianh.core.domain.model.ThemePreset
+import com.github.adriianh.melo.ui.components.MeloFocusIndication
 import com.github.adriianh.melo.util.AnimatedMeloColors
 import com.github.adriianh.melo.util.ColorUtils
 import com.github.adriianh.melo.util.DarkMeloColors
@@ -377,7 +380,23 @@ fun MeloTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = MeloType.meloTypography,
-            content = content,
-        )
+        ) {
+            val baseIndication = LocalIndication.current
+            val focusIndication =
+                remember(baseIndication, colorScheme.primary) {
+                    if (baseIndication is IndicationNodeFactory) {
+                        MeloFocusIndication(
+                            base = baseIndication,
+                            ringColor = colorScheme.primary,
+                        )
+                    } else {
+                        baseIndication
+                    }
+                }
+            CompositionLocalProvider(
+                LocalIndication provides focusIndication,
+                content = content,
+            )
+        }
     }
 }

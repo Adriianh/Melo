@@ -21,6 +21,7 @@ import com.github.adriianh.core.domain.model.shortcuts.AppAction
 import com.github.adriianh.core.domain.model.shortcuts.KeyBinding
 import com.github.adriianh.core.domain.model.shortcuts.LogicalKey
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureOverrides
+import com.github.adriianh.core.domain.model.shortcuts.NamedKey
 import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
 import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.core.domain.shortcuts.KeymapResolver
@@ -31,7 +32,17 @@ private const val REPEAT_THROTTLE_MS = 70L
 private val MODAL_SAFE_ACTION_IDS: Set<String> =
     setOf(
         ActionIds.NAV_COMMAND_PALETTE,
+        ActionIds.NAV_FOCUS_SEARCH,
         ActionIds.WINDOW_SHORTCUTS_HELP,
+    )
+
+private val KEYBOARD_NAV_RESERVED_KEYS: Set<LogicalKey> =
+    setOf(
+        LogicalKey.Named(NamedKey.SPACE),
+        LogicalKey.Character("h"),
+        LogicalKey.Character("j"),
+        LogicalKey.Character("k"),
+        LogicalKey.Character("l"),
     )
 
 @Stable
@@ -137,6 +148,7 @@ class ShortcutDispatcher(
     private val isCaptureModeActive: () -> Boolean,
     private val isMacOs: Boolean,
     private val clockMs: () -> Long,
+    private val isKeyboardNavActive: () -> Boolean = { false },
     private val onExecute: (actionId: String) -> Boolean,
 ) {
     private val activePressedKeys = mutableSetOf<LogicalKey>()
@@ -170,13 +182,18 @@ class ShortcutDispatcher(
     }
 
     private fun handleKeyDown(binding: KeyBinding): Boolean {
-        val blocked = isBlockedByTextInput(binding)
+        val blocked = isBlockedByTextInput(binding) || isBlockedByKeyboardNav(binding)
         val matchedAction = if (blocked) null else selectBestAction(binding)
         return if (matchedAction == null) {
             false
         } else {
             executeWithRepeatPolicy(binding.key, matchedAction)
         }
+    }
+
+    private fun isBlockedByKeyboardNav(binding: KeyBinding): Boolean {
+        if (!isKeyboardNavActive()) return false
+        return !binding.hasPrimaryOrAltModifier && !binding.shift && binding.key in KEYBOARD_NAV_RESERVED_KEYS
     }
 
     private fun isBlockedByTextInput(binding: KeyBinding): Boolean {

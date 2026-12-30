@@ -79,6 +79,7 @@ import com.github.adriianh.melo.resources.playlist_sheet_more_artists
 import com.github.adriianh.melo.resources.playlist_sheet_new_name_placeholder
 import com.github.adriianh.melo.resources.playlist_sheet_unknown_track
 import com.github.adriianh.melo.resources.playlist_track_count
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
 import com.github.adriianh.melo.ui.components.cards.PlaylistMosaicCover
@@ -117,7 +118,11 @@ fun AddToPlaylistSheet(
                 tonalElevation = 8.dp,
                 shadowElevation = 16.dp,
                 border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
-                modifier = modifier.widthIn(min = 380.dp, max = 480.dp).padding(16.dp),
+                modifier =
+                    modifier
+                        .widthIn(min = 380.dp, max = 480.dp)
+                        .padding(16.dp)
+                        .meloModalKeyboardNavigation(),
             ) {
                 AddToPlaylistContent(
                     playlists = playlists,

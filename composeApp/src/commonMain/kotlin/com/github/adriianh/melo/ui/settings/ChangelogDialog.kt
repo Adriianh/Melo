@@ -69,6 +69,7 @@ import com.github.adriianh.melo.resources.update_changelog_tab_since_nightly
 import com.github.adriianh.melo.resources.update_changelog_tab_since_stable
 import com.github.adriianh.melo.resources.update_changelog_tab_since_stable_version
 import com.github.adriianh.melo.resources.update_changelog_title
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -118,7 +119,7 @@ internal fun ChangelogDialogCard(
         color = MeloColors.modalSurface,
         border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
         tonalElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().meloModalKeyboardNavigation(),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(22.dp),

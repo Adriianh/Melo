@@ -89,6 +89,7 @@ import com.github.adriianh.melo.resources.player_audio_output_title
 import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.components.MeloShortcutTooltip
 import com.github.adriianh.melo.ui.components.controls.MeloSlider
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import kotlinx.coroutines.CoroutineScope
@@ -283,7 +284,7 @@ internal fun DesktopAudioPopoverButton(
     ) {
         IconButton(
             onClick = onToggleMute,
-            modifier = Modifier.size(buttonSize),
+            modifier = Modifier.size(buttonSize).meloFocusRing(CircleShape),
         ) {
             Icon(
                 imageVector = volumeIcon,
@@ -390,7 +391,10 @@ private fun AudioPopoverCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        IconButton(onClick = onToggleMute, modifier = Modifier.size(28.dp)) {
+                        IconButton(
+                            onClick = onToggleMute,
+                            modifier = Modifier.size(28.dp).meloFocusRing(CircleShape),
+                        ) {
                             Icon(
                                 imageVector = volumeIcon,
                                 contentDescription =
@@ -462,7 +466,10 @@ private fun AudioOutputsPopoverSection(
             fontWeight = FontWeight.SemiBold,
             color = MeloColors.textSecondary,
         )
-        IconButton(onClick = onRefreshOutputs, modifier = Modifier.size(26.dp)) {
+        IconButton(
+            onClick = onRefreshOutputs,
+            modifier = Modifier.size(26.dp).meloFocusRing(CircleShape),
+        ) {
             Icon(
                 imageVector = Icons.Default.Refresh,
                 contentDescription = stringResource(Res.string.a11y_refresh_audio_outputs),
@@ -535,6 +542,7 @@ private fun AudioOutputCompactRow(
                 .clip(shape)
                 .background(bgColor)
                 .border(1.dp, borderColor, shape)
+                .meloFocusRing(shape)
                 .clickable(role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -616,6 +624,7 @@ internal fun PlayerBarTooltipIconButton(
                 modifier =
                     Modifier
                         .size(buttonSize)
+                        .meloFocusRing(CircleShape)
                         .semantics { if (isActive) selected = true },
             ) {
                 Icon(

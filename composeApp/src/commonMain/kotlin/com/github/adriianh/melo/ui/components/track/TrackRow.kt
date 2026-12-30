@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.Transparent
@@ -57,6 +59,7 @@ import com.github.adriianh.melo.resources.a11y_selected
 import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.desktopTrackDragSource
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -90,6 +93,8 @@ fun TrackRow(
 ) {
     var rowBounds by remember { mutableStateOf<Rect?>(null) }
     var moreButtonBounds by remember { mutableStateOf<Rect?>(null) }
+    var isRowFocused by remember { mutableStateOf(false) }
+    var isMoreButtonFocused by remember { mutableStateOf(false) }
     val hoverSource = remember { MutableInteractionSource() }
     val isRowHovered by hoverSource.collectIsHoveredAsState()
     val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
@@ -148,6 +153,8 @@ fun TrackRow(
                 .alpha(if (isEnabled) 1f else 0.45f)
                 .background(backgroundColor)
                 .then(rowBorderModifier)
+                .meloFocusRing(rowShape)
+                .onFocusChanged { isRowFocused = it.isFocused }
                 .hoverable(hoverSource)
                 .onGloballyPositioned { rowBounds = it.boundsInWindow() }
                 .songMenuRightClick(
@@ -329,7 +336,8 @@ fun TrackRow(
         }
 
         if (hasContextMenu) {
-            val showMoreButton = !isDesktop || isRowHovered
+            val isRowActive = isRowHovered || isRowFocused || isMoreButtonFocused
+            val showMoreButton = !isDesktop || isRowActive
             IconButton(
                 onClick = {
                     val anchor = moreButtonBounds?.let { SongMenuAnchor.Bounds(it) }
@@ -345,6 +353,8 @@ fun TrackRow(
                     Modifier
                         .size(32.dp)
                         .alpha(if (showMoreButton) 1f else 0f)
+                        .meloFocusRing(CircleShape)
+                        .onFocusChanged { isMoreButtonFocused = it.isFocused }
                         .onGloballyPositioned { moreButtonBounds = it.boundsInWindow() },
             ) {
                 Icon(

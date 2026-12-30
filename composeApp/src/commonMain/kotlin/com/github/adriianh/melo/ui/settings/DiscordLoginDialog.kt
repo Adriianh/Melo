@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.ui.login.isDiscordInAppLoginSupported
 import com.github.adriianh.melo.util.MeloColors
 
@@ -36,10 +37,12 @@ fun DiscordLoginDialog(
         titleContentColor = MeloColors.textPrimary,
         tonalElevation = 10.dp,
         modifier =
-            Modifier.border(
-                BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
-                RoundedCornerShape(24.dp),
-            ),
+            Modifier
+                .meloModalKeyboardNavigation()
+                .border(
+                    BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
+                    RoundedCornerShape(24.dp),
+                ),
         title = {
             DiscordLoginDialogTitle(
                 isShowingInAppBrowser = isShowingInAppBrowser,

@@ -71,6 +71,7 @@ import com.github.adriianh.melo.resources.login_title_browser
 import com.github.adriianh.melo.resources.login_title_default
 import com.github.adriianh.melo.resources.login_title_logged_in
 import com.github.adriianh.melo.resources.login_verifying
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.i18n.resolve
@@ -104,6 +105,7 @@ fun LoginDialog(
         tonalElevation = 10.dp,
         modifier =
             Modifier
+                .meloModalKeyboardNavigation()
                 .border(
                     BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
                     RoundedCornerShape(24.dp),

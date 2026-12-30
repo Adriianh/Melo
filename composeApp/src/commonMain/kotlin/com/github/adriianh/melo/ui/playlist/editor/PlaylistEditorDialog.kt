@@ -95,6 +95,7 @@ import com.github.adriianh.melo.resources.playlist_editor_discard_title
 import com.github.adriianh.melo.resources.playlist_editor_edit_title
 import com.github.adriianh.melo.resources.playlist_editor_tags_label
 import com.github.adriianh.melo.shortcuts.PushShortcutContext
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.ui.library.components.PlaylistDeleteDialog
 import com.github.adriianh.melo.ui.library.components.PlaylistLocalOnlyDeleteDialog
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
@@ -199,21 +200,23 @@ internal fun PlaylistEditorDialog(
 
         Surface(
             modifier =
-                surfaceModifier.onPreviewKeyEvent { ev ->
-                    if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    val isPrimaryMod = if (isMacOsPlatform()) ev.isMetaPressed else ev.isCtrlPressed
-                    when (ev.key) {
-                        Key.Escape -> {
-                            controller.requestClose()
-                            true
+                surfaceModifier
+                    .meloModalKeyboardNavigation()
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val isPrimaryMod = if (isMacOsPlatform()) ev.isMetaPressed else ev.isCtrlPressed
+                        when (ev.key) {
+                            Key.Escape -> {
+                                controller.requestClose()
+                                true
+                            }
+                            Key.Enter if isPrimaryMod && state.step is PlaylistEditorStep.Form -> {
+                                controller.save()
+                                true
+                            }
+                            else -> false
                         }
-                        Key.Enter if isPrimaryMod && state.step is PlaylistEditorStep.Form -> {
-                            controller.save()
-                            true
-                        }
-                        else -> false
-                    }
-                },
+                    },
             shape = if (isCompact) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp),
             color = if (isCompact) meloColors.surface1 else meloColors.modalSurface,
             border =

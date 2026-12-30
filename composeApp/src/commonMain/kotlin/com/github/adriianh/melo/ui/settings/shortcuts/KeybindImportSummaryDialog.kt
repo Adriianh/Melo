@@ -33,6 +33,7 @@ import com.github.adriianh.melo.resources.shortcuts_import_conflicts_count
 import com.github.adriianh.melo.resources.shortcuts_import_reserved_count
 import com.github.adriianh.melo.resources.shortcuts_import_title
 import com.github.adriianh.melo.resources.shortcuts_import_unknown_count
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -46,6 +47,7 @@ internal fun KeybindImportSummaryDialog(
     val accent = MaterialTheme.colorScheme.primary
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.meloModalKeyboardNavigation(),
         containerColor = MeloColors.modalSurface,
         title = {
             Text(

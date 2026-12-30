@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_cancel
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -324,10 +325,12 @@ internal fun SettingsConfirmDialog(
         titleContentColor = MeloColors.textPrimary,
         textContentColor = MeloColors.textSecondary,
         modifier =
-            Modifier.border(
-                BorderStroke(1.dp, MeloColors.borderStrong),
-                dialogShape,
-            ),
+            Modifier
+                .meloModalKeyboardNavigation()
+                .border(
+                    BorderStroke(1.dp, MeloColors.borderStrong),
+                    dialogShape,
+                ),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

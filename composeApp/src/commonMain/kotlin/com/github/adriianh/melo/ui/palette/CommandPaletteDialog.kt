@@ -94,6 +94,7 @@ import com.github.adriianh.melo.resources.palette_section_settings
 import com.github.adriianh.melo.resources.palette_section_songs
 import com.github.adriianh.melo.shortcuts.LocalKeymap
 import com.github.adriianh.melo.shortcuts.PushShortcutContext
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
 import com.github.adriianh.melo.util.MeloColorScheme
@@ -265,6 +266,7 @@ internal fun CommandPaletteOverlay(
             modifier
                 .fillMaxSize()
                 .background(tokens.scrim)
+                .meloModalKeyboardNavigation(allowDirectionalNavigation = false)
                 .pointerInput(Unit) {
                     detectTapGestures { onDismiss() }
                 }.onRealPointerMove {

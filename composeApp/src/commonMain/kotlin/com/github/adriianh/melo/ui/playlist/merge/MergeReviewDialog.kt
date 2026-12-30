@@ -67,6 +67,7 @@ import com.github.adriianh.melo.resources.merge_review_non_destructive_note
 import com.github.adriianh.melo.resources.merge_review_select_visible
 import com.github.adriianh.melo.resources.merge_review_sources_label
 import com.github.adriianh.melo.resources.merge_review_title
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.ui.components.picker.MergeReviewRowItem
 import com.github.adriianh.melo.ui.components.picker.TrackPickerList
 import com.github.adriianh.melo.ui.components.picker.TrackPickerMode
@@ -112,7 +113,10 @@ fun MergeReviewDialog(
         onDismissRequest = requestClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().meloModalKeyboardNavigation(),
+            contentAlignment = Alignment.Center,
+        ) {
             val isCompact = maxWidth < 840.dp
             if (isCompact) {
                 CompactMergeReviewContent(

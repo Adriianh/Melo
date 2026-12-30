@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,6 +94,7 @@ import com.github.adriianh.melo.resources.sidebar_sort_custom
 import com.github.adriianh.melo.resources.sidebar_sort_recent
 import com.github.adriianh.melo.resources.sidebar_sort_tooltip
 import com.github.adriianh.melo.resources.sidebar_view_all_library
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.components.drag.BindTrackDragScrollZone
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloColors
@@ -465,7 +467,10 @@ private fun SidebarFilterField(
     modifier: Modifier = Modifier,
 ) {
     val meloColors = LocalMeloColors.current
+    val primary = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(10.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -475,13 +480,13 @@ private fun SidebarFilterField(
                 .height(34.dp)
                 .clip(shape)
                 .background(meloColors.textPrimary.copy(alpha = 0.06f))
-                .border(1.dp, meloColors.border, shape)
+                .border(if (isFocused) 2.dp else 1.dp, if (isFocused) primary else meloColors.border, shape)
                 .padding(horizontal = 10.dp),
     ) {
         Icon(
             imageVector = Icons.Default.Search,
             contentDescription = null,
-            tint = meloColors.textMuted,
+            tint = if (isFocused) primary else meloColors.textMuted,
             modifier = Modifier.size(15.dp),
         )
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -498,8 +503,9 @@ private fun SidebarFilterField(
                 onValueChange = onQueryChange,
                 singleLine = true,
                 textStyle = MeloType.labelSmall.copy(fontSize = 12.5.sp, color = meloColors.textPrimary),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth(),
+                cursorBrush = SolidColor(primary),
+                interactionSource = interactionSource,
+                modifier = Modifier.fillMaxWidth().trackTextInputFocus(),
             )
         }
         if (query.isNotEmpty()) {

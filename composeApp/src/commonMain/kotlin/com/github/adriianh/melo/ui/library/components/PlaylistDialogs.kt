@@ -82,6 +82,7 @@ import com.github.adriianh.melo.resources.library_playlist_preset_night
 import com.github.adriianh.melo.resources.library_playlist_preset_radio
 import com.github.adriianh.melo.resources.library_playlist_preset_star
 import com.github.adriianh.melo.resources.library_playlist_preset_trip
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -125,6 +126,7 @@ fun PlaylistNameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.meloModalKeyboardNavigation(),
         shape = RoundedCornerShape(24.dp),
         containerColor = MeloColors.modalSurface,
         title = {
@@ -402,6 +404,7 @@ private fun PlaylistDestructiveConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.meloModalKeyboardNavigation(),
         shape = RoundedCornerShape(24.dp),
         containerColor = MeloColors.modalSurface,
         title = {
