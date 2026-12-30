@@ -501,9 +501,7 @@ fun NowPlayingScreen(
                         scaleY = s
                         translationY = 48f * backProgress
                     }
-                }.focusRequester(rootFocusRequester)
-                .focusable()
-                .onPreviewKeyEvent { event ->
+                }.onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown) {
                         lastActivityTick++
                         if (event.key == Key.Escape) {
@@ -516,7 +514,9 @@ fun NowPlayingScreen(
                         }
                     }
                     false
-                }.idleCursorHidden(isDesktop && !controlsVisible)
+                }.focusRequester(rootFocusRequester)
+                .focusable()
+                .idleCursorHidden(isDesktop && !controlsVisible)
                 .onGloballyPositioned { idleBypassRegistry.rootCoordinates = it }
                 .pointerInput(isDesktop) {
                     var lastPosition: Offset? = null

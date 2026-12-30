@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,6 +106,7 @@ fun ShortcutsHelpSheet(
     PushShortcutContext(ShortcutContext.DIALOG_SHEET)
 
     LaunchedEffect(Unit) {
+        withFrameNanos { }
         runCatching { rootFocusRequester.requestFocus() }
     }
 
@@ -131,8 +133,6 @@ fun ShortcutsHelpSheet(
             modifier =
                 Modifier
                     .padding(horizontal = 20.dp, vertical = 20.dp)
-                    .focusRequester(rootFocusRequester)
-                    .focusable()
                     .meloModalKeyboardNavigation()
                     .onPreviewKeyEvent { ev ->
                         if (ev.type == KeyEventType.KeyDown && ev.key == Key.Escape) {
@@ -141,7 +141,8 @@ fun ShortcutsHelpSheet(
                         } else {
                             false
                         }
-                    },
+                    }.focusRequester(rootFocusRequester)
+                    .focusable(),
         )
     }
 }

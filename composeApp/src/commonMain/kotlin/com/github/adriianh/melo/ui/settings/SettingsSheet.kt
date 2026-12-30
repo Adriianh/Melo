@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -305,8 +306,11 @@ internal fun SettingsDialog(
         exit = if (reduceMotion) ExitTransition.None else fadeOut(tween(200, easing = FastOutSlowInEasing)),
         modifier = Modifier.fillMaxSize(),
     ) {
-        LaunchedEffect(Unit) {
-            runCatching { focusRequester.requestFocus() }
+        LaunchedEffect(visible) {
+            if (visible) {
+                withFrameNanos { }
+                runCatching { focusRequester.requestFocus() }
+            }
         }
         Box(
             modifier =
@@ -402,14 +406,7 @@ internal fun SettingsDialogSurface(
                 .widthIn(max = 980.dp)
                 .height(dialogHeight)
                 .clip(dialogShape)
-                .then(
-                    if (surfaceFocusRequester != null) {
-                        Modifier.focusRequester(surfaceFocusRequester).focusable()
-                    } else {
-                        Modifier
-                    },
-                ).meloModalKeyboardNavigation()
-                .semantics { paneTitle = "Ajustes" }
+                .meloModalKeyboardNavigation()
                 .onPreviewKeyEvent { event ->
                     if (captureModeTracker.isCapturing) {
                         false
@@ -424,7 +421,13 @@ internal fun SettingsDialogSurface(
                     } else {
                         false
                     }
-                },
+                }.then(
+                    if (surfaceFocusRequester != null) {
+                        Modifier.focusRequester(surfaceFocusRequester).focusable()
+                    } else {
+                        Modifier
+                    },
+                ).semantics { paneTitle = "Ajustes" },
         shape = dialogShape,
         color = MeloColors.modalSurface,
         border = BorderStroke(MeloColors.surfaceBorderWidth, MeloColors.modalBorder),
