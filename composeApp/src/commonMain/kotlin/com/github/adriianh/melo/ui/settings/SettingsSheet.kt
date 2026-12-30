@@ -21,9 +21,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,7 +64,9 @@ import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
 import com.github.adriianh.core.domain.model.update.UpdateState
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.settings_title
+import com.github.adriianh.melo.shortcuts.LocalCaptureModeTracker
 import com.github.adriianh.melo.shortcuts.PushShortcutContext
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.player.rememberPrefersReducedMotion
@@ -217,6 +218,7 @@ internal fun SettingsFullScreenSurface(
                 Modifier
                     .fillMaxSize()
                     .background(MeloColors.surface1)
+                    .meloModalKeyboardNavigation()
                     .pointerInput(Unit) {}
                     .semantics { paneTitle = settingsTitle },
             color = MeloColors.surface1,
@@ -278,6 +280,7 @@ internal fun SettingsDialog(
     highlightedSettingId: String? = null,
 ) {
     val reduceMotion = LocalAppearanceState.current.isReducedMotion || rememberPrefersReducedMotion()
+    val captureModeTracker = LocalCaptureModeTracker.current
     val dismissAction = {
         if (!searchQuery.isNullOrEmpty() && onSearchQueryChange != null) {
             onSearchQueryChange("")
@@ -286,6 +289,15 @@ internal fun SettingsDialog(
         }
     }
     val focusRequester = remember { FocusRequester() }
+    var wasCapturing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(captureModeTracker.isCapturing) {
+        if (wasCapturing && !captureModeTracker.isCapturing) {
+            // Ensure focus stays inside the Settings dialog after a capture row unmounts.
+            runCatching { focusRequester.requestFocus() }
+        }
+        wasCapturing = captureModeTracker.isCapturing
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -301,20 +313,9 @@ internal fun SettingsDialog(
                 Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.56f))
-                    .focusRequester(focusRequester)
-                    .focusable()
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                            dismissAction()
-                            true
-                        } else {
-                            false
-                        }
-                    }.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = dismissAction,
-                    ),
+                    .pointerInput(dismissAction) {
+                        detectTapGestures { dismissAction() }
+                    },
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -339,11 +340,9 @@ internal fun SettingsDialog(
                                         animationSpec = tween(200, easing = FastOutSlowInEasing),
                                     )
                                 },
-                        ).clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
+                        ).pointerInput(Unit) {
+                            detectTapGestures { }
+                        },
             ) {
                 SettingsDialogSurface(
                     settings = settings,
@@ -364,6 +363,7 @@ internal fun SettingsDialog(
                     isCompactSearchOpen = isCompactSearchOpen,
                     onCompactSearchOpenChange = onCompactSearchOpenChange,
                     highlightedSettingId = highlightedSettingId,
+                    surfaceFocusRequester = focusRequester,
                 )
             }
         }
@@ -391,8 +391,10 @@ internal fun SettingsDialogSurface(
     onCompactSearchOpenChange: ((Boolean) -> Unit)? = null,
     updateState: UpdateState? = null,
     highlightedSettingId: String? = null,
+    surfaceFocusRequester: FocusRequester? = null,
 ) {
     val dialogShape = RoundedCornerShape(24.dp)
+    val captureModeTracker = LocalCaptureModeTracker.current
     Surface(
         modifier =
             Modifier
@@ -400,9 +402,18 @@ internal fun SettingsDialogSurface(
                 .widthIn(max = 980.dp)
                 .height(dialogHeight)
                 .clip(dialogShape)
+                .then(
+                    if (surfaceFocusRequester != null) {
+                        Modifier.focusRequester(surfaceFocusRequester).focusable()
+                    } else {
+                        Modifier
+                    },
+                ).meloModalKeyboardNavigation()
                 .semantics { paneTitle = "Ajustes" }
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    if (captureModeTracker.isCapturing) {
+                        false
+                    } else if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                         if (!searchQuery.isNullOrEmpty() && onSearchQueryChange != null) {
                             onSearchQueryChange("")
                             true

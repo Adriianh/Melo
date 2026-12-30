@@ -9,15 +9,18 @@
 package com.github.adriianh.melo.ui.settings.shortcuts
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -40,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -67,9 +72,11 @@ import com.github.adriianh.melo.resources.shortcuts_conflict_message
 import com.github.adriianh.melo.resources.shortcuts_conflict_replace
 import com.github.adriianh.melo.resources.shortcuts_or_separator
 import com.github.adriianh.melo.resources.shortcuts_unassigned
+import com.github.adriianh.melo.shortcuts.ActionIcons
 import com.github.adriianh.melo.shortcuts.ActionStrings
 import com.github.adriianh.melo.shortcuts.KeyLabelFormatter
 import com.github.adriianh.melo.shortcuts.KeyLabels
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -81,6 +88,8 @@ internal fun DesktopShortcutRow(
     description: String,
     bindings: List<KeyBinding>,
     isCustomized: Boolean,
+    isHighlighted: Boolean,
+    rowFocusRequester: FocusRequester,
     captureState: CaptureState?,
     isMacOs: Boolean,
     keyLabels: KeyLabels,
@@ -90,6 +99,7 @@ internal fun DesktopShortcutRow(
     onConfirmReplace: () -> Unit,
     onCancelCapture: () -> Unit,
 ) {
+    val actionIcon = ActionIcons.iconFor(action.id)
     when (captureState) {
         is CaptureState.Capturing ->
             InPlaceCapturingCard(
@@ -98,6 +108,7 @@ internal fun DesktopShortcutRow(
                 isMacOs = isMacOs,
                 keyLabels = keyLabels,
                 onKeyEvent = onCaptureKeyEvent,
+                icon = actionIcon,
             )
         is CaptureState.Conflict ->
             InPlaceConflictCard(
@@ -108,6 +119,7 @@ internal fun DesktopShortcutRow(
                 onKeyEvent = onCaptureKeyEvent,
                 onReplace = onConfirmReplace,
                 onCancel = onCancelCapture,
+                icon = actionIcon,
             )
         is CaptureState.Reserved ->
             InPlaceReservedCard(
@@ -116,6 +128,7 @@ internal fun DesktopShortcutRow(
                 isMacOs = isMacOs,
                 keyLabels = keyLabels,
                 onKeyEvent = onCaptureKeyEvent,
+                icon = actionIcon,
             )
         else ->
             NormalShortcutRow(
@@ -128,6 +141,9 @@ internal fun DesktopShortcutRow(
                 keyLabels = keyLabels,
                 onStartCapture = onStartCapture,
                 onReset = onReset,
+                icon = actionIcon,
+                isHighlighted = isHighlighted,
+                modifier = Modifier.focusRequester(rowFocusRequester),
             )
     }
 }
@@ -144,47 +160,79 @@ internal fun NormalShortcutRow(
     onStartCapture: (slotIndex: Int) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    isHighlighted: Boolean = false,
 ) {
     val editA11y = stringResource(Res.string.shortcuts_a11y_edit, title)
     val resetA11y = stringResource(Res.string.shortcuts_a11y_reset_row, title)
+    val highlightBg =
+        if (isHighlighted) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+        } else {
+            Color.Transparent
+        }
 
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .heightIn(min = 58.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(highlightBg)
+                .meloFocusRing(RoundedCornerShape(10.dp))
+                .focusable()
                 .onPreviewKeyEvent { ev ->
-                    val isEnter = ev.type == KeyEventType.KeyDown && ev.key == Key.Enter
-                    if (isEnter && editable) {
+                    val isActivate = ev.type == KeyEventType.KeyDown && (ev.key == Key.Enter || ev.key == Key.Spacebar)
+                    if (isActivate && editable) {
                         onStartCapture(0)
                         true
                     } else {
                         false
                     }
-                }.padding(horizontal = 8.dp, vertical = 8.dp),
+                }.padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
+        Row(
             modifier = Modifier.weight(1f).padding(end = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
-                style = MeloType.body,
-                fontWeight = FontWeight.Medium,
-                color = MeloColors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = description,
-                style = MeloType.labelSmall,
-                color = MeloColors.textSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (icon != null) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MeloColors.surface2.copy(alpha = 0.8f)),
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MeloColors.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MeloType.body,
+                    fontWeight = FontWeight.Medium,
+                    color = MeloColors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = description,
+                    style = MeloType.labelSmall,
+                    color = MeloColors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         Row(
@@ -198,7 +246,7 @@ internal fun NormalShortcutRow(
             if (bindings.isEmpty()) {
                 Text(
                     text = stringResource(Res.string.shortcuts_unassigned),
-                    style = MeloType.labelMedium,
+                    style = MeloType.labelSmall,
                     color = MeloColors.textMuted,
                     maxLines = 1,
                 )
@@ -220,6 +268,7 @@ internal fun NormalShortcutRow(
                         labels = keyLabels,
                         modifier =
                             Modifier
+                                .meloFocusRing(RoundedCornerShape(8.dp))
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable(enabled = editable) { onStartCapture(index) }
                                 .padding(2.dp),
@@ -227,7 +276,10 @@ internal fun NormalShortcutRow(
                 }
 
                 if (isCustomized && editable) {
-                    IconButton(onClick = onReset, modifier = Modifier.size(44.dp)) {
+                    IconButton(
+                        onClick = onReset,
+                        modifier = Modifier.size(40.dp).meloFocusRing(CircleShape),
+                    ) {
                         Icon(
                             imageVector = Icons.Default.RestartAlt,
                             contentDescription = resetA11y,
@@ -238,12 +290,15 @@ internal fun NormalShortcutRow(
                 }
 
                 if (editable) {
-                    IconButton(onClick = { onStartCapture(0) }, modifier = Modifier.size(44.dp)) {
+                    IconButton(
+                        onClick = { onStartCapture(0) },
+                        modifier = Modifier.size(40.dp).meloFocusRing(CircleShape),
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = editA11y,
                             tint = MeloColors.textSecondary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 }
@@ -260,6 +315,7 @@ internal fun InPlaceCapturingCard(
     keyLabels: KeyLabels,
     onKeyEvent: (KeyEvent) -> Boolean,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val focusRequester = remember { FocusRequester() }
@@ -273,6 +329,7 @@ internal fun InPlaceCapturingCard(
         modifier =
             modifier
                 .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp)
                 .focusRequester(focusRequester)
                 .focusable()
                 .onPreviewKeyEvent(onKeyEvent)
@@ -280,8 +337,8 @@ internal fun InPlaceCapturingCard(
                     liveRegion = LiveRegionMode.Polite
                     contentDescription = announcement
                 },
-        shape = RoundedCornerShape(14.dp),
-        color = accent.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(12.dp),
+        color = MeloColors.surface2.copy(alpha = 0.85f),
         border = BorderStroke(1.5.dp, accent),
     ) {
         Column(
@@ -293,12 +350,25 @@ internal fun InPlaceCapturingCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = title,
-                    style = MeloType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MeloColors.textPrimary,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = MeloType.body,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MeloColors.textPrimary,
+                    )
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -311,11 +381,17 @@ internal fun InPlaceCapturingCard(
                     )
                     val pending = state.pendingBinding
                     if (pending != null) {
-                        KeyCapSequence(binding = pending, isMacOs = isMacOs, labels = keyLabels, highlighted = true)
+                        KeyCapSequence(
+                            binding = pending,
+                            isMacOs = isMacOs,
+                            labels = keyLabels,
+                            highlighted = true,
+                            highlightTone = accent,
+                        )
                     } else {
                         KeyLabelFormatter
                             .heldModifierTokens(state.heldModifiers, isMacOs, keyLabels)
-                            .forEach { token -> KeyCap(text = token, highlighted = true) }
+                            .forEach { token -> KeyCap(text = token, highlighted = true, highlightTone = accent) }
                         DashedKeySlot(accentColor = accent)
                     }
                 }
@@ -339,15 +415,27 @@ internal fun InPlaceConflictCard(
     onReplace: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
+    val warning = shortcutWarningColor()
+    val focusRequester = remember { FocusRequester() }
     val conflictingTitle = stringResource(ActionStrings.resourcesFor(state.conflictingActionId).title)
 
+    LaunchedEffect(state.candidate) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
     Surface(
-        modifier = modifier.fillMaxWidth().onPreviewKeyEvent(onKeyEvent),
-        shape = RoundedCornerShape(14.dp),
-        color = accent.copy(alpha = 0.08f),
-        border = BorderStroke(1.5.dp, accent),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .focusRequester(focusRequester)
+                .focusable()
+                .onPreviewKeyEvent(onKeyEvent),
+        shape = RoundedCornerShape(12.dp),
+        color = warning.copy(alpha = 0.08f),
+        border = BorderStroke(1.5.dp, warning.copy(alpha = 0.85f)),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -358,13 +446,32 @@ internal fun InPlaceConflictCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = title,
-                    style = MeloType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MeloColors.textPrimary,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MeloColors.textPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = MeloType.body,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MeloColors.textPrimary,
+                    )
+                }
+                KeyCapSequence(
+                    binding = state.candidate,
+                    isMacOs = isMacOs,
+                    labels = keyLabels,
+                    highlighted = true,
+                    highlightTone = warning,
                 )
-                KeyCapSequence(binding = state.candidate, isMacOs = isMacOs, labels = keyLabels, highlighted = true)
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -373,13 +480,13 @@ internal fun InPlaceConflictCard(
                 Icon(
                     imageVector = Icons.Default.WarningAmber,
                     contentDescription = null,
-                    tint = accent,
+                    tint = warning,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = stringResource(Res.string.shortcuts_conflict_message, conflictingTitle),
                     style = MeloType.labelMedium,
-                    color = accent,
+                    color = MeloColors.textPrimary,
                 )
             }
             Row(
@@ -388,14 +495,21 @@ internal fun InPlaceConflictCard(
             ) {
                 Button(
                     onClick = onReplace,
-                    modifier = Modifier.heightIn(min = 44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    modifier = Modifier.heightIn(min = 40.dp).meloFocusRing(RoundedCornerShape(999.dp)),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = warning,
+                            contentColor = Color(0xFF14110A),
+                        ),
                 ) {
-                    Text(text = stringResource(Res.string.shortcuts_conflict_replace))
+                    Text(
+                        text = stringResource(Res.string.shortcuts_conflict_replace),
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
                 TextButton(
                     onClick = onCancel,
-                    modifier = Modifier.heightIn(min = 44.dp),
+                    modifier = Modifier.heightIn(min = 40.dp).meloFocusRing(RoundedCornerShape(999.dp)),
                 ) {
                     Text(
                         text = stringResource(Res.string.common_action_cancel),
@@ -415,8 +529,8 @@ internal fun InPlaceReservedCard(
     keyLabels: KeyLabels,
     onKeyEvent: (KeyEvent) -> Boolean,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
     val errorColor = MaterialTheme.colorScheme.error
     val focusRequester = remember { FocusRequester() }
 
@@ -428,12 +542,13 @@ internal fun InPlaceReservedCard(
         modifier =
             modifier
                 .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp)
                 .focusRequester(focusRequester)
                 .focusable()
                 .onPreviewKeyEvent(onKeyEvent),
-        shape = RoundedCornerShape(14.dp),
-        color = accent.copy(alpha = 0.08f),
-        border = BorderStroke(1.5.dp, accent),
+        shape = RoundedCornerShape(12.dp),
+        color = errorColor.copy(alpha = 0.08f),
+        border = BorderStroke(1.5.dp, errorColor.copy(alpha = 0.85f)),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -444,17 +559,31 @@ internal fun InPlaceReservedCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = title,
-                    style = MeloType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MeloColors.textPrimary,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MeloColors.textPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = MeloType.body,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MeloColors.textPrimary,
+                    )
+                }
                 KeyCapSequence(
                     binding = state.rejectedBinding,
                     isMacOs = isMacOs,
                     labels = keyLabels,
                     highlighted = true,
+                    highlightTone = errorColor,
                 )
             }
             Row(
@@ -479,6 +608,7 @@ internal fun InPlaceReservedCard(
 
 @Composable
 internal fun CompactShortcutCard(
+    actionId: String,
     title: String,
     bindings: List<KeyBinding>,
     isCustomized: Boolean,
@@ -491,6 +621,7 @@ internal fun CompactShortcutCard(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .meloFocusRing(RoundedCornerShape(14.dp))
                 .clip(RoundedCornerShape(14.dp))
                 .clickable(role = Role.Button, onClick = onEdit),
         shape = RoundedCornerShape(14.dp),
@@ -502,38 +633,47 @@ internal fun CompactShortcutCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
+            Row(
                 modifier = Modifier.weight(1f).padding(end = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = title,
-                    style = MeloType.body,
-                    fontWeight = FontWeight.Medium,
-                    color = MeloColors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                Icon(
+                    imageVector = ActionIcons.iconFor(actionId),
+                    contentDescription = null,
+                    tint = MeloColors.textSecondary,
+                    modifier = Modifier.size(20.dp),
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (bindings.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.shortcuts_unassigned),
-                            style = MeloType.labelSmall,
-                            color = MeloColors.textMuted,
-                        )
-                    } else {
-                        KeyCapSequence(
-                            binding = bindings.first(),
-                            isMacOs = isMacOs,
-                            labels = keyLabels,
-                            compact = true,
-                        )
-                    }
-                    if (isCustomized) {
-                        CustomizedShortcutBadge()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = title,
+                        style = MeloType.body,
+                        fontWeight = FontWeight.Medium,
+                        color = MeloColors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (bindings.isEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.shortcuts_unassigned),
+                                style = MeloType.labelSmall,
+                                color = MeloColors.textMuted,
+                            )
+                        } else {
+                            KeyCapSequence(
+                                binding = bindings.first(),
+                                isMacOs = isMacOs,
+                                labels = keyLabels,
+                                compact = true,
+                            )
+                        }
+                        if (isCustomized) {
+                            CustomizedShortcutBadge()
+                        }
                     }
                 }
             }

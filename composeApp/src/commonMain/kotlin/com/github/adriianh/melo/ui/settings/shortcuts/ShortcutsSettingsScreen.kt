@@ -8,17 +8,22 @@
 
 package com.github.adriianh.melo.ui.settings.shortcuts
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -75,6 +81,7 @@ internal fun ShortcutsSettingsScreen(
     platformType: PlatformType,
     isCompactLayout: Boolean,
     horizontalPadding: Dp = 20.dp,
+    highlightedActionId: String? = null,
     onRequestExport: (() -> Unit)? = null,
     onRequestImport: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -114,12 +121,35 @@ internal fun ShortcutsSettingsScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<ShortcutCategory?>(null) }
     var captureState by remember { mutableStateOf<CaptureState>(CaptureState.Idle) }
+    var lastCapturedActionId by remember { mutableStateOf<String?>(null) }
     var showResetAllConfirm by remember { mutableStateOf(false) }
+    val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
 
     val isCaptureActive = captureState != CaptureState.Idle
     DisposableEffect(captureModeTracker, isCaptureActive) {
         captureModeTracker.isCapturing = isCaptureActive
         onDispose { captureModeTracker.isCapturing = false }
+    }
+
+    // When capture ends (applied, cleared, or cancelled via Esc), restore focus back to the edited row
+    // so keyboard navigation and Esc-to-close-Settings continue working immediately.
+    LaunchedEffect(captureState) {
+        val activeId = captureState.activeActionIdOrNull()
+        if (activeId != null) {
+            lastCapturedActionId = activeId
+        } else if (lastCapturedActionId != null && !isCompactLayout) {
+            val targetId = lastCapturedActionId
+            lastCapturedActionId = null
+            targetId?.let { id -> runCatching { rowFocusRequesters[id]?.requestFocus() } }
+        }
+    }
+
+    LaunchedEffect(highlightedActionId) {
+        if (highlightedActionId != null) {
+            selectedCategory = null
+            searchQuery = ""
+            runCatching { rowFocusRequesters[highlightedActionId]?.requestFocus() }
+        }
     }
 
     LaunchedEffect(hasPhysicalKeyboard) {
@@ -267,48 +297,76 @@ internal fun ShortcutsSettingsScreen(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.sp,
                         color = MeloColors.textMuted,
-                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
-                    items.forEach { action ->
-                        val (title, description) = resolvedTitles[action.id] ?: (action.id to "")
-                        val bindings = uiState.resolvedKeymap[action.id].orEmpty()
-                        val isCustom = KeymapResolver.isCustomized(action.id, uiState.overrides)
-
-                        if (isCompactLayout) {
-                            CompactShortcutCard(
-                                title = title,
-                                bindings = bindings,
-                                isCustomized = isCustom,
-                                isMacOs = isMacOs,
-                                keyLabels = keyLabels,
-                                onEdit = {
-                                    if (hasPhysicalKeyboard) {
-                                        captureState = ShortcutCaptureStateMachine.startCapture(action.id, 0)
+                    if (isCompactLayout) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items.forEach { action ->
+                                val (title, _) = resolvedTitles[action.id] ?: (action.id to "")
+                                val bindings = uiState.resolvedKeymap[action.id].orEmpty()
+                                val isCustom = KeymapResolver.isCustomized(action.id, uiState.overrides)
+                                CompactShortcutCard(
+                                    actionId = action.id,
+                                    title = title,
+                                    bindings = bindings,
+                                    isCustomized = isCustom,
+                                    isMacOs = isMacOs,
+                                    keyLabels = keyLabels,
+                                    onEdit = {
+                                        if (hasPhysicalKeyboard) {
+                                            captureState = ShortcutCaptureStateMachine.startCapture(action.id, 0)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    } else {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MeloColors.surface1.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, MeloColors.border),
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                items.forEachIndexed { index, action ->
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            color = MeloColors.border.copy(alpha = 0.55f),
+                                            modifier = Modifier.padding(horizontal = 14.dp),
+                                        )
                                     }
-                                },
-                            )
-                        } else {
-                            DesktopShortcutRow(
-                                action = action,
-                                title = title,
-                                description = description,
-                                bindings = bindings,
-                                isCustomized = isCustom,
-                                captureState = captureState.forAction(action.id),
-                                isMacOs = isMacOs,
-                                keyLabels = keyLabels,
-                                onStartCapture = { slot ->
-                                    captureState = ShortcutCaptureStateMachine.startCapture(action.id, slot)
-                                },
-                                onReset = { viewModel.resetAction(action.id) },
-                                onCaptureKeyEvent = ::handleCaptureKeyEvent,
-                                onConfirmReplace = {
-                                    val transition = ShortcutCaptureStateMachine.confirmReplace(captureState)
-                                    captureState = transition.nextState
-                                    applyEffect(transition.effect)
-                                },
-                                onCancelCapture = { captureState = CaptureState.Idle },
-                            )
+                                    val (title, description) = resolvedTitles[action.id] ?: (action.id to "")
+                                    val bindings = uiState.resolvedKeymap[action.id].orEmpty()
+                                    val isCustom = KeymapResolver.isCustomized(action.id, uiState.overrides)
+                                    val requester =
+                                        remember(action.id) {
+                                            rowFocusRequesters.getOrPut(action.id) { FocusRequester() }
+                                        }
+                                    DesktopShortcutRow(
+                                        action = action,
+                                        title = title,
+                                        description = description,
+                                        bindings = bindings,
+                                        isCustomized = isCustom,
+                                        isHighlighted = highlightedActionId == action.id,
+                                        rowFocusRequester = requester,
+                                        captureState = captureState.forAction(action.id),
+                                        isMacOs = isMacOs,
+                                        keyLabels = keyLabels,
+                                        onStartCapture = { slot ->
+                                            captureState = ShortcutCaptureStateMachine.startCapture(action.id, slot)
+                                        },
+                                        onReset = { viewModel.resetAction(action.id) },
+                                        onCaptureKeyEvent = ::handleCaptureKeyEvent,
+                                        onConfirmReplace = {
+                                            val transition = ShortcutCaptureStateMachine.confirmReplace(captureState)
+                                            captureState = transition.nextState
+                                            applyEffect(transition.effect)
+                                        },
+                                        onCancelCapture = { captureState = CaptureState.Idle },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

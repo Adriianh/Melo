@@ -107,6 +107,9 @@ import com.github.adriianh.melo.resources.settings_summary_update_available
 import com.github.adriianh.melo.resources.settings_summary_update_channel
 import com.github.adriianh.melo.resources.settings_summary_update_downloading
 import com.github.adriianh.melo.resources.settings_summary_update_ready
+import com.github.adriianh.melo.shortcuts.LocalKeyboardNavigationController
+import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.ui.i18n.uiLabel
 import com.github.adriianh.melo.ui.i18n.uiTitle
 import com.github.adriianh.melo.util.MeloColors
@@ -392,6 +395,7 @@ private fun SettingsCategoryListRow(
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
                 .clip(shape)
+                .meloFocusRing(shape)
                 .clickable(role = Role.Button, onClick = onClick),
     ) {
         Row(
@@ -483,6 +487,9 @@ internal fun SettingsSidebar(
     val showCaptions = grouped.size > 1
     val isSearching = searchQuery.isNotBlank()
     val focusRequesters = remember(categories) { categories.associateWith { FocusRequester() } }
+    val searchFocusRequester = remember { FocusRequester() }
+    val keyboardNav = LocalKeyboardNavigationController.current
+    RegisterSearchFocusTarget(focusRequester = searchFocusRequester, isModal = true)
 
     Column(
         modifier =
@@ -500,6 +507,7 @@ internal fun SettingsSidebar(
             SettingsSearchField(
                 query = searchQuery,
                 onQueryChange = onSearchQueryChange,
+                focusRequester = searchFocusRequester,
                 onClearOrEscape = onEscapeClose,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -513,13 +521,16 @@ internal fun SettingsSidebar(
                     .padding(horizontal = 12.dp)
                     .selectableGroup()
                     .onPreviewKeyEvent { event ->
-                        handleSidebarKeyNavigation(
-                            event = event,
-                            categories = categories,
-                            selectedCategory = selectedCategory,
-                            focusRequesters = focusRequesters,
-                            onSelectCategory = onSelectCategory,
-                        )
+                        val handled =
+                            handleSidebarKeyNavigation(
+                                event = event,
+                                categories = categories,
+                                selectedCategory = selectedCategory,
+                                focusRequesters = focusRequesters,
+                                onSelectCategory = onSelectCategory,
+                            )
+                        if (handled) keyboardNav.activate()
+                        handled
                     }.verticalScroll(
                         state = scrollState,
                         enabled = scrollState.maxValue > 0,

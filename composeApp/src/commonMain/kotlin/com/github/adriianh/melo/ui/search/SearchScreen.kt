@@ -30,17 +30,22 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.search_placeholder_library
+import com.github.adriianh.melo.shortcuts.LocalSearchFocusController
+import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.LocalQueueSwipeContext
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
@@ -89,7 +94,19 @@ fun SearchScreen(
         }
 
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val searchFocusController = LocalSearchFocusController.current
+    val searchFocusRequester = remember { FocusRequester() }
     var isSearchActive by remember { mutableStateOf(false) }
+
+    RegisterSearchFocusTarget(focusRequester = searchFocusRequester)
+    LaunchedEffect(searchFocusController.pendingNavigateToSearchFocus) {
+        if (searchFocusController.consumePendingNavigateToSearchFocus()) {
+            withFrameNanos { }
+            runCatching { searchFocusRequester.requestFocus() }
+            keyboardController?.show()
+        }
+    }
     var selectedTrackIds by remember { mutableStateOf(setOf<String>()) }
     val isSelectionMode = selectedTrackIds.isNotEmpty()
 
@@ -394,6 +411,7 @@ fun SearchScreen(
                     },
                     onOpenSettings = onOpenSettings,
                     showAccountButton = showAccountButtonInSearchBar,
+                    focusRequester = searchFocusRequester,
                     onFocusChanged = { focused ->
                         if (focused) {
                             isSearchActive = true

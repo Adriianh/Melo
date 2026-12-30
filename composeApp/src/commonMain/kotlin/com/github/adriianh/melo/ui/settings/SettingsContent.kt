@@ -17,6 +17,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -89,6 +90,9 @@ import com.github.adriianh.melo.resources.settings_search_close
 import com.github.adriianh.melo.resources.settings_search_placeholder
 import com.github.adriianh.melo.resources.settings_search_results_title
 import com.github.adriianh.melo.resources.settings_title
+import com.github.adriianh.melo.shortcuts.LocalCaptureModeTracker
+import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.settings.appearance.AppearanceSettingsScreen
@@ -250,6 +254,10 @@ internal fun SettingsContent(
                         activeHighlightedSettingId = null
                         selectCategoryAndClearSearch(category)
                     },
+                    onOpenEntry = { entry ->
+                        activeHighlightedSettingId = entry.id
+                        selectCategoryAndClearSearch(entry.category)
+                    },
                     onSearchQueryChange = setSearchQuery,
                     onClose = onClose,
                 )
@@ -268,6 +276,10 @@ internal fun SettingsContent(
                     onSelectCategory = { category ->
                         activeHighlightedSettingId = null
                         selectCategoryAndClearSearch(category)
+                    },
+                    onOpenEntry = { entry ->
+                        activeHighlightedSettingId = entry.id
+                        selectCategoryAndClearSearch(entry.category)
                     },
                     onClearCategory = {
                         activeHighlightedSettingId = null
@@ -293,15 +305,19 @@ private fun SettingsExpandedLayout(
     isSearching: Boolean,
     updateState: UpdateState?,
     onSelectCategory: (SettingsCategory) -> Unit,
+    onOpenEntry: (SettingEntry) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onClose: (() -> Unit)?,
 ) {
+    val captureModeTracker = LocalCaptureModeTracker.current
     Row(
         modifier =
             Modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    if (captureModeTracker.isCapturing) {
+                        false
+                    } else if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                         if (searchQuery.isNotEmpty()) {
                             onSearchQueryChange("")
                             true
@@ -324,6 +340,7 @@ private fun SettingsExpandedLayout(
             updateState = updateState,
             onSelectCategory = onSelectCategory,
             onEscapeClose = onClose,
+            modifier = Modifier.focusGroup(),
         )
 
         Box(
@@ -334,7 +351,7 @@ private fun SettingsExpandedLayout(
                     .background(MeloColors.border),
         )
 
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Column(modifier = Modifier.weight(1f).fillMaxHeight().focusGroup()) {
             val trailingBreadcrumb =
                 when {
                     isSearching -> stringResource(Res.string.settings_search_results_title)
@@ -377,6 +394,7 @@ private fun SettingsExpandedLayout(
                                     entries = entries,
                                     query = searchQuery,
                                     onOpenCategory = onSelectCategory,
+                                    onOpenEntry = onOpenEntry,
                                 )
                             }
                             selectedCategory != null -> {
@@ -410,6 +428,7 @@ private fun SettingsCompactLayout(
     isSearching: Boolean,
     updateState: UpdateState?,
     onSelectCategory: (SettingsCategory) -> Unit,
+    onOpenEntry: (SettingEntry) -> Unit,
     onClearCategory: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onCompactSearchOpenChange: (Boolean) -> Unit,
@@ -494,6 +513,7 @@ private fun SettingsCompactLayout(
                 updateState = updateState,
                 detailBackProgress = detailBackProgress,
                 onSelectCategory = onSelectCategory,
+                onOpenEntry = onOpenEntry,
             )
         }
     }
@@ -512,6 +532,7 @@ private fun SettingsCompactBody(
     updateState: UpdateState?,
     detailBackProgress: Float,
     onSelectCategory: (SettingsCategory) -> Unit,
+    onOpenEntry: (SettingEntry) -> Unit,
 ) {
     if (currentCategory == null) {
         key(isSearching) {
@@ -530,6 +551,7 @@ private fun SettingsCompactBody(
                         entries = entries,
                         query = searchQuery,
                         onOpenCategory = onSelectCategory,
+                        onOpenEntry = onOpenEntry,
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                 }
@@ -605,10 +627,14 @@ private fun SettingsPreviewCategoryHost(
 ) {
     when (category) {
         SettingsCategory.SHORTCUTS -> {
+            val highlightedId = LocalHighlightedSettingId.current
+            val highlightedActionId =
+                highlightedId?.takeIf { it.startsWith("shortcut:") }?.removePrefix("shortcut:")
             ShortcutsSettingsScreen(
                 platformType = platformType,
                 isCompactLayout = isCompactLayout,
                 horizontalPadding = horizontalPadding,
+                highlightedActionId = highlightedActionId,
                 modifier = modifier,
             )
         }
@@ -842,6 +868,18 @@ private fun SettingsCompactTopBar(
     onBackFromCategory: () -> Unit,
     onClose: (() -> Unit)?,
 ) {
+    val searchFocusRequester = remember { FocusRequester() }
+    val isSearchBarMounted = selectedCategory == null && isSearchOpen
+    RegisterSearchFocusTarget(
+        focusRequester = searchFocusRequester,
+        isModal = true,
+        needsExpandBeforeFocus = !isSearchBarMounted,
+        onPrepareFocus = {
+            if (selectedCategory != null) onBackFromCategory()
+            if (!isSearchOpen) onOpenSearch()
+        },
+    )
+
     Row(
         modifier =
             Modifier
@@ -851,10 +889,9 @@ private fun SettingsCompactTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (selectedCategory == null && isSearchOpen) {
-            val focusRequester = remember { FocusRequester() }
+        if (isSearchBarMounted) {
             LaunchedEffect(Unit) {
-                focusRequester.requestFocus()
+                runCatching { searchFocusRequester.requestFocus() }
             }
 
             IconButton(
@@ -871,7 +908,7 @@ private fun SettingsCompactTopBar(
             SettingsSearchField(
                 query = searchQuery,
                 onQueryChange = onSearchQueryChange,
-                focusRequester = focusRequester,
+                focusRequester = searchFocusRequester,
                 showInternalClearButton = false,
                 onClearOrEscape = onCloseSearch,
                 modifier = Modifier.weight(1f),
@@ -1005,7 +1042,7 @@ private fun SettingsExpandedDetailHeader(
         if (onClose != null) {
             IconButton(
                 onClick = onClose,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).meloFocusRing(CircleShape),
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,

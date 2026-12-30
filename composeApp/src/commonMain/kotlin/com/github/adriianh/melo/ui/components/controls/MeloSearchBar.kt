@@ -23,6 +23,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -54,6 +56,7 @@ fun MeloSearchBar(
     onOpenSettings: () -> Unit = {},
     showAccountButton: Boolean = true,
     onFocusChanged: (Boolean) -> Unit = {},
+    focusRequester: FocusRequester? = null,
     placeholderText: String = stringResource(Res.string.search_placeholder_home),
     modifier: Modifier = Modifier,
 ) {
@@ -129,6 +132,7 @@ fun MeloSearchBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                     .border(MeloColors.surfaceBorderWidth, MeloColors.pillBorder, RoundedCornerShape(24.dp))
                     .trackTextInputFocus()
                     .onFocusChanged { onFocusChanged(it.isFocused) }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -46,33 +47,49 @@ import com.github.adriianh.melo.resources.shortcuts_badge_custom
 import com.github.adriianh.melo.resources.shortcuts_wayland_phase2_title
 import com.github.adriianh.melo.shortcuts.KeyLabelFormatter
 import com.github.adriianh.melo.shortcuts.KeyLabels
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
-private val KEY_CAP_SHAPE = RoundedCornerShape(7.dp)
+private val KEY_CAP_SHAPE = RoundedCornerShape(6.dp)
 private val PILL_SHAPE = RoundedCornerShape(999.dp)
+
+internal val ShortcutWarningColorDark = Color(0xFFF59E0B)
+internal val ShortcutWarningColorLight = Color(0xFFB45309)
+
+@Composable
+internal fun shortcutWarningColor(): Color =
+    if (MeloColors.isDark) {
+        ShortcutWarningColorDark
+    } else {
+        ShortcutWarningColorLight
+    }
 
 @Composable
 fun KeyCap(
-    modifier: Modifier = Modifier,
     text: String,
+    modifier: Modifier = Modifier,
     highlighted: Boolean = false,
     compact: Boolean = false,
+    highlightTone: Color? = null,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val bgColor = if (highlighted) accent.copy(alpha = 0.16f) else MeloColors.surface2
-    val borderColor = if (highlighted) accent.copy(alpha = 0.85f) else MeloColors.borderStrong
-    val textColor = if (highlighted) accent else MeloColors.textPrimary
-    val horizontalPad = if (compact) 7.dp else 9.dp
-    val verticalPad = if (compact) 3.dp else 4.dp
-    val fontSize = if (compact) 11.5.sp else 12.sp
+    val tone = highlightTone ?: MaterialTheme.colorScheme.primary
+    val bgColor = if (highlighted) tone.copy(alpha = 0.14f) else MeloColors.surface2
+    val borderColor = if (highlighted) tone.copy(alpha = 0.8f) else MeloColors.borderStrong
+    val textColor = if (highlighted) tone else MeloColors.textPrimary
+    val horizontalPad = if (compact) 6.dp else 8.dp
+    val verticalPad = if (compact) 2.dp else 4.dp
+    val fontSize = if (compact) 11.sp else 12.sp
+
+    val minKeySize = if (compact) 22.dp else 26.dp
 
     Surface(
-        modifier = modifier.defaultMinSize(minWidth = 26.dp, minHeight = if (compact) 24.dp else 28.dp),
+        modifier = modifier.defaultMinSize(minWidth = minKeySize, minHeight = minKeySize),
         shape = KEY_CAP_SHAPE,
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
+        shadowElevation = if (highlighted) 0.dp else 1.dp,
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -81,8 +98,8 @@ fun KeyCap(
             Text(
                 text = text,
                 fontSize = fontSize,
-                lineHeight = 15.sp,
-                fontWeight = FontWeight.Medium,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = textColor,
                 maxLines = 1,
             )
@@ -100,7 +117,7 @@ fun DashedKeySlot(
         contentAlignment = Alignment.Center,
         modifier =
             modifier
-                .defaultMinSize(minWidth = 44.dp, minHeight = 30.dp)
+                .defaultMinSize(minWidth = 44.dp, minHeight = 28.dp)
                 .drawBehind {
                     val stroke =
                         Stroke(
@@ -109,7 +126,7 @@ fun DashedKeySlot(
                         )
                     drawRoundRect(
                         color = accentColor.copy(alpha = 0.85f),
-                        cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
+                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                         style = stroke,
                     )
                 }.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -128,12 +145,13 @@ fun DashedKeySlot(
 
 @Composable
 fun KeyCapSequence(
-    modifier: Modifier = Modifier,
     binding: KeyBinding,
     isMacOs: Boolean,
     labels: KeyLabels,
+    modifier: Modifier = Modifier,
     highlighted: Boolean = false,
     compact: Boolean = false,
+    highlightTone: Color? = null,
 ) {
     val tokens = KeyLabelFormatter.keyCapTokens(binding, isMacOs = isMacOs, labels = labels)
     val spoken = KeyLabelFormatter.spokenDescription(binding, isMacOs = isMacOs, labels = labels)
@@ -147,7 +165,12 @@ fun KeyCapSequence(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tokens.forEach { token ->
-            KeyCap(text = token, highlighted = highlighted, compact = compact)
+            KeyCap(
+                text = token,
+                highlighted = highlighted,
+                compact = compact,
+                highlightTone = highlightTone,
+            )
         }
     }
 }
@@ -158,52 +181,64 @@ fun CustomizedShortcutBadge(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = PILL_SHAPE,
-        color = accent.copy(alpha = 0.18f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        color = MeloColors.surface2,
+        border = BorderStroke(1.dp, MeloColors.borderStrong),
     ) {
-        Text(
-            text = stringResource(Res.string.shortcuts_badge_custom),
-            style = MeloType.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = accent,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+            )
+            Text(
+                text = stringResource(Res.string.shortcuts_badge_custom),
+                style = MeloType.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MeloColors.textSecondary,
+                maxLines = 1,
+            )
+        }
     }
 }
 
 @Composable
 fun AssignShortcutPillButton(
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
     Surface(
         modifier =
             modifier
-                .heightIn(min = 44.dp)
+                .heightIn(min = 38.dp)
+                .meloFocusRing(PILL_SHAPE)
                 .clip(PILL_SHAPE)
                 .clickable(role = Role.Button, onClick = onClick),
         shape = PILL_SHAPE,
-        color = accent.copy(alpha = 0.18f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+        color = MeloColors.surface2.copy(alpha = 0.75f),
+        border = BorderStroke(1.dp, MeloColors.borderStrong),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(16.dp),
+                tint = MeloColors.textSecondary,
+                modifier = Modifier.size(15.dp),
             )
             Text(
                 text = stringResource(Res.string.shortcuts_assign_button),
                 style = MeloType.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = accent,
+                fontWeight = FontWeight.Medium,
+                color = MeloColors.textPrimary,
                 maxLines = 1,
             )
         }
@@ -216,8 +251,8 @@ fun AssignShortcutPillButton(
  */
 @Composable
 fun WaylandGlobalShortcutsNoteCard(
-    modifier: Modifier = Modifier,
     visible: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     if (!visible) return
     Surface(

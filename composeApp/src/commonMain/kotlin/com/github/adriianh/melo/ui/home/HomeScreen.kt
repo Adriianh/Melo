@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.HomeSectionType
 import com.github.adriianh.core.domain.model.search.SearchResult
@@ -37,6 +38,7 @@ import com.github.adriianh.melo.resources.search_type_artist
 import com.github.adriianh.melo.resources.track_snackbar_added_to_queue
 import com.github.adriianh.melo.resources.track_snackbar_link_copied
 import com.github.adriianh.melo.resources.track_snackbar_play_next
+import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
 import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
@@ -170,6 +172,9 @@ fun HomeScreen(
         onOpenPlaylist = { pl -> onPlaylistClick(pl.id, pl.title, pl.artworkUrl, pl.author) },
     )
 
+    val searchFocusRequester = remember { FocusRequester() }
+    RegisterSearchFocusTarget(focusRequester = searchFocusRequester)
+
     Column(
         modifier =
             modifier
@@ -181,6 +186,7 @@ fun HomeScreen(
             onClear = viewModel::clearSearch,
             onOpenSettings = onOpenSettings,
             showAccountButton = showAccountButtonInSearchBar,
+            focusRequester = searchFocusRequester,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
         )
 

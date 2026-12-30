@@ -30,9 +30,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -53,10 +56,14 @@ import com.github.adriianh.melo.resources.shortcuts_screen_subtitle
 import com.github.adriianh.melo.resources.shortcuts_screen_title
 import com.github.adriianh.melo.resources.shortcuts_search_placeholder
 import com.github.adriianh.melo.shortcuts.ActionStrings
+import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
 import com.github.adriianh.melo.shortcuts.trackTextInputFocus
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
+
+private val HEADER_PILL_SHAPE = RoundedCornerShape(999.dp)
 
 @Composable
 internal fun ShortcutsDesktopHeader(
@@ -122,15 +129,16 @@ private fun HeaderPillActionButton(
     Surface(
         modifier =
             Modifier
-                .heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .heightIn(min = 40.dp)
+                .meloFocusRing(HEADER_PILL_SHAPE)
+                .clip(HEADER_PILL_SHAPE)
                 .clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
+        shape = HEADER_PILL_SHAPE,
         color = MeloColors.surface2.copy(alpha = 0.7f),
         border = BorderStroke(1.dp, MeloColors.border),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -200,12 +208,8 @@ internal fun ShortcutsSearchAndFilterBar(
             ShortcutsCategoryFilterRow(selectedCategory = selectedCategory, onSelectCategory = onSelectCategory)
         }
     } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ShortcutsSearchField(query = query, onQueryChange = onQueryChange, modifier = Modifier.weight(1f))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ShortcutsSearchField(query = query, onQueryChange = onQueryChange, modifier = Modifier.fillMaxWidth())
             ShortcutsCategoryFilterRow(selectedCategory = selectedCategory, onSelectCategory = onSelectCategory)
         }
     }
@@ -217,9 +221,12 @@ private fun ShortcutsSearchField(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val searchFocusRequester = remember { FocusRequester() }
+    RegisterSearchFocusTarget(focusRequester = searchFocusRequester, isModal = true)
+
     Surface(
         modifier = modifier.heightIn(min = 44.dp),
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MeloColors.surface2.copy(alpha = 0.7f),
         border = BorderStroke(1.dp, MeloColors.border),
     ) {
@@ -250,7 +257,7 @@ private fun ShortcutsSearchField(
                     singleLine = true,
                     textStyle = MeloType.body.copy(color = MeloColors.textPrimary),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().trackTextInputFocus(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester).trackTextInputFocus(),
                 )
             }
             if (query.isNotEmpty()) {
@@ -302,23 +309,24 @@ private fun ShortcutCategoryChip(
     onClick: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val bgColor = if (isSelected) accent.copy(alpha = 0.2f) else MeloColors.surface2.copy(alpha = 0.55f)
-    val borderColor = if (isSelected) accent.copy(alpha = 0.55f) else MeloColors.border
-    val textColor = if (isSelected) accent else MeloColors.textSecondary
+    val bgColor = if (isSelected) MeloColors.surface2 else MeloColors.surface1.copy(alpha = 0.65f)
+    val borderColor = if (isSelected) MeloColors.borderStrong else MeloColors.border
+    val textColor = if (isSelected) MeloColors.textPrimary else MeloColors.textSecondary
 
     Surface(
         modifier =
             Modifier
-                .heightIn(min = 40.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .heightIn(min = 38.dp)
+                .meloFocusRing(HEADER_PILL_SHAPE)
+                .clip(HEADER_PILL_SHAPE)
                 .clickable(role = Role.Tab, onClick = onClick)
                 .semantics { selected = isSelected },
-        shape = RoundedCornerShape(999.dp),
+        shape = HEADER_PILL_SHAPE,
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
