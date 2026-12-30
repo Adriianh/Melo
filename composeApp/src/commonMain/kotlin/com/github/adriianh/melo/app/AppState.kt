@@ -65,6 +65,7 @@ internal class AppState {
     var showShortcutsHelp by mutableStateOf(false)
     var showLoginDialog by mutableStateOf(false)
     var isNowPlayingExpanded by mutableStateOf(false)
+    var lastNowPlayingShowLyrics by mutableStateOf<Boolean?>(null)
     var queueToggleTick by mutableIntStateOf(0)
     var lyricsToggleTick by mutableIntStateOf(0)
     var focusSearchTick by mutableIntStateOf(0)

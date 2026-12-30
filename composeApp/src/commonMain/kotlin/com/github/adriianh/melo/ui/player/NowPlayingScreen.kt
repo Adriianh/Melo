@@ -122,6 +122,8 @@ fun NowPlayingScreen(
     keepScreenOn: Boolean = false,
     lyricsToggleTick: Int = 0,
     queueToggleTick: Int = 0,
+    initialShowLyricsOverride: Boolean? = null,
+    onShowLyricsChanged: (Boolean) -> Unit = {},
     viewModel: PlayerViewModel = koinViewModel(),
     queueViewModel: QueueViewModel = koinViewModel(),
     libraryViewModel: LibraryViewModel = koinViewModel(),
@@ -139,11 +141,12 @@ fun NowPlayingScreen(
 
     var showLyrics by remember(sizeClass.isExpandedOrMediumLandscape, initialPanel) {
         mutableStateOf(
-            when (initialPanel) {
-                NowPlayingInitialPanel.AUTO -> sizeClass.isExpandedOrMediumLandscape
-                NowPlayingInitialPanel.ARTWORK -> false
-                NowPlayingInitialPanel.LYRICS -> true
-            },
+            initialShowLyricsOverride
+                ?: when (initialPanel) {
+                    NowPlayingInitialPanel.AUTO -> sizeClass.isExpandedOrMediumLandscape
+                    NowPlayingInitialPanel.ARTWORK -> false
+                    NowPlayingInitialPanel.LYRICS -> true
+                },
         )
     }
     var showQueue by remember { mutableStateOf(false) }
@@ -152,13 +155,27 @@ fun NowPlayingScreen(
     PushShortcutContext(ShortcutContext.NOW_PLAYING)
     PushShortcutContext(ShortcutContext.QUEUE_PANE, enabled = showQueue)
 
+    LaunchedEffect(showLyrics) {
+        onShowLyricsChanged(showLyrics)
+    }
+
+    var handledLyricsTick by remember { mutableIntStateOf(lyricsToggleTick) }
+    var handledQueueTick by remember { mutableIntStateOf(queueToggleTick) }
+
     LaunchedEffect(lyricsToggleTick) {
-        if (lyricsToggleTick > 0) {
-            showLyrics = !showLyrics
+        if (lyricsToggleTick > handledLyricsTick) {
+            handledLyricsTick = lyricsToggleTick
+            if (showQueue) {
+                showQueue = false
+                showLyrics = true
+            } else {
+                showLyrics = !showLyrics
+            }
         }
     }
     LaunchedEffect(queueToggleTick) {
-        if (queueToggleTick > 0) {
+        if (queueToggleTick > handledQueueTick) {
+            handledQueueTick = queueToggleTick
             showQueue = !showQueue
         }
     }
