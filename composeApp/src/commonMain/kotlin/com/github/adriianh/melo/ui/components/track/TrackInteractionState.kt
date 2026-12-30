@@ -151,14 +151,15 @@ class TrackInteractionState(
     @Composable
     fun rememberQueuedTrackIds(): Set<String> {
         val queueState by queueViewModel.queueState.collectAsState()
-        return remember(queueState.tracks, queueState.currentIndex) {
-            if (queueState.currentIndex >= 0 && queueState.currentIndex < queueState.tracks.size) {
+        return remember(queueState.tracks, queueState.currentIndex, queueState.userQueueCount) {
+            if (queueState.currentIndex >= 0 && queueState.userQueueCount > 0) {
                 queueState.tracks
                     .drop(queueState.currentIndex + 1)
+                    .take(queueState.userQueueCount)
                     .map { it.id }
                     .toSet()
             } else {
-                queueState.tracks.map { it.id }.toSet()
+                emptySet()
             }
         }
     }

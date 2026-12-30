@@ -36,10 +36,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,10 +78,12 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.settings_cat_account
 import com.github.adriianh.melo.resources.settings_cat_appearance
 import com.github.adriianh.melo.resources.settings_cat_general
+import com.github.adriianh.melo.resources.settings_cat_gestures
 import com.github.adriianh.melo.resources.settings_cat_integrations
 import com.github.adriianh.melo.resources.settings_cat_library
 import com.github.adriianh.melo.resources.settings_cat_now_playing
 import com.github.adriianh.melo.resources.settings_cat_playback
+import com.github.adriianh.melo.resources.settings_cat_shortcuts
 import com.github.adriianh.melo.resources.settings_cat_updates
 import com.github.adriianh.melo.resources.settings_data_saver_title
 import com.github.adriianh.melo.resources.settings_group_account
@@ -91,14 +95,21 @@ import com.github.adriianh.melo.resources.settings_summary_cache
 import com.github.adriianh.melo.resources.settings_summary_discord_active
 import com.github.adriianh.melo.resources.settings_summary_discord_disabled
 import com.github.adriianh.melo.resources.settings_summary_dynamic_color
+import com.github.adriianh.melo.resources.settings_summary_gestures_disabled
+import com.github.adriianh.melo.resources.settings_summary_gestures_enabled
 import com.github.adriianh.melo.resources.settings_summary_offline_suffix
 import com.github.adriianh.melo.resources.settings_summary_quality
 import com.github.adriianh.melo.resources.settings_summary_queue_continuous
 import com.github.adriianh.melo.resources.settings_summary_queue_fixed
+import com.github.adriianh.melo.resources.settings_summary_shortcuts_custom
+import com.github.adriianh.melo.resources.settings_summary_shortcuts_default
 import com.github.adriianh.melo.resources.settings_summary_update_available
 import com.github.adriianh.melo.resources.settings_summary_update_channel
 import com.github.adriianh.melo.resources.settings_summary_update_downloading
 import com.github.adriianh.melo.resources.settings_summary_update_ready
+import com.github.adriianh.melo.shortcuts.LocalKeyboardNavigationController
+import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.ui.i18n.uiLabel
 import com.github.adriianh.melo.ui.i18n.uiTitle
 import com.github.adriianh.melo.util.MeloColors
@@ -124,6 +135,8 @@ internal enum class SettingsCategory(
     NOW_PLAYING(Res.string.settings_cat_now_playing, Icons.Default.MusicNote, SettingsCategoryGroup.EXPERIENCE),
     PLAYBACK(Res.string.settings_cat_playback, Icons.Default.Headphones, SettingsCategoryGroup.EXPERIENCE),
     LIBRARY(Res.string.settings_cat_library, Icons.Default.Download, SettingsCategoryGroup.EXPERIENCE),
+    SHORTCUTS(Res.string.settings_cat_shortcuts, Icons.Default.Keyboard, SettingsCategoryGroup.EXPERIENCE),
+    GESTURES(Res.string.settings_cat_gestures, Icons.Default.TouchApp, SettingsCategoryGroup.EXPERIENCE),
     ACCOUNT(Res.string.settings_cat_account, Icons.Default.Person, SettingsCategoryGroup.ACCOUNT),
     INTEGRATIONS(Res.string.settings_cat_integrations, Icons.Default.Share, SettingsCategoryGroup.ACCOUNT),
     GENERAL(Res.string.settings_cat_general, Icons.Default.Tune, SettingsCategoryGroup.APP),
@@ -131,11 +144,18 @@ internal enum class SettingsCategory(
     ;
 
     companion object {
-        fun visibleFor(platformType: PlatformType): List<SettingsCategory> =
-            if (platformType == PlatformType.IOS) {
-                entries.filterNot { it == INTEGRATIONS }
-            } else {
-                entries
+        fun visibleFor(
+            platformType: PlatformType,
+            isCompact: Boolean = false,
+            hasPhysicalKeyboard: Boolean = platformType == PlatformType.DESKTOP,
+        ): List<SettingsCategory> =
+            entries.filter { category ->
+                when (category) {
+                    INTEGRATIONS -> platformType != PlatformType.IOS
+                    SHORTCUTS -> platformType != PlatformType.IOS && (!isCompact || hasPhysicalKeyboard)
+                    GESTURES -> platformType != PlatformType.DESKTOP || isCompact
+                    else -> true
+                }
             }
 
         fun grouped(categories: List<SettingsCategory>): List<Pair<SettingsCategoryGroup, List<SettingsCategory>>> =
@@ -157,6 +177,8 @@ internal fun SettingsCategory.summary(
         SettingsCategory.NOW_PLAYING -> nowPlayingSummary(settings)
         SettingsCategory.PLAYBACK -> playbackSummary(settings)
         SettingsCategory.LIBRARY -> librarySummary(settings)
+        SettingsCategory.SHORTCUTS -> shortcutsSummary(settings)
+        SettingsCategory.GESTURES -> gesturesSummary(settings)
         SettingsCategory.ACCOUNT ->
             stringResource(
                 if (isLoggedIn) {
@@ -179,6 +201,28 @@ internal fun SettingsCategory.summary(
 
         SettingsCategory.UPDATES -> updatesSummary(settings, updateState)
     }
+
+@Composable
+private fun shortcutsSummary(settings: Settings): String {
+    val customCount = settings.keybinds?.overrides?.size ?: 0
+    return if (customCount > 0) {
+        stringResource(Res.string.settings_summary_shortcuts_custom, customCount)
+    } else {
+        stringResource(Res.string.settings_summary_shortcuts_default)
+    }
+}
+
+@Composable
+private fun gesturesSummary(settings: Settings): String {
+    val enabled = settings.mobileGestures?.enabled != false
+    return stringResource(
+        if (enabled) {
+            Res.string.settings_summary_gestures_enabled
+        } else {
+            Res.string.settings_summary_gestures_disabled
+        },
+    )
+}
 
 @Composable
 private fun appearanceSummary(settings: Settings): String {
@@ -351,6 +395,7 @@ private fun SettingsCategoryListRow(
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
                 .clip(shape)
+                .meloFocusRing(shape)
                 .clickable(role = Role.Button, onClick = onClick),
     ) {
         Row(
@@ -442,6 +487,9 @@ internal fun SettingsSidebar(
     val showCaptions = grouped.size > 1
     val isSearching = searchQuery.isNotBlank()
     val focusRequesters = remember(categories) { categories.associateWith { FocusRequester() } }
+    val searchFocusRequester = remember { FocusRequester() }
+    val keyboardNav = LocalKeyboardNavigationController.current
+    RegisterSearchFocusTarget(focusRequester = searchFocusRequester, isModal = true)
 
     Column(
         modifier =
@@ -459,6 +507,7 @@ internal fun SettingsSidebar(
             SettingsSearchField(
                 query = searchQuery,
                 onQueryChange = onSearchQueryChange,
+                focusRequester = searchFocusRequester,
                 onClearOrEscape = onEscapeClose,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -472,13 +521,16 @@ internal fun SettingsSidebar(
                     .padding(horizontal = 12.dp)
                     .selectableGroup()
                     .onPreviewKeyEvent { event ->
-                        handleSidebarKeyNavigation(
-                            event = event,
-                            categories = categories,
-                            selectedCategory = selectedCategory,
-                            focusRequesters = focusRequesters,
-                            onSelectCategory = onSelectCategory,
-                        )
+                        val handled =
+                            handleSidebarKeyNavigation(
+                                event = event,
+                                categories = categories,
+                                selectedCategory = selectedCategory,
+                                focusRequesters = focusRequesters,
+                                onSelectCategory = onSelectCategory,
+                            )
+                        if (handled) keyboardNav.activate()
+                        handled
                     }.verticalScroll(
                         state = scrollState,
                         enabled = scrollState.maxValue > 0,

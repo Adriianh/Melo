@@ -22,6 +22,7 @@ data class NavigationDestination(
     val subtitle: String? = null,
     val keywords: List<String> = emptyList(),
     val icon: ImageVector,
+    val actionId: String? = null,
     val onOpen: () -> Unit,
 )
 
@@ -96,6 +97,7 @@ class NavigationPaletteProvider(
             icon = PaletteIcon.Vector(icon),
             defaultAction = onOpen,
             score = score,
+            actionId = actionId,
         )
 
     private fun NavigationPlaylistItem.toPaletteResult(score: Float): PaletteResult =

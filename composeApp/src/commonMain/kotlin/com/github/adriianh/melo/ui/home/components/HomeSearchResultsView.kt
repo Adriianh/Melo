@@ -129,6 +129,7 @@ fun HomeSearchResultsView(
                             ),
                         leadingAction = MeloSwipeActions.like(isLiked),
                         enabled = !isSelectionMode,
+                        track = track,
                     ) {
                         TrackRow(
                             track = track,

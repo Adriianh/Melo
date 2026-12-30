@@ -14,7 +14,19 @@ import com.github.adriianh.core.domain.model.update.ReleaseAsset
 import com.github.adriianh.core.domain.model.update.UpdateChannel
 import com.github.adriianh.core.domain.model.update.UpdateState
 import com.github.adriianh.core.domain.player.AudioOutputDevice
+import com.github.adriianh.core.domain.shortcuts.ActionRegistry
+import com.github.adriianh.core.domain.shortcuts.KeymapResolver
 import com.github.adriianh.core.util.MeloVersion
+import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.gestures_screen_subtitle
+import com.github.adriianh.melo.resources.gestures_screen_title
+import com.github.adriianh.melo.resources.settings_cat_gestures
+import com.github.adriianh.melo.resources.settings_cat_shortcuts
+import com.github.adriianh.melo.resources.shortcuts_screen_subtitle
+import com.github.adriianh.melo.resources.shortcuts_screen_title
+import com.github.adriianh.melo.shortcuts.ActionStrings
+import com.github.adriianh.melo.shortcuts.KeyLabelFormatter
+import com.github.adriianh.melo.shortcuts.rememberKeyLabels
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.settings.entries.addAccountEntries
 import com.github.adriianh.melo.ui.settings.entries.addAppearanceEntries
@@ -25,6 +37,10 @@ import com.github.adriianh.melo.ui.settings.entries.addNowPlayingEntries
 import com.github.adriianh.melo.ui.settings.entries.addPlaybackEntries
 import com.github.adriianh.melo.ui.settings.entries.addUpdateEntries
 import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.isMacOsPlatform
+import com.github.adriianh.melo.util.rememberHasPhysicalKeyboard
+import com.github.adriianh.melo.util.rememberMeloWindowSizeClass
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun rememberSettingEntries(
@@ -75,6 +91,7 @@ internal fun rememberSettingEntries(
             actions = actions,
             initialManualFolderExpanded = initialManualFolderExpanded,
         )
+        addShortcutAndGestureEntries(platformType = platformType, settings = settings)
         addAccountEntries(
             settings = settings,
             isLoggedIn = isLoggedIn,
@@ -107,6 +124,102 @@ internal fun rememberSettingEntries(
             onInstallUpdate = onInstallUpdate,
         )
     }
+
+@Composable
+private fun MutableList<SettingEntry>.addShortcutAndGestureEntries(
+    platformType: PlatformType,
+    settings: Settings,
+) {
+    val sizeClass = rememberMeloWindowSizeClass()
+    val hasPhysicalKeyboard = rememberHasPhysicalKeyboard()
+    val shortcutsVisible = platformType != PlatformType.IOS && (!sizeClass.isCompact || hasPhysicalKeyboard)
+    val gesturesVisible = platformType != PlatformType.DESKTOP || sizeClass.isCompact
+    val shortcutsCatTitle = stringResource(Res.string.settings_cat_shortcuts)
+    val gesturesCatTitle = stringResource(Res.string.settings_cat_gestures)
+
+    add(
+        SettingEntry(
+            id = "shortcuts_custom_keybinds",
+            category = SettingsCategory.SHORTCUTS,
+            section = shortcutsCatTitle,
+            categoryTitle = shortcutsCatTitle,
+            title = stringResource(Res.string.shortcuts_screen_title),
+            description = stringResource(Res.string.shortcuts_screen_subtitle),
+            keywords = listOf("shortcuts", "keybinds", "keyboard", "atajos", "teclado", "hotkeys", "ctrl", "cmd"),
+            searchDisplay = SettingSearchDisplay.LINK,
+            visible = shortcutsVisible,
+            content = {},
+        ),
+    )
+
+    if (shortcutsVisible) {
+        addShortcutActionSearchEntries(
+            platformType = platformType,
+            settings = settings,
+            shortcutsCatTitle = shortcutsCatTitle,
+        )
+    }
+
+    add(
+        SettingEntry(
+            id = "mobile_touch_gestures",
+            category = SettingsCategory.GESTURES,
+            section = gesturesCatTitle,
+            categoryTitle = gesturesCatTitle,
+            title = stringResource(Res.string.gestures_screen_title),
+            description = stringResource(Res.string.gestures_screen_subtitle),
+            keywords = listOf("gestures", "swipe", "touch", "double tap", "gestos", "deslizar", "tactil"),
+            searchDisplay = SettingSearchDisplay.LINK,
+            visible = gesturesVisible,
+            content = {},
+        ),
+    )
+}
+
+@Composable
+private fun MutableList<SettingEntry>.addShortcutActionSearchEntries(
+    platformType: PlatformType,
+    settings: Settings,
+    shortcutsCatTitle: String,
+) {
+    val isMacOs = isMacOsPlatform()
+    val keyLabels = rememberKeyLabels()
+    val resolvedKeymap = KeymapResolver.resolveAll(settings.keybinds)
+
+    ActionRegistry.actions
+        .filter { !it.gestureOnly && (platformType == PlatformType.DESKTOP || !it.desktopOnly) }
+        .forEach { action ->
+            val res = ActionStrings.resourcesFor(action.id)
+            val title = stringResource(res.title)
+            val desc = stringResource(res.description)
+            val catLabel = stringResource(ActionStrings.categoryTitle(action.category))
+            val bindings = resolvedKeymap[action.id].orEmpty()
+            val formattedKeys =
+                bindings.joinToString(" · ") { binding ->
+                    KeyLabelFormatter.compactShortcutLabel(binding, isMacOs = isMacOs, labels = keyLabels)
+                }
+            val keyKeywords =
+                bindings.flatMap { binding ->
+                    KeyLabelFormatter.searchableText(binding, isMacOs = isMacOs, labels = keyLabels).split(' ')
+                }
+            val fullDescription = if (formattedKeys.isNotBlank()) "$desc · $formattedKeys" else desc
+
+            add(
+                SettingEntry(
+                    id = "shortcut:${action.id}",
+                    category = SettingsCategory.SHORTCUTS,
+                    section = catLabel,
+                    categoryTitle = shortcutsCatTitle,
+                    title = title,
+                    description = fullDescription,
+                    keywords = listOf(action.id, catLabel, "atajo", "shortcut", "teclado") + keyKeywords,
+                    searchDisplay = SettingSearchDisplay.LINK,
+                    visible = true,
+                    content = {},
+                ),
+            )
+        }
+}
 
 @Composable
 internal fun rememberUpdateSettingEntries(

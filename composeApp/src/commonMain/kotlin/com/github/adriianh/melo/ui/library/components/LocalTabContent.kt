@@ -322,6 +322,7 @@ fun LocalTabContent(
                         ),
                     leadingAction = MeloSwipeActions.like(isLiked(track)),
                     cornerRadius = 12,
+                    track = track,
                 ) {
                     LocalTrackRow(
                         track = track,

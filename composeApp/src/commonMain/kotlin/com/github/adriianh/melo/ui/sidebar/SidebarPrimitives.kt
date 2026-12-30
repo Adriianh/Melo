@@ -21,12 +21,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,13 +41,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.SurfaceStyle
+import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.nav_settings
 import com.github.adriianh.melo.resources.nav_settings_update_available
+import com.github.adriianh.melo.ui.components.MeloShortcutTooltip
 import com.github.adriianh.melo.ui.settings.LocalHasAvailableUpdate
 import com.github.adriianh.melo.ui.settings.SettingsEntryUpdateBadge
 import com.github.adriianh.melo.util.LocalMeloColors
-import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
 
 internal val SidebarFocusRingWidth = 2.dp
@@ -290,19 +286,15 @@ internal fun Modifier.sidebarFocusRing(
 internal fun SidebarTooltip(
     text: String,
     anchor: TooltipAnchorPosition = TooltipAnchorPosition.End,
+    actionId: String? = null,
     content: @Composable () -> Unit,
 ) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(anchor),
-        tooltip = {
-            PlainTooltip {
-                Text(text = text, style = MeloType.labelSmall)
-            }
-        },
-        state = rememberTooltipState(),
-    ) {
-        content()
-    }
+    MeloShortcutTooltip(
+        label = text,
+        actionId = actionId,
+        anchor = anchor,
+        content = content,
+    )
 }
 
 @Composable
@@ -322,7 +314,11 @@ internal fun SidebarSettingsButton(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    SidebarTooltip(text = settingsDescription, anchor = tooltipAnchor) {
+    SidebarTooltip(
+        text = settingsDescription,
+        anchor = tooltipAnchor,
+        actionId = ActionIds.WINDOW_SETTINGS,
+    ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier =

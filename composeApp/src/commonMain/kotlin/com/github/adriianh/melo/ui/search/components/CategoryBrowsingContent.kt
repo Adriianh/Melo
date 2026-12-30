@@ -124,6 +124,7 @@ fun CategoryBrowsingContent(
                                         },
                                     leadingAction = MeloSwipeActions.like(isLiked(item.track)),
                                     enabled = !isSelectionMode,
+                                    track = item.track,
                                 ) {
                                     TrackRow(
                                         track = item.track,

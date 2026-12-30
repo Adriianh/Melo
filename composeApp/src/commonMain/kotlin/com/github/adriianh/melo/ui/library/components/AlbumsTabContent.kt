@@ -45,6 +45,8 @@ import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_available_offline
 import com.github.adriianh.melo.resources.library_albums_empty
+import com.github.adriianh.melo.shortcuts.SwipeCollectionTarget
+import com.github.adriianh.melo.ui.components.controls.MeloCollectionSwipeableItem
 import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
 import com.github.adriianh.melo.ui.library.LibraryViewMode
@@ -213,108 +215,114 @@ fun AlbumsTabContent(
                 val toggleAlbum = { batchSelection?.toggle(albumRef) ?: Unit }
 
                 val rowShape = RoundedCornerShape(12.dp)
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(rowShape)
-                            .alpha(if (isAvailable) 1f else 0.45f)
-                            .background(if (isSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
-                            .border(
-                                MeloColors.surfaceBorderWidth,
-                                if (isSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
-                                rowShape,
-                            ).combinedClickable(
-                                enabled = isAvailable,
-                                onClick = {
-                                    if (isBatchMode) {
-                                        batchSelection.toggle(albumRef)
-                                    } else {
-                                        onAlbumClick(album.id)
-                                    }
-                                },
-                                onLongClick = if (isDesktop) toggleAlbum else null,
-                            ).desktopCollectionDragSource(
-                                ref = albumRef,
-                                artworkUrl = album.artworkUrl,
-                                subtitle = album.author,
-                                enabled = isAvailable,
-                                onLongPressActivate = toggleAlbum,
-                            ).padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                MeloCollectionSwipeableItem(
+                    target = SwipeCollectionTarget.Album(album),
+                    enabled = isAvailable && !isBatchMode,
+                    cornerRadius = 12,
                 ) {
-                    Box(modifier = Modifier.size(56.dp)) {
-                        PlatformAsyncImage(
-                            url = album.artworkUrl,
-                            contentDescription = album.title,
-                            modifier =
-                                Modifier
-                                    .size(56.dp)
-                                    .clip(RoundedCornerShape(10.dp)),
-                            size = 56.dp,
-                            shape = RoundedCornerShape(10.dp),
-                        )
-                        if (hasDownloaded) {
-                            Box(
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(rowShape)
+                                .alpha(if (isAvailable) 1f else 0.45f)
+                                .background(if (isSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
+                                .border(
+                                    MeloColors.surfaceBorderWidth,
+                                    if (isSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
+                                    rowShape,
+                                ).combinedClickable(
+                                    enabled = isAvailable,
+                                    onClick = {
+                                        if (isBatchMode) {
+                                            batchSelection.toggle(albumRef)
+                                        } else {
+                                            onAlbumClick(album.id)
+                                        }
+                                    },
+                                    onLongClick = if (isDesktop) toggleAlbum else null,
+                                ).desktopCollectionDragSource(
+                                    ref = albumRef,
+                                    artworkUrl = album.artworkUrl,
+                                    subtitle = album.author,
+                                    enabled = isAvailable,
+                                    onLongPressActivate = toggleAlbum,
+                                ).padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(modifier = Modifier.size(56.dp)) {
+                            PlatformAsyncImage(
+                                url = album.artworkUrl,
+                                contentDescription = album.title,
                                 modifier =
                                     Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(3.dp)
-                                        .background(
-                                            MeloColors.surface0.copy(alpha = 0.85f),
-                                            shape = RoundedCornerShape(4.dp),
-                                        ).padding(2.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DownloadDone,
-                                    contentDescription = stringResource(Res.string.a11y_available_offline),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(12.dp),
-                                )
-                            }
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = album.title,
-                            style = MeloType.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MeloColors.textPrimary,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        val albumSubtitle =
-                            buildString {
-                                append(album.author)
-                                if (!album.year.isNullOrBlank()) {
-                                    append(" • ")
-                                    append(album.year)
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(10.dp)),
+                                size = 56.dp,
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            if (hasDownloaded) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(3.dp)
+                                            .background(
+                                                MeloColors.surface0.copy(alpha = 0.85f),
+                                                shape = RoundedCornerShape(4.dp),
+                                            ).padding(2.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DownloadDone,
+                                        contentDescription = stringResource(Res.string.a11y_available_offline),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp),
+                                    )
                                 }
                             }
-                        Text(
-                            text = albumSubtitle,
-                            style = MeloType.labelSmall,
-                            color = MeloColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val desc = album.description
-                        if (!desc.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = desc,
+                                text = album.title,
+                                style = MeloType.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MeloColors.textPrimary,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            val albumSubtitle =
+                                buildString {
+                                    append(album.author)
+                                    if (!album.year.isNullOrBlank()) {
+                                        append(" • ")
+                                        append(album.year)
+                                    }
+                                }
+                            Text(
+                                text = albumSubtitle,
                                 style = MeloType.labelSmall,
-                                color = MeloColors.textMuted,
+                                color = MeloColors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            val desc = album.description
+                            if (!desc.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = desc,
+                                    style = MeloType.labelSmall,
+                                    color = MeloColors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
-                    }
-                    if (isBatchMode) {
-                        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                            BatchSelectionIndicator(isSelected = isSelected)
+                        if (isBatchMode) {
+                            Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                                BatchSelectionIndicator(isSelected = isSelected)
+                            }
                         }
                     }
                 }

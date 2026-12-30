@@ -76,6 +76,7 @@ import com.github.adriianh.melo.resources.rankings_search_empty
 import com.github.adriianh.melo.resources.rankings_search_results_count
 import com.github.adriianh.melo.resources.rankings_title
 import com.github.adriianh.melo.resources.share_action_share
+import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
 import com.github.adriianh.melo.ui.share.LocalOnOpenShare
 import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.CompactPeriodMenuChip
@@ -537,6 +538,16 @@ private fun RankingsToolbarRow(
     val showExpandedCompactSearch = isCompact && (isSearchExpanded || isSearchActive)
     val focusRequester = remember { FocusRequester() }
 
+    RegisterSearchFocusTarget(
+        focusRequester = focusRequester,
+        needsExpandBeforeFocus = isCompact && !showExpandedCompactSearch,
+        onPrepareFocus = {
+            if (isCompact && !showExpandedCompactSearch) {
+                onSearchExpandedChange(true)
+            }
+        },
+    )
+
     LaunchedEffect(showExpandedCompactSearch) {
         if (showExpandedCompactSearch) {
             runCatching { focusRequester.requestFocus() }
@@ -611,6 +622,7 @@ private fun RankingsToolbarRow(
             query = searchQuery,
             placeholder = placeholder,
             onQueryChange = onSearchQueryChange,
+            focusRequester = focusRequester,
             onCollapse = { onSearchExpandedChange(false) },
         )
     } else {
@@ -623,6 +635,7 @@ private fun RankingsToolbarRow(
                 query = searchQuery,
                 placeholder = placeholder,
                 onQueryChange = onSearchQueryChange,
+                focusRequester = focusRequester,
                 modifier = Modifier.weight(1f),
             )
             RankingSortToggle(

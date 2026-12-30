@@ -9,7 +9,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -42,6 +45,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,12 +61,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -77,7 +84,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccentSource
+import com.github.adriianh.core.domain.model.shortcuts.MobileGestureResolver
+import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
 import com.github.adriianh.core.domain.player.RepeatMode
+import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_expand_fullscreen
 import com.github.adriianh.melo.resources.a11y_favorite
@@ -93,7 +103,11 @@ import com.github.adriianh.melo.resources.a11y_playback_progress_of
 import com.github.adriianh.melo.resources.a11y_previous
 import com.github.adriianh.melo.resources.a11y_repeat
 import com.github.adriianh.melo.resources.a11y_shuffle
+import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
+import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
 import com.github.adriianh.melo.theme.LocalAppearanceState
+import com.github.adriianh.melo.ui.components.MeloShortcutTooltip
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.ui.player.PanelSection
 import com.github.adriianh.melo.ui.player.PlayerViewModel
 import com.github.adriianh.melo.ui.player.components.DesktopAudioPopoverButton
@@ -118,6 +132,7 @@ private const val DESKTOP_BAR_ANIM_MS = 200
 @Suppress("LongMethod", "LongParameterList")
 @Composable
 internal fun DesktopPlayerBar(
+    modifier: Modifier = Modifier,
     isDockedPaneVisible: Boolean = false,
     activeDockedSection: PanelSection = PanelSection.QUEUE,
     glowFactor: Float = 1.0f,
@@ -125,7 +140,6 @@ internal fun DesktopPlayerBar(
     onToggleLyrics: () -> Unit = {},
     onToggleQueue: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
     val state by viewModel.stableUiState.collectAsState()
@@ -289,6 +303,7 @@ private fun DesktopFavoriteIconButton(
             icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             contentDescription = stringResource(Res.string.a11y_favorite),
             tint = if (isFavorite) activeAccent else MeloColors.textSecondary,
+            actionId = ActionIds.PLAYER_TOGGLE_FAVORITE,
             buttonSize = buttonSize,
             iconSize = iconSize,
             isActive = isFavorite,
@@ -321,6 +336,7 @@ private fun DesktopPlayerTransportControls(
                 icon = Icons.Default.Shuffle,
                 contentDescription = stringResource(Res.string.a11y_shuffle),
                 tint = if (state.shuffleEnabled) activeAccent else MeloColors.textSecondary,
+                actionId = ActionIds.PLAYER_SHUFFLE,
                 buttonSize = 32.dp,
                 iconSize = 18.dp,
                 isActive = state.shuffleEnabled,
@@ -338,6 +354,7 @@ private fun DesktopPlayerTransportControls(
                 icon = Icons.Default.SkipPrevious,
                 contentDescription = stringResource(Res.string.a11y_previous),
                 tint = if (state.hasPrevious) MeloColors.textPrimary else MeloColors.textMuted.copy(alpha = 0.4f),
+                actionId = ActionIds.PLAYER_PREVIOUS,
                 buttonSize = 34.dp,
                 iconSize = 22.dp,
                 enabled = state.hasPrevious,
@@ -353,6 +370,7 @@ private fun DesktopPlayerTransportControls(
                 icon = Icons.Default.SkipNext,
                 contentDescription = stringResource(Res.string.a11y_next),
                 tint = if (state.hasNext) MeloColors.textPrimary else MeloColors.textMuted.copy(alpha = 0.4f),
+                actionId = ActionIds.PLAYER_NEXT,
                 buttonSize = 34.dp,
                 iconSize = 22.dp,
                 enabled = state.hasNext,
@@ -369,6 +387,7 @@ private fun DesktopPlayerTransportControls(
                 icon = if (state.repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                 contentDescription = stringResource(Res.string.a11y_repeat),
                 tint = if (repeatActive) activeAccent else MeloColors.textSecondary,
+                actionId = ActionIds.PLAYER_REPEAT,
                 buttonSize = 32.dp,
                 iconSize = 18.dp,
                 isActive = repeatActive,
@@ -381,6 +400,7 @@ private fun DesktopPlayerTransportControls(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DesktopTransportPlayPauseButton(
     isPlaying: Boolean,
@@ -389,25 +409,30 @@ private fun DesktopTransportPlayPauseButton(
     onClick: () -> Unit,
 ) {
     val contentTint = if (ColorUtils.contrastRatio(Color.White, activeAccent) >= 3f) Color.White else Color.Black
-    FilledIconButton(
-        onClick = onClick,
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = activeAccent),
-        modifier = Modifier.size(38.dp),
+    val playPauseLabel = stringResource(if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play)
+    MeloShortcutTooltip(
+        label = playPauseLabel,
+        actionId = ActionIds.PLAYER_PLAY_PAUSE,
     ) {
-        if (isBuffering) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = contentTint,
-                strokeWidth = 2.dp,
-            )
-        } else {
-            Icon(
-                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription =
-                    stringResource(if (isPlaying) Res.string.a11y_pause else Res.string.a11y_play),
-                tint = contentTint,
-                modifier = Modifier.size(22.dp),
-            )
+        FilledIconButton(
+            onClick = onClick,
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = activeAccent),
+            modifier = Modifier.size(38.dp).meloFocusRing(CircleShape, color = MeloColors.textPrimary),
+        ) {
+            if (isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = contentTint,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = playPauseLabel,
+                    tint = contentTint,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }
@@ -462,6 +487,7 @@ private fun DesktopPlayerUtilityActions(
                     icon = Icons.Outlined.Mic,
                     contentDescription = stringResource(Res.string.a11y_panel_lyrics),
                     tint = if (isLyricsActive) activeAccent else MeloColors.textSecondary,
+                    actionId = ActionIds.PLAYER_TOGGLE_LYRICS,
                     buttonSize = buttonSize,
                     iconSize = 19.dp,
                     isActive = isLyricsActive,
@@ -473,6 +499,7 @@ private fun DesktopPlayerUtilityActions(
                     icon = Icons.AutoMirrored.Filled.QueueMusic,
                     contentDescription = stringResource(Res.string.a11y_panel_queue),
                     tint = if (isQueueActive) activeAccent else MeloColors.textSecondary,
+                    actionId = ActionIds.QUEUE_TOGGLE,
                     buttonSize = buttonSize,
                     iconSize = 19.dp,
                     isActive = isQueueActive,
@@ -486,6 +513,7 @@ private fun DesktopPlayerUtilityActions(
             icon = Icons.Default.OpenInFull,
             contentDescription = stringResource(Res.string.a11y_expand_fullscreen),
             tint = MeloColors.textSecondary,
+            actionId = ActionIds.PLAYER_OPEN_NOW_PLAYING,
             buttonSize = buttonSize,
             iconSize = 19.dp,
             onClick = onOpenNowPlaying,
@@ -583,6 +611,7 @@ internal fun MobilePlayerBarContent(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 @Composable
 internal fun MobilePlayerRowContent(
@@ -630,6 +659,33 @@ internal fun MobilePlayerRowContent(
             elapsedLabel,
             formatTime(durationMs),
         )
+    val gestureOverrides = LocalMobileGestureOverrides.current
+    val shortcutExecutor = LocalShortcutActionExecutor.current
+    val haptic = LocalHapticFeedback.current
+    val gesturesEnabled = gestureOverrides?.enabled != false
+    val hapticEnabled = gestureOverrides?.hapticFeedback != false
+    val swipeLeftAction =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_LEFT, gestureOverrides)
+    val swipeRightAction =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_RIGHT, gestureOverrides)
+    val swipeUpAction =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_UP, gestureOverrides)
+    val swipeDownAction =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_DOWN, gestureOverrides)
+    val longPressAction =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_LONG_PRESS, gestureOverrides)
+
+    fun dispatchMiniGesture(
+        actionId: String?,
+        isLongPress: Boolean = false,
+    ) {
+        if (actionId == null) return
+        if (hapticEnabled) {
+            val feedback = if (isLongPress) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+            haptic.performHapticFeedback(feedback)
+        }
+        shortcutExecutor(actionId)
+    }
 
     Box(
         modifier =
@@ -655,7 +711,16 @@ internal fun MobilePlayerRowContent(
                                 )
                             }
                         }
-                }.pointerInput(state.hasNext, state.hasPrevious, reduceMotion) {
+                }.pointerInput(
+                    gesturesEnabled,
+                    swipeLeftAction,
+                    swipeRightAction,
+                    swipeUpAction,
+                    swipeDownAction,
+                    hapticEnabled,
+                    reduceMotion,
+                ) {
+                    if (!gesturesEnabled) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val inEdgeZone =
@@ -664,7 +729,7 @@ internal fun MobilePlayerRowContent(
                         var totalX = 0f
                         var totalY = 0f
                         var lockedHorizontal = false
-                        var triggeredSwipeUp = false
+                        var triggeredVertical = false
 
                         drag(down.id) { change ->
                             val delta = change.positionChange()
@@ -672,13 +737,22 @@ internal fun MobilePlayerRowContent(
                             totalY += delta.y
 
                             val verticalDominant = abs(totalY) > abs(totalX)
-                            val canSwipeUp = !triggeredSwipeUp && !lockedHorizontal
-                            val canSwipeHorizontal = !inEdgeZone && !triggeredSwipeUp
+                            val verticalReady = !triggeredVertical && !lockedHorizontal && verticalDominant
+                            val triggerUp =
+                                verticalReady && swipeUpAction != null && totalY < -swipeUpThresholdPx
+                            val triggerDown =
+                                verticalReady && swipeDownAction != null && totalY > swipeUpThresholdPx
+                            val hasHorizontalAction = swipeLeftAction != null || swipeRightAction != null
+                            val canSwipeHorizontal = !inEdgeZone && !triggeredVertical && hasHorizontalAction
 
-                            if (canSwipeUp && verticalDominant && totalY < -swipeUpThresholdPx) {
-                                triggeredSwipeUp = true
+                            if (triggerUp) {
+                                triggeredVertical = true
                                 change.consume()
-                                onOpenNowPlaying()
+                                dispatchMiniGesture(swipeUpAction)
+                            } else if (triggerDown) {
+                                triggeredVertical = true
+                                change.consume()
+                                dispatchMiniGesture(swipeDownAction)
                             } else if (canSwipeHorizontal && !verticalDominant && abs(totalX) > 12f) {
                                 lockedHorizontal = true
                                 change.consume()
@@ -686,17 +760,23 @@ internal fun MobilePlayerRowContent(
                             }
                         }
 
-                        if (lockedHorizontal && !triggeredSwipeUp) {
+                        if (lockedHorizontal && !triggeredVertical) {
                             when {
-                                totalX <= -swipeHorizontalThresholdPx && state.hasNext -> onNext()
-                                totalX >= swipeHorizontalThresholdPx && state.hasPrevious -> onPrevious()
+                                totalX <= -swipeHorizontalThresholdPx -> dispatchMiniGesture(swipeLeftAction)
+                                totalX >= swipeHorizontalThresholdPx -> dispatchMiniGesture(swipeRightAction)
                             }
                         }
                         rawDragOffsetX = 0f
                     }
-                }.clickable(
+                }.combinedClickable(
                     onClickLabel = openPlayerLabel,
                     onClick = onOpenNowPlaying,
+                    onLongClick =
+                        if (gesturesEnabled && longPressAction != null) {
+                            { dispatchMiniGesture(longPressAction, isLongPress = true) }
+                        } else {
+                            null
+                        },
                 ),
     ) {
         Row(
@@ -717,10 +797,12 @@ internal fun MobilePlayerRowContent(
             IconButton(
                 onClick = onTogglePlayPause,
                 modifier =
-                    Modifier.semantics {
-                        liveRegion = LiveRegionMode.Polite
-                        stateDescription = playbackStateAnnouncement
-                    },
+                    Modifier
+                        .meloFocusRing(CircleShape)
+                        .semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            stateDescription = playbackStateAnnouncement
+                        },
             ) {
                 if (state.isBuffering) {
                     CircularProgressIndicator(
@@ -740,7 +822,11 @@ internal fun MobilePlayerRowContent(
                     )
                 }
             }
-            IconButton(onClick = onNext, enabled = state.hasNext) {
+            IconButton(
+                onClick = onNext,
+                enabled = state.hasNext,
+                modifier = Modifier.meloFocusRing(CircleShape),
+            ) {
                 Icon(
                     Icons.Default.SkipNext,
                     contentDescription = nextLabel,
@@ -880,6 +966,8 @@ private fun PlaybackTrackInfo(
                     overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .meloFocusRing(RoundedCornerShape(4.dp))
                             .hoverable(artistInteraction)
                             .clickable(
                                 interactionSource = artistInteraction,

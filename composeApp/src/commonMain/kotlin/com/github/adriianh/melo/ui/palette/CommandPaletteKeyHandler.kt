@@ -18,6 +18,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import com.github.adriianh.core.domain.model.shortcuts.KeyBinding
+import com.github.adriianh.core.domain.shortcuts.ActionIds
+import com.github.adriianh.core.domain.shortcuts.ActionRegistry
 import com.github.adriianh.melo.ui.palette.providers.ACTION_ID_ADD_TO_QUEUE
 import com.github.adriianh.melo.ui.palette.providers.ACTION_ID_PLAY_NEXT
 import com.github.adriianh.melo.util.isCommandPaletteToggleKey
@@ -29,9 +32,10 @@ internal fun handlePaletteKeyEvent(
     itemCount: Int,
     selectedIndex: Int,
     callbacks: PaletteKeyCallbacks,
+    paletteToggleBindings: List<KeyBinding> = ActionRegistry.defaultBindingsFor(ActionIds.NAV_COMMAND_PALETTE),
 ): Boolean =
     when {
-        isCommandPaletteToggleKey(event) -> {
+        isCommandPaletteToggleKey(event, bindings = paletteToggleBindings) -> {
             callbacks.onDismiss()
             true
         }

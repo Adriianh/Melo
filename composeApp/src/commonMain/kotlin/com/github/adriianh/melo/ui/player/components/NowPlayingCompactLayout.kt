@@ -62,6 +62,8 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.player_lyrics_header
 import com.github.adriianh.melo.resources.player_now_playing_from_album
 import com.github.adriianh.melo.resources.player_now_playing_header_label
+import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
+import com.github.adriianh.melo.shortcuts.meloArtworkGestures
 import com.github.adriianh.melo.util.LocalWindowActivity
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -171,7 +173,6 @@ internal fun CompactNowPlayingLayout(
                         positionMs = positionMs,
                         progressFlow = progressFlow,
                         activeAccent = activeAccent,
-                        hasLyrics = hasLyrics,
                         showLiveLyricStrip = showLiveLyricStrip,
                         artworkCornerRadiusDp = artworkCornerRadiusDp,
                         lyricsConfig = lyricsConfig,
@@ -245,7 +246,6 @@ private fun CompactArtworkView(
     positionMs: Long,
     progressFlow: StateFlow<PlayerProgressState>?,
     activeAccent: Color,
-    hasLyrics: Boolean,
     showLiveLyricStrip: Boolean,
     artworkCornerRadiusDp: Int,
     lyricsConfig: NowPlayingLyricsConfig,
@@ -279,6 +279,7 @@ private fun CompactArtworkView(
     ) {
         val reservedTextHeight = if (showLiveLyricStrip) 196.dp else 100.dp
         val artworkSide = minOf(maxWidth - 16.dp, maxHeight - reservedTextHeight).coerceAtLeast(160.dp)
+        val shortcutExecutor = LocalShortcutActionExecutor.current
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -290,8 +291,14 @@ private fun CompactArtworkView(
                 isBuffering = state.isBuffering,
                 activeAccent = activeAccent,
                 cornerRadius = artworkCornerRadiusDp.dp,
-                onClick = if (hasLyrics) actions.onToggleLyrics else null,
-                modifier = Modifier.size(artworkSide),
+                onClick = null,
+                modifier =
+                    Modifier
+                        .size(artworkSide)
+                        .meloArtworkGestures(
+                            enabled = true,
+                            onAction = { actionId -> shortcutExecutor(actionId) },
+                        ),
             )
 
             Spacer(modifier = Modifier.height(20.dp))

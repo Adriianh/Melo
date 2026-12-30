@@ -4,14 +4,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -167,6 +170,7 @@ fun main() {
 
         var paletteToggleTick by remember { mutableIntStateOf(0) }
         var sidebarToggleTick by remember { mutableIntStateOf(0) }
+        val keyEventHandlerRef = remember { mutableStateOf<((KeyEvent) -> Boolean)?>(null) }
         val desktopIcon =
             remember {
                 loadDesktopAppIcon()?.also { (image, _) -> applyDesktopTaskbarIcon(image) }
@@ -179,7 +183,9 @@ fun main() {
             icon = desktopIcon?.second,
             undecorated = true,
             onPreviewKeyEvent = { event ->
+                val handler = keyEventHandlerRef.value
                 when {
+                    handler != null -> handler(event)
                     isCommandPaletteToggleKey(event) -> {
                         paletteToggleTick++
                         true
@@ -229,6 +235,15 @@ fun main() {
                     },
                     paletteToggleTick = paletteToggleTick,
                     sidebarToggleTick = sidebarToggleTick,
+                    onRegisterWindowKeyHandler = { handler -> keyEventHandlerRef.value = handler },
+                    onToggleFullscreen = {
+                        windowState.placement =
+                            if (windowState.placement == WindowPlacement.Fullscreen) {
+                                WindowPlacement.Floating
+                            } else {
+                                WindowPlacement.Fullscreen
+                            }
+                    },
                 )
             }
         }

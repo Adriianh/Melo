@@ -82,6 +82,7 @@ fun LikedSongsTabContent(
                         },
                     leadingAction = MeloSwipeActions.like(isLiked = true),
                     enabled = !isSelectionMode,
+                    track = track,
                 ) {
                     TrackRow(
                         track = track,

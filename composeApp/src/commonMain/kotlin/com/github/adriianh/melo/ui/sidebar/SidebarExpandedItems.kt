@@ -47,18 +47,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_melo_logo
 import com.github.adriianh.melo.resources.ic_melo_mark
+import com.github.adriianh.melo.resources.shortcut_action_window_toggle_sidebar_title
 import com.github.adriianh.melo.resources.sidebar_collapse_tooltip
 import com.github.adriianh.melo.resources.sidebar_search
 import com.github.adriianh.melo.resources.sidebar_search_tooltip
 import com.github.adriianh.melo.resources.sidebar_state_expanded
+import com.github.adriianh.melo.shortcuts.KeyLabelFormatter
+import com.github.adriianh.melo.shortcuts.LocalKeymap
+import com.github.adriianh.melo.shortcuts.rememberKeyLabels
 import com.github.adriianh.melo.util.LocalMeloColors
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
-import com.github.adriianh.melo.util.commandPaletteShortcutLabel
-import com.github.adriianh.melo.util.sidebarToggleShortcutLabel
+import com.github.adriianh.melo.util.isMacOsPlatform
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -69,8 +73,19 @@ internal fun SidebarExpandedHeader(
     compactVertical: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val shortcut = remember { sidebarToggleShortcutLabel() }
-    val collapseTooltip = stringResource(Res.string.sidebar_collapse_tooltip, shortcut)
+    val keymap = LocalKeymap.current
+    val isMacOs = remember { isMacOsPlatform() }
+    val keyLabels = rememberKeyLabels()
+    val shortcut =
+        keymap[ActionIds.WINDOW_TOGGLE_SIDEBAR]
+            ?.firstOrNull()
+            ?.let { KeyLabelFormatter.compactShortcutLabel(it, isMacOs, keyLabels) }
+    val collapseTooltip =
+        if (shortcut != null) {
+            stringResource(Res.string.sidebar_collapse_tooltip, shortcut)
+        } else {
+            stringResource(Res.string.shortcut_action_window_toggle_sidebar_title)
+        }
     val expandedStateText = stringResource(Res.string.sidebar_state_expanded)
     val toggleInteraction = remember { MutableInteractionSource() }
     val isToggleHovered by toggleInteraction.collectIsHoveredAsState()
@@ -154,9 +169,20 @@ internal fun SidebarSearchButton(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val meloColors = LocalMeloColors.current
-    val shortcut = remember { commandPaletteShortcutLabel().replace("+", " ") }
+    val keymap = LocalKeymap.current
+    val isMacOs = remember { isMacOsPlatform() }
+    val keyLabels = rememberKeyLabels()
+    val shortcut =
+        keymap[ActionIds.NAV_COMMAND_PALETTE]
+            ?.firstOrNull()
+            ?.let { KeyLabelFormatter.keyCapTokens(it, isMacOs, keyLabels).joinToString(" ") }
     val searchLabel = stringResource(Res.string.sidebar_search)
-    val tooltipText = stringResource(Res.string.sidebar_search_tooltip, shortcut)
+    val tooltipText =
+        if (shortcut != null) {
+            stringResource(Res.string.sidebar_search_tooltip, shortcut)
+        } else {
+            searchLabel
+        }
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -214,19 +240,21 @@ internal fun SidebarSearchButton(
             )
         }
 
-        Box(
-            modifier =
-                Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(meloColors.textPrimary.copy(alpha = 0.08f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-        ) {
-            Text(
-                text = shortcut,
-                style = MeloType.labelSmall.copy(fontSize = 11.sp),
-                color = meloColors.textMuted,
-                maxLines = 1,
-            )
+        if (shortcut != null) {
+            Box(
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(meloColors.textPrimary.copy(alpha = 0.08f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = shortcut,
+                    style = MeloType.labelSmall.copy(fontSize = 11.sp),
+                    color = meloColors.textMuted,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

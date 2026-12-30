@@ -382,6 +382,7 @@ fun NowPlayingQueueSection(
                                 MeloSwipeActions.queue() to { onSwipeSuggestionItem(track) },
                             ),
                         leadingAction = MeloSwipeActions.like(isLiked(track)),
+                        track = track,
                     ) {
                         Box {
                             SuggestionTrackCard(

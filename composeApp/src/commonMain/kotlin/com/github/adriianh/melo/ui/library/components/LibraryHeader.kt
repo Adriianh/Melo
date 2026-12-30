@@ -60,6 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +80,8 @@ import com.github.adriianh.melo.resources.library_header_default_title
 import com.github.adriianh.melo.resources.library_header_search_placeholder
 import com.github.adriianh.melo.resources.nav_settings
 import com.github.adriianh.melo.resources.nav_settings_update_available
+import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.library.LibraryCategory
 import com.github.adriianh.melo.ui.library.LibrarySortOrder
 import com.github.adriianh.melo.ui.library.LibraryTab
@@ -111,6 +115,17 @@ fun LibraryHeader(
 ) {
     val activeCategory = LibraryCategory.fromTab(selectedTab)
     var showSortMenu by remember { mutableStateOf(false) }
+
+    val searchFocusRequester = remember { FocusRequester() }
+    RegisterSearchFocusTarget(
+        focusRequester = searchFocusRequester,
+        needsExpandBeforeFocus = !isSearchActive,
+        onPrepareFocus = {
+            if (!isSearchActive) {
+                onToggleSearch(true)
+            }
+        },
+    )
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -334,7 +349,9 @@ fun LibraryHeader(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
+                        .height(52.dp)
+                        .focusRequester(searchFocusRequester)
+                        .trackTextInputFocus(),
             )
         }
 

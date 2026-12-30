@@ -62,6 +62,7 @@ fun LazyListScope.detailTrackItems(
                     ),
                 leadingAction = MeloSwipeActions.like(liked),
                 enabled = !isSelectionMode && isTrackEnabled,
+                track = song,
             ) {
                 val rowBg =
                     when {

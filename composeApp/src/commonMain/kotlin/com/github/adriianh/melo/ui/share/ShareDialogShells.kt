@@ -54,6 +54,7 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.share_a11y_close
 import com.github.adriianh.melo.resources.share_dialog_title_default
 import com.github.adriianh.melo.resources.share_preview_caption
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.stringResource
@@ -87,7 +88,8 @@ internal fun DesktopShareDialog(
                 Modifier
                     .widthIn(max = 960.dp)
                     .fillMaxWidth(0.92f)
-                    .heightIn(max = 720.dp),
+                    .heightIn(max = 720.dp)
+                    .meloModalKeyboardNavigation(),
             shape = RoundedCornerShape(24.dp),
             color = ShareDialogColors.Surface,
             border = BorderStroke(MeloColors.surfaceBorderWidth, ShareDialogColors.Border),

@@ -1,0 +1,518 @@
+{
+  "schemaVersion": 1,
+  "actions": [
+    {
+      "id": "player.playPause",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "SPACE" },
+        { "char": "k" }
+      ],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP",
+        "NOW_PLAYING_ARTWORK_LONG_PRESS",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN",
+        "MINI_PLAYER_SWIPE_DOWN",
+        "MINI_PLAYER_LONG_PRESS",
+        "SENSOR_SHAKE",
+        "SENSOR_FLIP_FACE_DOWN",
+        "HARDWARE_VOLUME_UP_LONG_PRESS",
+        "HARDWARE_VOLUME_DOWN_LONG_PRESS"
+      ]
+    },
+    {
+      "id": "player.next",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "ARROW_RIGHT", "mod": true }
+      ],
+      "supportedGestureSlots": [
+        "MINI_PLAYER_SWIPE_LEFT",
+        "MINI_PLAYER_SWIPE_RIGHT",
+        "NOW_PLAYING_ARTWORK_SWIPE_LEFT",
+        "NOW_PLAYING_ARTWORK_SWIPE_RIGHT",
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP_RIGHT",
+        "SENSOR_SHAKE",
+        "HARDWARE_VOLUME_UP_LONG_PRESS",
+        "HARDWARE_VOLUME_DOWN_LONG_PRESS"
+      ]
+    },
+    {
+      "id": "player.previous",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "ARROW_LEFT", "mod": true }
+      ],
+      "supportedGestureSlots": [
+        "MINI_PLAYER_SWIPE_LEFT",
+        "MINI_PLAYER_SWIPE_RIGHT",
+        "NOW_PLAYING_ARTWORK_SWIPE_LEFT",
+        "NOW_PLAYING_ARTWORK_SWIPE_RIGHT",
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP_LEFT",
+        "HARDWARE_VOLUME_UP_LONG_PRESS",
+        "HARDWARE_VOLUME_DOWN_LONG_PRESS"
+      ]
+    },
+    {
+      "id": "player.seekForward",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "l" },
+        { "named": "ARROW_RIGHT", "shift": true }
+      ],
+      "allowRepeat": true,
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP_RIGHT",
+        "NOW_PLAYING_ARTWORK_SWIPE_LEFT",
+        "NOW_PLAYING_ARTWORK_SWIPE_RIGHT",
+        "HARDWARE_VOLUME_UP_LONG_PRESS"
+      ]
+    },
+    {
+      "id": "player.seekBackward",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "j" },
+        { "named": "ARROW_LEFT", "shift": true }
+      ],
+      "allowRepeat": true,
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP_LEFT",
+        "NOW_PLAYING_ARTWORK_SWIPE_LEFT",
+        "NOW_PLAYING_ARTWORK_SWIPE_RIGHT",
+        "HARDWARE_VOLUME_DOWN_LONG_PRESS"
+      ]
+    },
+    {
+      "id": "player.volumeUp",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "ARROW_UP", "mod": true },
+        { "char": "+" }
+      ],
+      "allowRepeat": true,
+      "desktopOnly": true
+    },
+    {
+      "id": "player.volumeDown",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "ARROW_DOWN", "mod": true },
+        { "char": "-" }
+      ],
+      "allowRepeat": true,
+      "desktopOnly": true
+    },
+    {
+      "id": "player.mute",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "m" },
+        { "char": "m", "mod": true, "shift": true }
+      ],
+      "supportedGestureSlots": [
+        "MINI_PLAYER_SWIPE_DOWN",
+        "MINI_PLAYER_LONG_PRESS",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN",
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP",
+        "NOW_PLAYING_ARTWORK_LONG_PRESS",
+        "SENSOR_FLIP_FACE_DOWN"
+      ]
+    },
+    {
+      "id": "player.shuffle",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "s", "mod": true },
+        { "char": "s" }
+      ],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP",
+        "NOW_PLAYING_ARTWORK_LONG_PRESS",
+        "NOW_PLAYING_ARTWORK_SWIPE_UP",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN",
+        "MINI_PLAYER_LONG_PRESS",
+        "SENSOR_SHAKE"
+      ]
+    },
+    {
+      "id": "player.repeat",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "r", "mod": true },
+        { "char": "r" }
+      ],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP",
+        "NOW_PLAYING_ARTWORK_LONG_PRESS",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN",
+        "MINI_PLAYER_LONG_PRESS"
+      ]
+    },
+    {
+      "id": "player.toggleFavorite",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "f" }
+      ],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP",
+        "NOW_PLAYING_ARTWORK_LONG_PRESS",
+        "MINI_PLAYER_LONG_PRESS",
+        "TRACK_ROW_SWIPE_RIGHT",
+        "SENSOR_SHAKE"
+      ]
+    },
+    {
+      "id": "player.openNowPlaying",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "n" }
+      ],
+      "supportedGestureSlots": [
+        "MINI_PLAYER_SWIPE_UP",
+        "MINI_PLAYER_LONG_PRESS",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN"
+      ]
+    },
+    {
+      "id": "player.toggleLyrics",
+      "category": "PLAYBACK",
+      "context": "NOW_PLAYING",
+      "defaultBindings": [
+        { "char": "y" }
+      ],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_SWIPE_UP",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN",
+        "NOW_PLAYING_ARTWORK_DOUBLE_TAP",
+        "NOW_PLAYING_ARTWORK_LONG_PRESS"
+      ]
+    },
+    {
+      "id": "player.toggleLyricsTranslation",
+      "category": "PLAYBACK",
+      "context": "NOW_PLAYING",
+      "defaultBindings": [
+        { "char": "t" }
+      ],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_SWIPE_UP",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN",
+        "NOW_PLAYING_ARTWORK_LONG_PRESS"
+      ]
+    },
+    {
+      "id": "player.startRadio",
+      "category": "PLAYBACK",
+      "context": "APP_WIDE",
+      "defaultBindings": [],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_LONG_PRESS",
+        "MINI_PLAYER_LONG_PRESS",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY",
+        "SENSOR_SHAKE"
+      ]
+    },
+    {
+      "id": "nav.commandPalette",
+      "category": "NAVIGATION",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "p", "mod": true },
+        { "char": "p", "mod": true, "shift": true }
+      ]
+    },
+    {
+      "id": "nav.home",
+      "category": "NAVIGATION",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "1", "mod": true }
+      ]
+    },
+    {
+      "id": "nav.explore",
+      "category": "NAVIGATION",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "2", "mod": true }
+      ]
+    },
+    {
+      "id": "nav.library",
+      "category": "NAVIGATION",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "3", "mod": true }
+      ]
+    },
+    {
+      "id": "nav.statistics",
+      "category": "NAVIGATION",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "4", "mod": true }
+      ]
+    },
+    {
+      "id": "nav.back",
+      "category": "NAVIGATION",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "ARROW_LEFT", "alt": true }
+      ]
+    },
+    {
+      "id": "nav.focusSearch",
+      "category": "NAVIGATION",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "f", "mod": true },
+        { "char": "/" }
+      ]
+    },
+    {
+      "id": "nav.likedMusic",
+      "category": "NAVIGATION",
+      "context": "APP_WIDE",
+      "defaultBindings": []
+    },
+    {
+      "id": "library.newPlaylist",
+      "category": "LIBRARY",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "n", "mod": true }
+      ]
+    },
+    {
+      "id": "library.toggleOffline",
+      "category": "LIBRARY",
+      "context": "APP_WIDE",
+      "defaultBindings": []
+    },
+    {
+      "id": "library.shareCurrent",
+      "category": "LIBRARY",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "c", "mod": true, "shift": true }
+      ],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_LONG_PRESS",
+        "MINI_PLAYER_LONG_PRESS",
+        "TRACK_ROW_SWIPE_RIGHT",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "library.addToPlaylist",
+      "category": "LIBRARY",
+      "context": "QUEUE_PANE",
+      "defaultBindings": [],
+      "supportedGestureSlots": [
+        "TRACK_ROW_SWIPE_RIGHT",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "library.downloadTrack",
+      "category": "LIBRARY",
+      "context": "QUEUE_PANE",
+      "defaultBindings": [],
+      "supportedGestureSlots": [
+        "TRACK_ROW_SWIPE_RIGHT",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.play",
+      "category": "PLAYBACK",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.playShuffled",
+      "category": "PLAYBACK",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.playNext",
+      "category": "QUEUE",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.addToQueue",
+      "category": "QUEUE",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.addToPlaylist",
+      "category": "LIBRARY",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "collection.selectForMerge",
+      "category": "LIBRARY",
+      "context": "LIBRARY_SCREEN",
+      "defaultBindings": [],
+      "gestureOnly": true,
+      "supportedGestureSlots": [
+        "COLLECTION_ROW_SWIPE_RIGHT",
+        "COLLECTION_ROW_SWIPE_LEFT_PRIMARY",
+        "COLLECTION_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "queue.toggle",
+      "category": "QUEUE",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "q" }
+      ],
+      "supportedGestureSlots": [
+        "NOW_PLAYING_ARTWORK_SWIPE_UP",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN",
+        "NOW_PLAYING_ARTWORK_LONG_PRESS",
+        "MINI_PLAYER_SWIPE_UP",
+        "MINI_PLAYER_SWIPE_DOWN"
+      ]
+    },
+    {
+      "id": "queue.playNext",
+      "category": "QUEUE",
+      "context": "QUEUE_PANE",
+      "defaultBindings": [
+        { "named": "ENTER", "shift": true }
+      ],
+      "supportedGestureSlots": [
+        "TRACK_ROW_SWIPE_RIGHT",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "queue.addToQueue",
+      "category": "QUEUE",
+      "context": "QUEUE_PANE",
+      "defaultBindings": [
+        { "named": "ENTER", "mod": true }
+      ],
+      "supportedGestureSlots": [
+        "TRACK_ROW_SWIPE_RIGHT",
+        "TRACK_ROW_SWIPE_LEFT_PRIMARY",
+        "TRACK_ROW_SWIPE_LEFT_SECONDARY"
+      ]
+    },
+    {
+      "id": "queue.clear",
+      "category": "QUEUE",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "DELETE", "mod": true }
+      ],
+      "supportedGestureSlots": [
+        "MINI_PLAYER_SWIPE_DOWN",
+        "NOW_PLAYING_ARTWORK_SWIPE_DOWN"
+      ]
+    },
+    {
+      "id": "window.toggleSidebar",
+      "category": "WINDOW",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "b", "mod": true }
+      ],
+      "desktopOnly": true
+    },
+    {
+      "id": "window.settings",
+      "category": "WINDOW",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": ",", "mod": true }
+      ]
+    },
+    {
+      "id": "window.shortcutsHelp",
+      "category": "WINDOW",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "char": "?" },
+        { "char": "/", "mod": true }
+      ]
+    },
+    {
+      "id": "window.fullscreen",
+      "category": "WINDOW",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "F11" }
+      ],
+      "desktopOnly": true
+    },
+    {
+      "id": "window.toggleTheme",
+      "category": "WINDOW",
+      "context": "APP_WIDE",
+      "defaultBindings": []
+    },
+    {
+      "id": "window.checkUpdates",
+      "category": "WINDOW",
+      "context": "APP_WIDE",
+      "defaultBindings": []
+    }
+  ]
+}

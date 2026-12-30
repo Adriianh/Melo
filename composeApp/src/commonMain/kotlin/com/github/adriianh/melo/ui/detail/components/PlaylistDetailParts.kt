@@ -61,6 +61,8 @@ import com.github.adriianh.melo.resources.merge_review_direct_shortcut
 import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.sidebar_playlist_action_edit
 import com.github.adriianh.melo.resources.stats_action_view_stats
+import com.github.adriianh.melo.shortcuts.meloModalKeyboardNavigation
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeActions
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeableItem
 import com.github.adriianh.melo.ui.components.menu.MeloContextMenu
@@ -84,6 +86,7 @@ fun RenamePlaylistDialog(
     var newName by remember(currentName) { mutableStateOf(currentName) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.meloModalKeyboardNavigation(),
         title = {
             Text(
                 stringResource(Res.string.library_playlist_rename_title),
@@ -106,7 +109,7 @@ fun RenamePlaylistDialog(
                         unfocusedTextColor = MeloColors.textPrimary,
                         cursorColor = MaterialTheme.colorScheme.primary,
                     ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().trackTextInputFocus(),
             )
         },
         confirmButton = {
@@ -138,6 +141,7 @@ fun DeletePlaylistDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.meloModalKeyboardNavigation(),
         title = {
             Text(
                 stringResource(Res.string.library_playlist_delete_title),
@@ -354,6 +358,7 @@ fun LazyItemScope.ReorderablePlaylistTrackItem(
                 ),
             leadingAction = MeloSwipeActions.like(isLiked = swipeRightIcon == Icons.Default.HeartBroken),
             enabled = !isSelectionMode && isEnabled,
+            track = song,
         ) {
             Box(
                 modifier =

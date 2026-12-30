@@ -56,6 +56,8 @@ import com.github.adriianh.core.domain.model.ArtworkCornerStyle
 import com.github.adriianh.core.domain.player.AudioOutputDevice
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.player_lyrics_unavailable
+import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
+import com.github.adriianh.melo.shortcuts.meloArtworkGestures
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlayerProgressState
@@ -271,6 +273,7 @@ internal fun ExpandedNowPlayingLayout(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
+                    val shortcutExecutor = LocalShortcutActionExecutor.current
                     Column(
                         modifier =
                             Modifier
@@ -284,7 +287,13 @@ internal fun ExpandedNowPlayingLayout(
                             isBuffering = state.isBuffering,
                             activeAccent = activeAccent,
                             cornerRadius = artworkCornerRadiusDp.dp,
-                            modifier = Modifier.size(artworkSize),
+                            modifier =
+                                Modifier
+                                    .size(artworkSize)
+                                    .meloArtworkGestures(
+                                        enabled = !isDesktop,
+                                        onAction = { actionId -> shortcutExecutor(actionId) },
+                                    ),
                         )
 
                         Spacer(modifier = Modifier.height(metrics.artworkToTitleGap))

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import com.github.adriianh.core.domain.model.PaletteRecentEntry
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
+import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
 import com.github.adriianh.core.domain.usecase.search.GetEntityDetailsUseCase
 import com.github.adriianh.melo.ui.palette.providers.CommandsPaletteProvider
@@ -322,6 +323,7 @@ internal fun buildAppCommands(
             title = labels.playPause,
             keywords = listOf("play", "pause", "reproducir", "pausar", "musica"),
             icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            actionId = ActionIds.PLAYER_PLAY_PAUSE,
             visible = { hasTrack },
             run = { playerViewModel.togglePlayPause() },
         ),
@@ -330,6 +332,7 @@ internal fun buildAppCommands(
             title = labels.nextTrack,
             keywords = listOf("next", "skip", "siguiente", "saltar"),
             icon = Icons.Default.SkipNext,
+            actionId = ActionIds.PLAYER_NEXT,
             visible = { hasTrack },
             run = { playerViewModel.playNext() },
         ),
@@ -338,6 +341,7 @@ internal fun buildAppCommands(
             title = labels.prevTrack,
             keywords = listOf("previous", "prev", "anterior"),
             icon = Icons.Default.SkipPrevious,
+            actionId = ActionIds.PLAYER_PREVIOUS,
             visible = { hasTrack },
             run = { playerViewModel.playPrevious() },
         ),
@@ -346,6 +350,7 @@ internal fun buildAppCommands(
             title = labels.toggleShuffle,
             keywords = listOf("shuffle", "aleatorio", "mezclar"),
             icon = Icons.Default.Shuffle,
+            actionId = ActionIds.PLAYER_SHUFFLE,
             run = { playerViewModel.toggleShuffle() },
         ),
         Command(
@@ -353,6 +358,7 @@ internal fun buildAppCommands(
             title = labels.toggleRepeat,
             keywords = listOf("repeat", "repetir", "loop"),
             icon = Icons.Default.Repeat,
+            actionId = ActionIds.PLAYER_REPEAT,
             run = { playerViewModel.toggleRepeat() },
         ),
         Command(
@@ -360,6 +366,7 @@ internal fun buildAppCommands(
             title = labels.toggleMute,
             keywords = listOf("mute", "silenciar", "volumen", "sonido"),
             icon = Icons.AutoMirrored.Filled.VolumeOff,
+            actionId = ActionIds.PLAYER_MUTE,
             run = { playerViewModel.toggleMute() },
         ),
         Command(
@@ -367,6 +374,7 @@ internal fun buildAppCommands(
             title = labels.toggleFavorite,
             keywords = listOf("like", "favorite", "favorito", "corazon"),
             icon = Icons.Default.Favorite,
+            actionId = ActionIds.PLAYER_TOGGLE_FAVORITE,
             visible = { hasTrack },
             run = { playerViewModel.toggleFavorite() },
         ),
@@ -375,6 +383,7 @@ internal fun buildAppCommands(
             title = labels.openNowPlaying,
             keywords = listOf("now playing", "reproductor", "pantalla completa", "letras"),
             icon = Icons.Default.OpenInFull,
+            actionId = ActionIds.PLAYER_OPEN_NOW_PLAYING,
             visible = { hasTrack },
             run = onOpenNowPlaying,
         ),
@@ -383,12 +392,14 @@ internal fun buildAppCommands(
             title = labels.toggleTheme,
             keywords = listOf("theme", "dark", "light", "tema", "oscuro", "claro"),
             icon = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+            actionId = ActionIds.WINDOW_TOGGLE_THEME,
             run = onToggleTheme,
         ),
         Command(
             id = "toggle_sidebar",
             title = labels.toggleSidebar,
             shortcut = sidebarToggleShortcutLabel(),
+            actionId = ActionIds.WINDOW_TOGGLE_SIDEBAR,
             keywords = listOf("sidebar", "barra lateral", "panel", "collapse", "colapsar", "rail"),
             icon = Icons.AutoMirrored.Outlined.ViewSidebar,
             visible = { canToggleSidebar },
@@ -399,6 +410,7 @@ internal fun buildAppCommands(
             title = labels.newPlaylist,
             keywords = listOf("playlist", "new", "nueva", "crear", "lista"),
             icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+            actionId = ActionIds.LIBRARY_NEW_PLAYLIST,
             run = onCreatePlaylist,
         ),
         Command(
@@ -406,6 +418,7 @@ internal fun buildAppCommands(
             title = labels.toggleOffline,
             keywords = listOf("offline", "sin conexion", "desconectado", "red"),
             icon = Icons.Default.CloudOff,
+            actionId = ActionIds.LIBRARY_TOGGLE_OFFLINE,
             run = onToggleOfflineMode,
         ),
         Command(
@@ -413,6 +426,7 @@ internal fun buildAppCommands(
             title = labels.checkUpdates,
             keywords = listOf("update", "updates", "actualizar", "version"),
             icon = Icons.Default.SystemUpdate,
+            actionId = ActionIds.WINDOW_CHECK_UPDATES,
             run = onCheckUpdates,
         ),
         Command(
@@ -420,6 +434,7 @@ internal fun buildAppCommands(
             title = labels.openSettings,
             keywords = listOf("settings", "ajustes", "preferencias", "configuracion"),
             icon = Icons.Default.Settings,
+            actionId = ActionIds.WINDOW_SETTINGS,
             run = onOpenSettings,
         ),
     )

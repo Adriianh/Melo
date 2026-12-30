@@ -71,6 +71,8 @@ import com.github.adriianh.melo.resources.settings_search_empty_title
 import com.github.adriianh.melo.resources.settings_search_go_to_category
 import com.github.adriianh.melo.resources.settings_search_placeholder
 import com.github.adriianh.melo.resources.settings_search_results_count
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
+import com.github.adriianh.melo.ui.components.meloFocusRing
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import org.jetbrains.compose.resources.pluralStringResource
@@ -210,6 +212,7 @@ internal fun SettingsSearchField(
                         Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester)
+                            .trackTextInputFocus()
                             .semantics { contentDescription = searchPlaceholder }
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
@@ -252,6 +255,7 @@ internal fun SettingSearchResultsPane(
     query: String,
     onOpenCategory: (SettingsCategory) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenEntry: ((SettingEntry) -> Unit)? = null,
 ) {
     val matches = remember(entries, query) { filterSettingEntries(entries, query) }
     val grouped =
@@ -297,7 +301,13 @@ internal fun SettingSearchResultsPane(
                                 SettingSearchLinkRow(
                                     entry = entry,
                                     query = query,
-                                    onClick = { onOpenCategory(entry.category) },
+                                    onClick = {
+                                        if (onOpenEntry != null) {
+                                            onOpenEntry(entry)
+                                        } else {
+                                            onOpenCategory(entry.category)
+                                        }
+                                    },
                                 )
                             } else {
                                 entry.content()
@@ -331,6 +341,7 @@ private fun SettingSearchLinkRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
+                .meloFocusRing(RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

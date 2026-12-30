@@ -56,6 +56,7 @@ import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.StatsPeriod
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.currentStatsDate
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.common_action_undo
 import com.github.adriianh.melo.resources.track_snackbar_added_to_likes
@@ -65,6 +66,7 @@ import com.github.adriianh.melo.resources.track_snackbar_link_copied
 import com.github.adriianh.melo.resources.track_snackbar_play_next
 import com.github.adriianh.melo.resources.track_snackbar_removed_from_likes
 import com.github.adriianh.melo.resources.track_snackbar_removed_from_queue
+import com.github.adriianh.melo.shortcuts.PushShortcutContext
 import com.github.adriianh.melo.ui.components.dialogs.AddToPlaylistSheet
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState
 import com.github.adriianh.melo.ui.components.track.SongMenuAnchor
@@ -118,6 +120,10 @@ fun NowPlayingScreen(
     lyricsConfig: NowPlayingLyricsConfig = NowPlayingLyricsConfig(),
     idleHideDelayMs: Long? = FullscreenIdleHideDelay.SECONDS_3.delayMs,
     keepScreenOn: Boolean = false,
+    lyricsToggleTick: Int = 0,
+    queueToggleTick: Int = 0,
+    initialShowLyricsOverride: Boolean? = null,
+    onShowLyricsChanged: (Boolean) -> Unit = {},
     viewModel: PlayerViewModel = koinViewModel(),
     queueViewModel: QueueViewModel = koinViewModel(),
     libraryViewModel: LibraryViewModel = koinViewModel(),
@@ -135,15 +141,44 @@ fun NowPlayingScreen(
 
     var showLyrics by remember(sizeClass.isExpandedOrMediumLandscape, initialPanel) {
         mutableStateOf(
-            when (initialPanel) {
-                NowPlayingInitialPanel.AUTO -> sizeClass.isExpandedOrMediumLandscape
-                NowPlayingInitialPanel.ARTWORK -> false
-                NowPlayingInitialPanel.LYRICS -> true
-            },
+            initialShowLyricsOverride
+                ?: when (initialPanel) {
+                    NowPlayingInitialPanel.AUTO -> sizeClass.isExpandedOrMediumLandscape
+                    NowPlayingInitialPanel.ARTWORK -> false
+                    NowPlayingInitialPanel.LYRICS -> true
+                },
         )
     }
     var showQueue by remember { mutableStateOf(false) }
     var predictiveBackProgress by remember { mutableStateOf<Float?>(null) }
+
+    PushShortcutContext(ShortcutContext.NOW_PLAYING)
+    PushShortcutContext(ShortcutContext.QUEUE_PANE, enabled = showQueue)
+
+    LaunchedEffect(showLyrics) {
+        onShowLyricsChanged(showLyrics)
+    }
+
+    var handledLyricsTick by remember { mutableIntStateOf(lyricsToggleTick) }
+    var handledQueueTick by remember { mutableIntStateOf(queueToggleTick) }
+
+    LaunchedEffect(lyricsToggleTick) {
+        if (lyricsToggleTick > handledLyricsTick) {
+            handledLyricsTick = lyricsToggleTick
+            if (showQueue) {
+                showQueue = false
+                showLyrics = true
+            } else {
+                showLyrics = !showLyrics
+            }
+        }
+    }
+    LaunchedEffect(queueToggleTick) {
+        if (queueToggleTick > handledQueueTick) {
+            handledQueueTick = queueToggleTick
+            showQueue = !showQueue
+        }
+    }
 
     var lastActivityTick by remember { mutableIntStateOf(0) }
     var controlsVisible by remember { mutableStateOf(true) }
@@ -466,9 +501,7 @@ fun NowPlayingScreen(
                         scaleY = s
                         translationY = 48f * backProgress
                     }
-                }.focusRequester(rootFocusRequester)
-                .focusable()
-                .onPreviewKeyEvent { event ->
+                }.onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown) {
                         lastActivityTick++
                         if (event.key == Key.Escape) {
@@ -481,7 +514,9 @@ fun NowPlayingScreen(
                         }
                     }
                     false
-                }.idleCursorHidden(isDesktop && !controlsVisible)
+                }.focusRequester(rootFocusRequester)
+                .focusable()
+                .idleCursorHidden(isDesktop && !controlsVisible)
                 .onGloballyPositioned { idleBypassRegistry.rootCoordinates = it }
                 .pointerInput(isDesktop) {
                     var lastPosition: Offset? = null

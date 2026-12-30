@@ -102,6 +102,7 @@ data class PaletteResult(
     val actions: List<ResultAction> = emptyList(),
     val score: Float = 0f,
     val isOnline: Boolean = false,
+    val actionId: String? = null,
 )
 
 data class Command(
@@ -110,6 +111,7 @@ data class Command(
     val keywords: List<String> = emptyList(),
     val icon: ImageVector,
     val shortcut: String? = null,
+    val actionId: String? = null,
     val visible: () -> Boolean = { true },
     val run: () -> Unit,
 )

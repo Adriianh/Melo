@@ -38,15 +38,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +76,7 @@ import com.github.adriianh.melo.resources.player_queue_save_playlist
 import com.github.adriianh.melo.resources.player_section_suggestions
 import com.github.adriianh.melo.resources.player_section_up_next
 import com.github.adriianh.melo.resources.player_suggestions_empty
+import com.github.adriianh.melo.ui.components.MeloShortcutTooltip
 import com.github.adriianh.melo.ui.components.cards.SuggestionSkeletonCard
 import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
 import com.github.adriianh.melo.ui.components.controls.LocalSwipeRevealGroup
@@ -672,21 +669,16 @@ internal fun DockedTooltipIconButton(
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    actionId: String? = null,
     iconSize: androidx.compose.ui.unit.Dp = 18.dp,
 ) {
     val tooltipState = rememberTooltipState()
-    DisposableEffect(tooltipState) {
-        onDispose { tooltipState.dismiss() }
-    }
 
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = {
-            PlainTooltip {
-                Text(text = contentDescription, style = MeloType.labelSmall)
-            }
-        },
-        state = tooltipState,
+    MeloShortcutTooltip(
+        label = contentDescription,
+        actionId = actionId,
+        anchor = TooltipAnchorPosition.Above,
+        tooltipState = tooltipState,
     ) {
         IconButton(
             onClick = {

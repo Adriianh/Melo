@@ -100,6 +100,7 @@ import com.github.adriianh.melo.resources.rankings_tab_albums
 import com.github.adriianh.melo.resources.rankings_tab_artists
 import com.github.adriianh.melo.resources.rankings_tab_playlists
 import com.github.adriianh.melo.resources.rankings_tab_songs
+import com.github.adriianh.melo.shortcuts.trackTextInputFocus
 import com.github.adriianh.melo.ui.stats.StatsTimeUnit
 import com.github.adriianh.melo.ui.stats.charts.statsChartPalette
 import com.github.adriianh.melo.ui.stats.formatDurationForUnit
@@ -291,6 +292,7 @@ internal fun RankingSearchBar(
                     Modifier
                         .fillMaxWidth()
                         .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
+                        .trackTextInputFocus()
                         .semantics { contentDescription = placeholder }
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {

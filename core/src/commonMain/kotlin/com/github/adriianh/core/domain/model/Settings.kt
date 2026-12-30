@@ -1,5 +1,7 @@
 package com.github.adriianh.core.domain.model
 
+import com.github.adriianh.core.domain.model.shortcuts.KeybindOverrides
+import com.github.adriianh.core.domain.model.shortcuts.MobileGestureOverrides
 import com.github.adriianh.core.domain.model.update.UpdateChannel
 import com.github.adriianh.core.util.MeloVersion
 import kotlinx.serialization.Serializable
@@ -262,6 +264,8 @@ data class Settings(
     val rankingsOpenDetailByDefault: Boolean = true,
     val sharePreferences: SharePreferences = SharePreferences(),
     val appearance: AppearanceState? = null,
+    val keybinds: KeybindOverrides? = null,
+    val mobileGestures: MobileGestureOverrides? = null,
 ) {
     fun resolvedAppearance(): AppearanceState = appearance ?: migrateLegacyAppearance(this)
 

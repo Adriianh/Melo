@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -265,6 +266,7 @@ internal fun SidebarPlaylistItemRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
+    var hasRowFocus by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
 
     val playingLabel = stringResource(Res.string.sidebar_playlist_playing_a11y)
@@ -368,6 +370,7 @@ internal fun SidebarPlaylistItemRow(
                                 else -> Modifier
                             },
                         ).sidebarFocusRing(isFocused, itemAccent, SidebarPlaylistRowShape)
+                        .onFocusChanged { hasRowFocus = it.hasFocus }
                         .hoverable(interactionSource)
                         .pointerInput(entry.id) {
                             awaitPointerEventScope {
@@ -464,15 +467,22 @@ internal fun SidebarPlaylistItemRow(
                     ) {
                         BatchSelectionIndicator(isSelected = isBatchSelected, iconSize = 20.dp)
                     }
-                } else if (isHovered || isFocused || menuOpen) {
+                } else if (isHovered || hasRowFocus || menuOpen) {
+                    val moreInteraction = remember { MutableInteractionSource() }
+                    val isMoreFocused by moreInteraction.collectIsFocusedAsState()
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier =
                             Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(8.dp))
+                                .sidebarFocusRing(isMoreFocused, itemAccent, RoundedCornerShape(8.dp))
                                 .semantics { contentDescription = moreLabel }
-                                .clickable(role = Role.Button) { menuOpen = true },
+                                .clickable(
+                                    interactionSource = moreInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                ) { menuOpen = true },
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,

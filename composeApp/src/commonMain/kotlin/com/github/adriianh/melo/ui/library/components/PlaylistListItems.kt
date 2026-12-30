@@ -46,7 +46,9 @@ import com.github.adriianh.melo.resources.library_playlist_create_hint
 import com.github.adriianh.melo.resources.library_playlist_create_title
 import com.github.adriianh.melo.resources.library_playlist_owned_track_count
 import com.github.adriianh.melo.resources.playlist_track_count
+import com.github.adriianh.melo.shortcuts.SwipeCollectionTarget
 import com.github.adriianh.melo.ui.components.cards.PlaylistIdentityCover
+import com.github.adriianh.melo.ui.components.controls.MeloCollectionSwipeableItem
 import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.track.songMenuRightClick
 import com.github.adriianh.melo.ui.playlist.merge.BatchSelectionIndicator
@@ -132,75 +134,82 @@ fun CustomPlaylistCompactRow(
     val coverUrl = playlist.coverUri ?: playlist.artworks.firstOrNull()
 
     val rowShape = RoundedCornerShape(12.dp)
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(rowShape)
-                .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
-                .border(
-                    MeloColors.surfaceBorderWidth,
-                    if (isBatchSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
-                    rowShape,
-                ).songMenuRightClick(
-                    enabled = !isBatchMode,
-                    onOpenMenu = { showMenu = true },
-                ).combinedClickable(
-                    onClick = { if (isBatchMode) toggleBatch() else onClick() },
-                    onLongClick = if (isDesktop) toggleBatch else null,
-                ).desktopCollectionDragSource(
-                    ref = batchRef,
-                    artworkUrl = coverUrl,
-                    enabled = isAvailable,
-                    onLongPressRelease = { showMenu = true },
-                    onLongPressActivate = toggleBatch,
-                ).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    MeloCollectionSwipeableItem(
+        target = SwipeCollectionTarget.LocalPlaylist(playlist),
+        enabled = isAvailable && !isBatchMode,
+        cornerRadius = 12,
+        modifier = modifier,
     ) {
-        customPlaylistRowCover(
-            playlist = playlist,
-            isAvailable = isAvailable,
-            hasDownloaded = hasDownloaded,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = playlist.name,
-                style = MeloType.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = MeloColors.textPrimary,
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(rowShape)
+                    .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
+                    .border(
+                        MeloColors.surfaceBorderWidth,
+                        if (isBatchSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
+                        rowShape,
+                    ).songMenuRightClick(
+                        enabled = !isBatchMode,
+                        onOpenMenu = { showMenu = true },
+                    ).combinedClickable(
+                        onClick = { if (isBatchMode) toggleBatch() else onClick() },
+                        onLongClick = if (isDesktop) toggleBatch else null,
+                    ).desktopCollectionDragSource(
+                        ref = batchRef,
+                        artworkUrl = coverUrl,
+                        enabled = isAvailable,
+                        onLongPressRelease = { showMenu = true },
+                        onLongPressActivate = toggleBatch,
+                    ).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            customPlaylistRowCover(
+                playlist = playlist,
+                isAvailable = isAvailable,
+                hasDownloaded = hasDownloaded,
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text =
-                    pluralStringResource(
-                        Res.plurals.library_playlist_owned_track_count,
-                        playlist.trackCount,
-                        playlist.trackCount,
-                    ),
-                style = MeloType.labelSmall,
-                color = MeloColors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (isBatchMode) {
-            Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                BatchSelectionIndicator(isSelected = isBatchSelected)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = playlist.name,
+                    style = MeloType.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MeloColors.textPrimary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text =
+                        pluralStringResource(
+                            Res.plurals.library_playlist_owned_track_count,
+                            playlist.trackCount,
+                            playlist.trackCount,
+                        ),
+                    style = MeloType.labelSmall,
+                    color = MeloColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-        } else {
-            playlistCompactOptionsMenu(
-                expanded = showMenu,
-                onDismiss = { showMenu = false },
-                onRename = onRename,
-                onDelete = onDelete,
-                onOpen = { showMenu = true },
-                isSelectedForMerge = isBatchSelected,
-                onToggleSelectForMerge = batchSelection?.let { { it.toggle(batchRef) } },
-                onMergeWith = batchSelection?.let { { it.openMergeWithSingle(batchRef) } },
-            )
+            if (isBatchMode) {
+                Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    BatchSelectionIndicator(isSelected = isBatchSelected)
+                }
+            } else {
+                playlistCompactOptionsMenu(
+                    expanded = showMenu,
+                    onDismiss = { showMenu = false },
+                    onRename = onRename,
+                    onDelete = onDelete,
+                    onOpen = { showMenu = true },
+                    isSelectedForMerge = isBatchSelected,
+                    onToggleSelectForMerge = batchSelection?.let { { it.toggle(batchRef) } },
+                    onMergeWith = batchSelection?.let { { it.openMergeWithSingle(batchRef) } },
+                )
+            }
         }
     }
 }
@@ -254,70 +263,77 @@ fun RemotePlaylistCompactRow(
     val toggleBatch = { batchSelection?.toggle(batchRef) ?: Unit }
 
     val rowShape = RoundedCornerShape(12.dp)
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(rowShape)
-                .alpha(if (isAvailable) 1f else 0.45f)
-                .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
-                .border(
-                    MeloColors.surfaceBorderWidth,
-                    if (isBatchSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
-                    rowShape,
-                ).combinedClickable(
-                    enabled = isAvailable,
-                    onClick = { if (isBatchMode) toggleBatch() else onClick() },
-                    onLongClick = if (isDesktop) toggleBatch else null,
-                ).desktopCollectionDragSource(
-                    ref = batchRef,
-                    artworkUrl = playlist.artworkUrl,
-                    subtitle = playlist.author,
-                    enabled = isAvailable,
-                    onLongPressActivate = toggleBatch,
-                ).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    MeloCollectionSwipeableItem(
+        target = SwipeCollectionTarget.RemotePlaylist(playlist),
+        enabled = isAvailable && !isBatchMode,
+        cornerRadius = 12,
+        modifier = modifier,
     ) {
-        remotePlaylistRowCover(
-            artworkUrl = playlist.artworkUrl,
-            title = playlist.title,
-            hasDownloaded = hasDownloaded,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = playlist.title,
-                style = MeloType.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = MeloColors.textPrimary,
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(rowShape)
+                    .alpha(if (isAvailable) 1f else 0.45f)
+                    .background(if (isBatchSelected) accent.copy(alpha = 0.18f) else MeloColors.cardSurface)
+                    .border(
+                        MeloColors.surfaceBorderWidth,
+                        if (isBatchSelected) accent.copy(alpha = 0.55f) else MeloColors.cardBorder,
+                        rowShape,
+                    ).combinedClickable(
+                        enabled = isAvailable,
+                        onClick = { if (isBatchMode) toggleBatch() else onClick() },
+                        onLongClick = if (isDesktop) toggleBatch else null,
+                    ).desktopCollectionDragSource(
+                        ref = batchRef,
+                        artworkUrl = playlist.artworkUrl,
+                        subtitle = playlist.author,
+                        enabled = isAvailable,
+                        onLongPressActivate = toggleBatch,
+                    ).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            remotePlaylistRowCover(
+                artworkUrl = playlist.artworkUrl,
+                title = playlist.title,
+                hasDownloaded = hasDownloaded,
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            val trackCount = playlist.trackCount ?: 0
-            val countLabel = pluralStringResource(Res.plurals.playlist_track_count, trackCount, trackCount)
-            Text(
-                text = "${playlist.author} • $countLabel",
-                style = MeloType.labelSmall,
-                color = MeloColors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val desc = playlist.description
-            if (!desc.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = desc,
+                    text = playlist.title,
+                    style = MeloType.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MeloColors.textPrimary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                val trackCount = playlist.trackCount ?: 0
+                val countLabel = pluralStringResource(Res.plurals.playlist_track_count, trackCount, trackCount)
+                Text(
+                    text = "${playlist.author} • $countLabel",
                     style = MeloType.labelSmall,
-                    color = MeloColors.textMuted,
+                    color = MeloColors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val desc = playlist.description
+                if (!desc.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = desc,
+                        style = MeloType.labelSmall,
+                        color = MeloColors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-        }
-        if (isBatchMode) {
-            Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                BatchSelectionIndicator(isSelected = isBatchSelected)
+            if (isBatchMode) {
+                Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    BatchSelectionIndicator(isSelected = isBatchSelected)
+                }
             }
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -17,6 +18,7 @@ import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.StatsPeriod
+import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.model.update.UpdateState
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState
@@ -61,9 +63,15 @@ internal class AppState {
     var settingsInitialCategory by mutableStateOf<SettingsCategory?>(null)
     var highlightedSettingId by mutableStateOf<String?>(null)
     var showCommandPalette by mutableStateOf(false)
+    var showShortcutsHelp by mutableStateOf(false)
     var showLoginDialog by mutableStateOf(false)
     var isNowPlayingExpanded by mutableStateOf(false)
+    var lastNowPlayingShowLyrics by mutableStateOf<Boolean?>(null)
+    var queueToggleTick by mutableIntStateOf(0)
+    var lyricsToggleTick by mutableIntStateOf(0)
+    var focusSearchTick by mutableIntStateOf(0)
     var playlistEditorTarget by mutableStateOf<PlaylistEditorTarget?>(null)
+    var globalAddToPlaylistTracks by mutableStateOf<List<Track>?>(null)
     var activeWrappedYear by mutableStateOf<Int?>(null)
     var rankingsNavSnapshot by mutableStateOf<RankingsNavSnapshot?>(null)
 

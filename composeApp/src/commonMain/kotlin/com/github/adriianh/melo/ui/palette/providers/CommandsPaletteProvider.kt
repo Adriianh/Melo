@@ -67,9 +67,10 @@ class CommandsPaletteProvider(
             id = "cmd:$id",
             kind = ResultKind.Command,
             title = title,
-            subtitle = shortcut,
+            subtitle = if (actionId != null) null else shortcut,
             icon = PaletteIcon.Vector(icon),
             defaultAction = run,
             score = score,
+            actionId = actionId,
         )
 }

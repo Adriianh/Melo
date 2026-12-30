@@ -1,10 +1,16 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@file:Suppress("CyclomaticComplexMethod", "FunctionNaming", "LongMethod", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.ui.components.controls
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -12,7 +18,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,16 +25,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HeartBroken
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -41,12 +47,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -55,18 +60,31 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.shortcuts.MobileGestureResolver
+import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
+import com.github.adriianh.core.domain.shortcuts.ActionIds
+import com.github.adriianh.melo.shortcuts.LocalManualQueueIds
+import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
+import com.github.adriianh.melo.shortcuts.LocalRemoveFromQueueAction
+import com.github.adriianh.melo.shortcuts.LocalTrackActionExecutor
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val TrailingButtonWidth = 76.dp
 private val LeadingThreshold = 56.dp
-private val LeadingMaxDrag = 80.dp
-private val TrailingCommitExtra = 8.dp
-private val TrailingMaxExtra = 8.dp
-private const val TRAILING_SNAP_FRACTION = 0.5f
+private val LeadingMaxDrag = 88.dp
+private val TrailingShortThreshold = 56.dp
+private val TrailingSingleMaxDrag = 88.dp
+private val TrailingResistanceStart = 104.dp
+private val TrailingLongMinThreshold = 152.dp
+private val TrailingLongMaxThreshold = 210.dp
+private val TrailingLongFollowThrough = 32.dp
+private const val TRAILING_LONG_WIDTH_FRACTION = 0.40f
+private const val TRAILING_MID_DRAG_RESISTANCE = 0.78f
 private const val MAX_TRAILING_ACTIONS = 2
 
 @Composable
@@ -77,83 +95,185 @@ fun MeloSwipeableItem(
     leadingAction: SwipeAction = MeloSwipeActions.like(),
     state: SwipeRevealState = rememberSwipeRevealState(initialOffsetDp = 0f),
     enabled: Boolean = true,
+    leadingEnabled: Boolean = true,
     cornerRadius: Int = 8,
     initialOffsetDp: Float = 0f,
+    track: Track? = null,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val coroutineScope = rememberCoroutineScope()
-    val swipeEnabled = isSwipeGestureEnabled(enabled)
+    val gestureOverrides = LocalMobileGestureOverrides.current
+    val trackActionExecutor = LocalTrackActionExecutor.current
+    val manualQueueIds = LocalManualQueueIds.current
+    val removeFromQueue = LocalRemoveFromQueueAction.current
+    val isExternalDragActive = LocalTrackDragController.current?.state?.isDragging == true
+    val swipeEnabled = enabled && gestureOverrides?.enabled != false && !isExternalDragActive
+    val isLikedTrack = leadingAction.icon == Icons.Default.HeartBroken
 
-    val effectiveTrailing = trailingActions.take(MAX_TRAILING_ACTIONS)
-    val maxLeadingPx = with(density) { LeadingMaxDrag.toPx() }
+    val rightSlotActionId =
+        if (track != null) {
+            MobileGestureResolver.resolveActionId(MobileGestureSlot.TRACK_ROW_SWIPE_RIGHT, gestureOverrides)
+        } else {
+            MobileGestureSlot.TRACK_ROW_SWIPE_RIGHT.defaultActionId
+        }
+    val leftPrimaryActionId =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.TRACK_ROW_SWIPE_LEFT_PRIMARY, gestureOverrides)
+    val leftSecondaryActionId =
+        MobileGestureResolver.resolveActionId(MobileGestureSlot.TRACK_ROW_SWIPE_LEFT_SECONDARY, gestureOverrides)
+
+    val rightCustomized =
+        track != null && rightSlotActionId != MobileGestureSlot.TRACK_ROW_SWIPE_RIGHT.defaultActionId
+    val resolvedLeadingAction =
+        if (rightCustomized && rightSlotActionId != null) {
+            MeloSwipeActions.forActionId(rightSlotActionId, leadingAction, isLiked = isLikedTrack)
+        } else {
+            leadingAction
+        }
+    val resolvedOnSwipeRight: () -> Unit =
+        if (rightCustomized && rightSlotActionId != null) {
+            { trackActionExecutor(rightSlotActionId, track) }
+        } else {
+            onSwipeRight
+        }
+
+    val effectiveTrailing =
+        resolveConfiguredTrailingActions(
+            defaultTrailing = trailingActions,
+            leftPrimaryActionId = leftPrimaryActionId,
+            leftSecondaryActionId = leftSecondaryActionId,
+            track = track,
+            isLiked = isLikedTrack,
+            isManuallyQueued = track != null && track.id in manualQueueIds,
+            trackActionExecutor = trackActionExecutor,
+            onRemoveFromQueue = removeFromQueue,
+        )
+    val hasLeadingSwipe = leadingEnabled && rightSlotActionId != null
+    val hapticEnabled = gestureOverrides?.hapticFeedback != false
+    val rowWidthPx = remember { mutableIntStateOf(0) }
+    val maxLeadingPx = if (hasLeadingSwipe) with(density) { LeadingMaxDrag.toPx() } else 0f
     val thresholdPx = with(density) { LeadingThreshold.toPx() }
-    val maxRevealPx = with(density) { TrailingButtonWidth.toPx() } * effectiveTrailing.size
-    val trailingCommitPx = maxRevealPx + with(density) { TrailingCommitExtra.toPx() }
-    val trailingMaxDragPx = trailingCommitPx + with(density) { TrailingMaxExtra.toPx() }
-    val resolvedState = resolveSwipeState(state, initialOffsetDp, coroutineScope, maxRevealPx)
-    val hasVibrated = remember { mutableStateOf(false) }
+    val trailingShortPx = if (effectiveTrailing.isNotEmpty()) with(density) { TrailingShortThreshold.toPx() } else 0f
+    val resistanceStartPx = with(density) { TrailingResistanceStart.toPx() }
+    val trailingLongPx =
+        if (effectiveTrailing.size >= 2) {
+            val minPx = with(density) { TrailingLongMinThreshold.toPx() }
+            val maxPx = with(density) { TrailingLongMaxThreshold.toPx() }
+            (rowWidthPx.intValue * TRAILING_LONG_WIDTH_FRACTION).coerceIn(minPx, maxPx)
+        } else {
+            0f
+        }
+    val trailingMaxDragPx =
+        when (effectiveTrailing.size) {
+            0 -> 0f
+            1 -> with(density) { TrailingSingleMaxDrag.toPx() }
+            else -> trailingLongPx + with(density) { TrailingLongFollowThrough.toPx() }
+        }
+    val resolvedState = resolveSwipeState(state, initialOffsetDp, coroutineScope, trailingMaxDragPx)
+    val hapticStage = remember { mutableIntStateOf(0) }
 
     SwipeRevealBackHandler(enabled = resolvedState.isOpen, onBack = { resolvedState.close() })
 
     val logicalOffset = resolvedState.offsetX.value
-    val isLeadingCommitted = logicalOffset >= thresholdPx
-    val isTrailingCommitted = effectiveTrailing.isNotEmpty() && -logicalOffset >= trailingCommitPx
+    val isLeadingCommitted = maxLeadingPx > 0f && logicalOffset >= thresholdPx
+    val trailingStage =
+        when {
+            effectiveTrailing.isEmpty() -> 0
+            trailingLongPx > 0f && -logicalOffset >= trailingLongPx -> 2
+            trailingShortPx > 0f && -logicalOffset >= trailingShortPx -> 1
+            else -> 0
+        }
+    val activeTrailingAction =
+        when (trailingStage) {
+            2 -> effectiveTrailing.getOrNull(1)?.first ?: effectiveTrailing.firstOrNull()?.first
+            else -> effectiveTrailing.firstOrNull()?.first
+        }
     val leadingBgColor by animateColorAsState(
-        targetValue = if (isLeadingCommitted) leadingAction.commitColor else leadingAction.containerColor,
+        targetValue =
+            if (isLeadingCommitted) {
+                resolvedLeadingAction.commitColor
+            } else {
+                resolvedLeadingAction.containerColor
+            },
         label = "leadingBg",
     )
     val leadingContentColor by animateColorAsState(
-        targetValue = if (isLeadingCommitted) leadingAction.onCommitColor else leadingAction.contentColor,
+        targetValue =
+            if (isLeadingCommitted) {
+                resolvedLeadingAction.onCommitColor
+            } else {
+                resolvedLeadingAction.contentColor
+            },
         label = "leadingContent",
+    )
+    val trailingBgColor by animateColorAsState(
+        targetValue =
+            when {
+                activeTrailingAction == null -> Color.Transparent
+                trailingStage > 0 -> activeTrailingAction.commitColor
+                else -> activeTrailingAction.containerColor
+            },
+        label = "trailingBg",
+    )
+    val trailingContentColor by animateColorAsState(
+        targetValue =
+            when {
+                activeTrailingAction == null -> Color.Transparent
+                trailingStage > 0 -> activeTrailingAction.onCommitColor
+                else -> activeTrailingAction.contentColor
+            },
+        label = "trailingContent",
     )
     val physicalOffsetPx = if (isRtl) -logicalOffset else logicalOffset
 
     Box(
         modifier =
             modifier
+                .onSizeChanged { rowWidthPx.intValue = it.width }
                 .clip(RoundedCornerShape(cornerRadius.dp))
                 .nestedScroll(rememberSwipeNestedScrollConnection(resolvedState))
                 .semantics {
                     if (enabled) {
                         customActions =
                             buildSwipeCustomActions(
-                                leadingAction,
-                                effectiveTrailing,
-                                resolvedState,
-                                onSwipeRight,
+                                leadingAction = if (hasLeadingSwipe) resolvedLeadingAction else null,
+                                trailingActions = effectiveTrailing,
+                                state = resolvedState,
+                                onSwipeRight = resolvedOnSwipeRight,
                             )
                     }
                 }.swipeItemGestures(
                     enabled = swipeEnabled,
                     isRtl = isRtl,
-                    maxRevealPx = maxRevealPx,
-                    trailingCommitPx = if (effectiveTrailing.isEmpty()) 0f else trailingCommitPx,
-                    trailingMaxDragPx = if (effectiveTrailing.isEmpty()) 0f else trailingMaxDragPx,
+                    trailingShortPx = trailingShortPx,
+                    trailingLongPx = trailingLongPx,
+                    resistanceStartPx = resistanceStartPx,
+                    trailingMaxDragPx = trailingMaxDragPx,
                     maxLeadingPx = maxLeadingPx,
                     thresholdPx = thresholdPx,
                     state = resolvedState,
                     coroutineScope = coroutineScope,
-                    hasVibrated = hasVibrated,
+                    hapticStage = hapticStage,
+                    hapticEnabled = hapticEnabled,
                     haptic = haptic,
-                    onSwipeRight = onSwipeRight,
-                    onTrailingCommit = { effectiveTrailing.lastOrNull()?.second?.invoke() },
+                    onSwipeRight = resolvedOnSwipeRight,
+                    onTrailingShortCommit = { effectiveTrailing.firstOrNull()?.second?.invoke() },
+                    onTrailingLongCommit = {
+                        (effectiveTrailing.getOrNull(1) ?: effectiveTrailing.firstOrNull())?.second?.invoke()
+                    },
                 ),
     ) {
         SwipeBackgroundLayer(
             logicalOffset = logicalOffset,
             revealWidthDp = with(density) { abs(logicalOffset).toDp() },
-            leadingAction = leadingAction,
+            leadingAction = resolvedLeadingAction,
             leadingBgColor = leadingBgColor,
             leadingContentColor = leadingContentColor,
-            trailingActions = effectiveTrailing,
-            isTrailingCommitted = isTrailingCommitted,
-            onTrailingClick = { callback ->
-                resolvedState.close()
-                callback()
-            },
+            trailingAction = activeTrailingAction,
+            trailingBgColor = trailingBgColor,
+            trailingContentColor = trailingContentColor,
         )
 
         SwipeForegroundContent(
@@ -166,9 +286,55 @@ fun MeloSwipeableItem(
 }
 
 @Composable
-private fun isSwipeGestureEnabled(enabled: Boolean): Boolean {
-    val isExternalDragActive = LocalTrackDragController.current?.state?.isDragging == true
-    return enabled && !isExternalDragActive
+private fun resolveConfiguredTrailingActions(
+    defaultTrailing: List<Pair<SwipeAction, () -> Unit>>,
+    leftPrimaryActionId: String?,
+    leftSecondaryActionId: String?,
+    track: Track?,
+    isLiked: Boolean,
+    isManuallyQueued: Boolean,
+    trackActionExecutor: (String, Track) -> Boolean,
+    onRemoveFromQueue: (Track) -> Unit,
+): List<Pair<SwipeAction, () -> Unit>> {
+    val hasAnyLeft = leftPrimaryActionId != null || leftSecondaryActionId != null
+    return when {
+        track == null || defaultTrailing.isEmpty() -> defaultTrailing.take(MAX_TRAILING_ACTIONS)
+        !hasAnyLeft -> emptyList()
+        isManuallyQueued -> {
+            val nonQueueActionId =
+                listOfNotNull(leftPrimaryActionId, leftSecondaryActionId).firstOrNull { id ->
+                    id != ActionIds.QUEUE_ADD_TO_QUEUE && id != ActionIds.QUEUE_PLAY_NEXT
+                }
+            val fallback = defaultTrailing.firstOrNull()?.first ?: MeloSwipeActions.queue()
+            // Short swipe removes from manual queue; optional long swipe runs a non-queue configured action.
+            buildList {
+                add(MeloSwipeActions.remove() to { onRemoveFromQueue(track) })
+                if (nonQueueActionId != null) {
+                    val action = MeloSwipeActions.forActionId(nonQueueActionId, fallback, isLiked = isLiked)
+                    val callback: () -> Unit = { trackActionExecutor(nonQueueActionId, track) }
+                    add(action to callback)
+                }
+            }.take(MAX_TRAILING_ACTIONS)
+        }
+        else -> {
+            val fallbackPrimary = defaultTrailing.firstOrNull()?.first ?: MeloSwipeActions.playNext()
+            val fallbackSecondary = defaultTrailing.getOrNull(1)?.first ?: MeloSwipeActions.queue()
+            // Primary triggers on short left swipe; Secondary triggers on long left swipe.
+            buildList {
+                if (leftPrimaryActionId != null) {
+                    val action = MeloSwipeActions.forActionId(leftPrimaryActionId, fallbackPrimary, isLiked = isLiked)
+                    val callback: () -> Unit = { trackActionExecutor(leftPrimaryActionId, track) }
+                    add(action to callback)
+                }
+                if (leftSecondaryActionId != null && leftSecondaryActionId != leftPrimaryActionId) {
+                    val action =
+                        MeloSwipeActions.forActionId(leftSecondaryActionId, fallbackSecondary, isLiked = isLiked)
+                    val callback: () -> Unit = { trackActionExecutor(leftSecondaryActionId, track) }
+                    add(action to callback)
+                }
+            }.take(MAX_TRAILING_ACTIONS)
+        }
+    }
 }
 
 @Composable
@@ -207,40 +373,44 @@ private fun BoxScope.SwipeBackgroundLayer(
     leadingAction: SwipeAction,
     leadingBgColor: Color,
     leadingContentColor: Color,
-    trailingActions: List<Pair<SwipeAction, () -> Unit>>,
-    isTrailingCommitted: Boolean,
-    onTrailingClick: (() -> Unit) -> Unit,
+    trailingAction: SwipeAction?,
+    trailingBgColor: Color,
+    trailingContentColor: Color,
 ) {
     if (logicalOffset > 0f) {
-        LeadingSwipeBackground(
+        SwipeActionBackground(
+            alignment = Alignment.CenterStart,
             revealWidthDp = revealWidthDp,
             action = leadingAction,
             bgColor = leadingBgColor,
             contentColor = leadingContentColor,
         )
-    } else if (logicalOffset < 0f && trailingActions.isNotEmpty()) {
-        TrailingSwipeActions(
+    } else if (logicalOffset < 0f && trailingAction != null) {
+        SwipeActionBackground(
+            alignment = Alignment.CenterEnd,
             revealWidthDp = revealWidthDp,
-            actions = trailingActions,
-            isTrailingCommitted = isTrailingCommitted,
-            onActionClick = onTrailingClick,
+            action = trailingAction,
+            bgColor = trailingBgColor,
+            contentColor = trailingContentColor,
         )
     }
 }
 
 private fun buildSwipeCustomActions(
-    leadingAction: SwipeAction,
+    leadingAction: SwipeAction?,
     trailingActions: List<Pair<SwipeAction, () -> Unit>>,
     state: SwipeRevealState,
     onSwipeRight: () -> Unit,
 ): List<CustomAccessibilityAction> =
     buildList {
-        add(
-            CustomAccessibilityAction(leadingAction.label) {
-                onSwipeRight()
-                true
-            },
-        )
+        if (leadingAction != null) {
+            add(
+                CustomAccessibilityAction(leadingAction.label) {
+                    onSwipeRight()
+                    true
+                },
+            )
+        }
         trailingActions.forEach { (action, callback) ->
             add(
                 CustomAccessibilityAction(action.label) {
@@ -255,19 +425,32 @@ private fun buildSwipeCustomActions(
 private fun Modifier.swipeItemGestures(
     enabled: Boolean,
     isRtl: Boolean,
-    maxRevealPx: Float,
-    trailingCommitPx: Float,
+    trailingShortPx: Float,
+    trailingLongPx: Float,
+    resistanceStartPx: Float,
     trailingMaxDragPx: Float,
     maxLeadingPx: Float,
     thresholdPx: Float,
     state: SwipeRevealState,
     coroutineScope: CoroutineScope,
-    hasVibrated: MutableState<Boolean>,
+    hapticStage: MutableIntState,
+    hapticEnabled: Boolean,
     haptic: HapticFeedback,
     onSwipeRight: () -> Unit,
-    onTrailingCommit: () -> Unit,
+    onTrailingShortCommit: () -> Unit,
+    onTrailingLongCommit: () -> Unit,
 ): Modifier =
-    pointerInput(enabled, isRtl, maxRevealPx, trailingCommitPx, trailingMaxDragPx, maxLeadingPx, thresholdPx) {
+    pointerInput(
+        enabled,
+        isRtl,
+        trailingShortPx,
+        trailingLongPx,
+        resistanceStartPx,
+        trailingMaxDragPx,
+        maxLeadingPx,
+        thresholdPx,
+        hapticEnabled,
+    ) {
         if (!enabled) return@pointerInput
         detectHorizontalDragGestures(
             onDragStart = {
@@ -277,29 +460,47 @@ private fun Modifier.swipeItemGestures(
                 change.consume()
                 val logicalDelta = if (isRtl) -dragAmount else dragAmount
                 coroutineScope.launch {
-                    val newOffset = (state.offsetX.value + logicalDelta).coerceIn(-trailingMaxDragPx, maxLeadingPx)
+                    val current = state.offsetX.value
+                    val inMidZone = -current > resistanceStartPx && -current < trailingLongPx
+                    val applyResistance = trailingLongPx > 0f && logicalDelta < 0f && inMidZone
+                    val adjustedDelta =
+                        if (applyResistance) logicalDelta * TRAILING_MID_DRAG_RESISTANCE else logicalDelta
+                    val newOffset = (current + adjustedDelta).coerceIn(-trailingMaxDragPx, maxLeadingPx)
                     state.offsetX.snapTo(newOffset)
-                    val pastCommit =
-                        newOffset >= thresholdPx || (trailingCommitPx > 0f && -newOffset >= trailingCommitPx)
-                    if (pastCommit && !hasVibrated.value) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        hasVibrated.value = true
-                    } else if (!pastCommit && hasVibrated.value) {
-                        hasVibrated.value = false
+                    val nextStage =
+                        when {
+                            maxLeadingPx > 0f && newOffset >= thresholdPx -> 1
+                            trailingLongPx > 0f && -newOffset >= trailingLongPx -> -2
+                            trailingShortPx > 0f && -newOffset >= trailingShortPx -> -1
+                            else -> 0
+                        }
+                    if (nextStage != hapticStage.intValue) {
+                        if (hapticEnabled && nextStage != 0) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        hapticStage.intValue = nextStage
                     }
                 }
             },
             onDragEnd = {
                 coroutineScope.launch {
-                    hasVibrated.value = false
-                    settleSwipeOffset(state, thresholdPx, maxRevealPx, trailingCommitPx, onSwipeRight, onTrailingCommit)
+                    hapticStage.intValue = 0
+                    settleSwipeOffset(
+                        state = state,
+                        maxLeadingPx = maxLeadingPx,
+                        thresholdPx = thresholdPx,
+                        trailingShortPx = trailingShortPx,
+                        trailingLongPx = trailingLongPx,
+                        onSwipeRight = onSwipeRight,
+                        onTrailingShortCommit = onTrailingShortCommit,
+                        onTrailingLongCommit = onTrailingLongCommit,
+                    )
                 }
             },
             onDragCancel = {
                 coroutineScope.launch {
-                    hasVibrated.value = false
-                    val shouldOpen = state.offsetX.value <= -maxRevealPx * TRAILING_SNAP_FRACTION && maxRevealPx > 0f
-                    if (shouldOpen) state.open() else state.close()
+                    hapticStage.intValue = 0
+                    resetSwipeToIdle(state)
                 }
             },
         )
@@ -307,27 +508,21 @@ private fun Modifier.swipeItemGestures(
 
 private suspend fun settleSwipeOffset(
     state: SwipeRevealState,
+    maxLeadingPx: Float,
     thresholdPx: Float,
-    maxRevealPx: Float,
-    trailingCommitPx: Float,
+    trailingShortPx: Float,
+    trailingLongPx: Float,
     onSwipeRight: () -> Unit,
-    onTrailingCommit: () -> Unit,
+    onTrailingShortCommit: () -> Unit,
+    onTrailingLongCommit: () -> Unit,
 ) {
     val current = state.offsetX.value
     when {
-        current >= thresholdPx -> {
-            onSwipeRight()
-            resetSwipeToIdle(state)
-        }
-
-        trailingCommitPx > 0f && -current >= trailingCommitPx -> {
-            onTrailingCommit()
-            resetSwipeToIdle(state)
-        }
-
-        current <= -maxRevealPx * TRAILING_SNAP_FRACTION && maxRevealPx > 0f -> state.open()
-        else -> state.close()
+        maxLeadingPx > 0f && current >= thresholdPx -> onSwipeRight()
+        trailingLongPx > 0f && -current >= trailingLongPx -> onTrailingLongCommit()
+        trailingShortPx > 0f && -current >= trailingShortPx -> onTrailingShortCommit()
     }
+    resetSwipeToIdle(state)
 }
 
 private suspend fun resetSwipeToIdle(state: SwipeRevealState) {
@@ -344,7 +539,8 @@ private suspend fun resetSwipeToIdle(state: SwipeRevealState) {
 }
 
 @Composable
-private fun BoxScope.LeadingSwipeBackground(
+private fun BoxScope.SwipeActionBackground(
+    alignment: Alignment,
     revealWidthDp: Dp,
     action: SwipeAction,
     bgColor: Color,
@@ -352,7 +548,7 @@ private fun BoxScope.LeadingSwipeBackground(
 ) {
     Box(
         modifier = Modifier.matchParentSize(),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = alignment,
     ) {
         Box(
             modifier =
@@ -363,116 +559,38 @@ private fun BoxScope.LeadingSwipeBackground(
                     .clipToBounds(),
             contentAlignment = Alignment.Center,
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            ) {
-                Icon(
-                    imageVector = action.icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(20.dp),
-                )
-                if (revealWidthDp >= 44.dp) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = action.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = contentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            AnimatedContent(
+                targetState = action,
+                transitionSpec = {
+                    (fadeIn(tween(120)) + scaleIn(initialScale = 0.88f, animationSpec = tween(120))) togetherWith
+                        fadeOut(tween(90))
+                },
+                label = "swipeActionContent",
+            ) { currentAction ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = currentAction.icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(20.dp),
                     )
+                    if (revealWidthDp >= 44.dp) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = currentAction.label,
+                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
+                            color = contentColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun BoxScope.TrailingSwipeActions(
-    revealWidthDp: Dp,
-    actions: List<Pair<SwipeAction, () -> Unit>>,
-    isTrailingCommitted: Boolean,
-    onActionClick: (() -> Unit) -> Unit,
-) {
-    val extraWidth = (revealWidthDp - TrailingButtonWidth * actions.size).coerceAtLeast(0.dp)
-    Box(
-        modifier = Modifier.matchParentSize(),
-        contentAlignment = Alignment.CenterEnd,
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .width(revealWidthDp)
-                    .fillMaxHeight()
-                    .clipToBounds(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            actions.forEachIndexed { index, (action, callback) ->
-                val isLast = index == actions.lastIndex
-                SwipeTrailingActionButton(
-                    action = action,
-                    width = if (isLast) TrailingButtonWidth + extraWidth else TrailingButtonWidth,
-                    isCommitted = isTrailingCommitted && isLast,
-                    onClick = { onActionClick(callback) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SwipeTrailingActionButton(
-    action: SwipeAction,
-    width: Dp,
-    isCommitted: Boolean,
-    onClick: () -> Unit,
-) {
-    val bgColor by animateColorAsState(
-        targetValue = if (isCommitted) action.commitColor else action.containerColor,
-        label = "trailingBtnBg",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (isCommitted) action.onCommitColor else action.contentColor,
-        label = "trailingBtnContent",
-    )
-    Box(
-        modifier =
-            Modifier
-                .width(width)
-                .fillMaxHeight()
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .background(bgColor)
-                .clickable(
-                    role = Role.Button,
-                    onClick = onClick,
-                ).semantics {
-                    contentDescription = action.label
-                },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        ) {
-            Icon(
-                imageVector = action.icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = action.label,
-                style = MaterialTheme.typography.labelSmall,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

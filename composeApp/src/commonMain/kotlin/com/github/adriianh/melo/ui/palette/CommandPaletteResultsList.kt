@@ -57,7 +57,10 @@ import com.github.adriianh.melo.resources.palette_enter_badge
 import com.github.adriianh.melo.resources.palette_footer_nav_hints
 import com.github.adriianh.melo.resources.palette_footer_prefix_hints
 import com.github.adriianh.melo.resources.palette_section_online
+import com.github.adriianh.melo.shortcuts.LocalKeymap
+import com.github.adriianh.melo.shortcuts.rememberKeyLabels
 import com.github.adriianh.melo.ui.search.buildHighlightedTitle
+import com.github.adriianh.melo.ui.settings.shortcuts.KeyCapSequence
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.isMacOsPlatform
@@ -271,6 +274,18 @@ private fun PaletteResultRow(
             color = MeloColors.textMuted,
             maxLines = 1,
         )
+
+        val shortcutBinding = result.actionId?.let { LocalKeymap.current[it]?.firstOrNull() }
+        if (shortcutBinding != null) {
+            val isMacOs = remember { isMacOsPlatform() }
+            val keyLabels = rememberKeyLabels()
+            KeyCapSequence(
+                binding = shortcutBinding,
+                isMacOs = isMacOs,
+                labels = keyLabels,
+                compact = true,
+            )
+        }
 
         if (isSelected) {
             PaletteKeyBadge(
