@@ -6,6 +6,7 @@
 
 package com.github.adriianh.melo
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +28,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -58,12 +63,17 @@ import com.github.adriianh.melo.resources.sidebar_drop_failed
 import com.github.adriianh.melo.resources.sidebar_liked_music
 import com.github.adriianh.melo.shortcuts.AppShortcutActionExecutor
 import com.github.adriianh.melo.shortcuts.CaptureModeTracker
+import com.github.adriianh.melo.shortcuts.KeyboardNavigationController
 import com.github.adriianh.melo.shortcuts.LocalCaptureModeTracker
+import com.github.adriianh.melo.shortcuts.LocalKeyboardNavigationController
 import com.github.adriianh.melo.shortcuts.LocalKeymap
 import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
+import com.github.adriianh.melo.shortcuts.LocalSearchFocusController
 import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
 import com.github.adriianh.melo.shortcuts.LocalShortcutContextStack
 import com.github.adriianh.melo.shortcuts.LocalTextInputFocusTracker
+import com.github.adriianh.melo.shortcuts.MobileSensorGesturesEffect
+import com.github.adriianh.melo.shortcuts.SearchFocusController
 import com.github.adriianh.melo.shortcuts.ShortcutContextStack
 import com.github.adriianh.melo.shortcuts.ShortcutDispatcher
 import com.github.adriianh.melo.shortcuts.TextInputFocusTracker
@@ -243,6 +253,8 @@ fun App(
         }
     }
 
+    val keyboardNavController = remember { KeyboardNavigationController() }
+
     ProvideAppLocale(appLanguage = settings.appLanguage) {
         MeloTheme(
             state = appearanceState,
@@ -389,6 +401,7 @@ fun App(
             val shortcutContextStack = remember { ShortcutContextStack() }
             val textInputFocusTracker = remember { TextInputFocusTracker() }
             val captureModeTracker = remember { CaptureModeTracker() }
+            val searchFocusController = remember { SearchFocusController() }
             val isMacOs = remember { isMacOsPlatform() }
             val openLikedMusic: () -> Unit =
                 remember(settings.sessionCookies, likedMusicLabel, appState) {
@@ -411,6 +424,8 @@ fun App(
                     playerViewModel,
                     queueViewModel,
                     shareViewModel,
+                    shortcutContextStack,
+                    searchFocusController,
                     windowSizeClass.isCompact,
                     onToggleTheme,
                     openLikedMusic,
@@ -421,6 +436,8 @@ fun App(
                         playerViewModel = playerViewModel,
                         queueViewModel = queueViewModel,
                         shareViewModel = shareViewModel,
+                        contextStack = shortcutContextStack,
+                        searchFocusController = searchFocusController,
                         isCompact = windowSizeClass.isCompact,
                         onToggleSidebar = { localSidebarToggleTick++ },
                         onToggleTheme = onToggleTheme,
@@ -437,7 +454,13 @@ fun App(
             val reverseIndexState = androidx.compose.runtime.rememberUpdatedState(reverseKeymapIndex)
             val executorState = androidx.compose.runtime.rememberUpdatedState(actionExecutor)
             val shortcutDispatcher =
-                remember(shortcutContextStack, textInputFocusTracker, captureModeTracker, isMacOs) {
+                remember(
+                    shortcutContextStack,
+                    textInputFocusTracker,
+                    captureModeTracker,
+                    keyboardNavController,
+                    isMacOs,
+                ) {
                     ShortcutDispatcher(
                         reverseIndexProvider = { reverseIndexState.value },
                         contextStack = shortcutContextStack,
@@ -445,19 +468,44 @@ fun App(
                         isCaptureModeActive = { captureModeTracker.isCapturing },
                         isMacOs = isMacOs,
                         clockMs = { Clock.System.now().toEpochMilliseconds() },
+                        isKeyboardNavActive = { keyboardNavController.isActive },
                         onExecute = { actionId -> executorState.value.execute(actionId) },
                     )
                 }
+            val handleRootKeyEvent: (KeyEvent) -> Boolean = { event ->
+                val hasDialogOverlay =
+                    appState.showShortcutsHelp ||
+                        appState.showCommandPalette ||
+                        appState.showSettingsSheet
+                val hasOverlay =
+                    shortcutContextStack.hasModalDialog ||
+                        appState.isNowPlayingExpanded ||
+                        hasDialogOverlay
+                keyboardNavController.handleKeyEvent(
+                    event = event,
+                    focusManager = focusManager,
+                    isTextInputFocused = textInputFocusTracker.isFocused,
+                    isCaptureModeActive = captureModeTracker.isCapturing,
+                    hasModalOrOverlay = hasOverlay,
+                ) ||
+                    shortcutDispatcher.dispatch(event)
+            }
+            val latestRootKeyHandler = androidx.compose.runtime.rememberUpdatedState(handleRootKeyEvent)
             val windowActivity = LocalWindowActivity.current
             LaunchedEffect(windowActivity) {
                 if (!windowActivity.isVisible) {
                     shortcutDispatcher.clearPressedKeys()
                 }
             }
-            DisposableEffect(shortcutDispatcher, onRegisterWindowKeyHandler) {
-                onRegisterWindowKeyHandler { event -> shortcutDispatcher.dispatch(event) }
+            DisposableEffect(onRegisterWindowKeyHandler) {
+                onRegisterWindowKeyHandler { event -> latestRootKeyHandler.value(event) }
                 onDispose { onRegisterWindowKeyHandler(null) }
             }
+            MobileSensorGesturesEffect(
+                overrides = settings.mobileGestures,
+                hasTrack = hasTrack,
+                onAction = { actionId -> executorState.value.execute(actionId) },
+            )
 
             CompositionLocalProvider(
                 LocalMeloSnackbar provides appState.snackbarState,
@@ -476,6 +524,8 @@ fun App(
                 LocalShortcutContextStack provides shortcutContextStack,
                 LocalTextInputFocusTracker provides textInputFocusTracker,
                 LocalCaptureModeTracker provides captureModeTracker,
+                LocalKeyboardNavigationController provides keyboardNavController,
+                LocalSearchFocusController provides searchFocusController,
                 LocalShortcutActionExecutor provides { actionId -> executorState.value.execute(actionId) },
             ) {
                 BackgroundLayerHost(
@@ -490,9 +540,41 @@ fun App(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .onPreviewKeyEvent { event -> shortcutDispatcher.dispatch(event) },
+                                .pointerInput(keyboardNavController) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val isPress = event.type == PointerEventType.Press
+                                            if (isPress && keyboardNavController.isActive) {
+                                                keyboardNavController.deactivate()
+                                            }
+                                        }
+                                    }
+                                }.onPreviewKeyEvent { event -> latestRootKeyHandler.value(event) },
                     ) {
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        val hasPrimaryOverlay =
+                            shortcutContextStack.hasModalDialog ||
+                                appState.isNowPlayingExpanded ||
+                                appState.showSettingsSheet
+                        val hasSecondaryOverlay =
+                            appState.showCommandPalette ||
+                                appState.showShortcutsHelp ||
+                                appState.showLoginDialog
+                        val hasFullOverlay =
+                            hasPrimaryOverlay ||
+                                hasSecondaryOverlay ||
+                                appState.activeWrappedYear != null
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .focusGroup()
+                                    .focusProperties {
+                                        onEnter = {
+                                            if (hasFullOverlay) cancelFocusChange()
+                                        }
+                                    },
+                        ) {
                             titleBar()
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 AdaptiveScaffold(

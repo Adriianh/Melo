@@ -22,6 +22,8 @@ internal class AppShortcutActionExecutor(
     private val playerViewModel: PlayerViewModel,
     private val queueViewModel: QueueViewModel,
     private val shareViewModel: ShareViewModel,
+    private val contextStack: ShortcutContextStack,
+    private val searchFocusController: SearchFocusController,
     private val isCompact: Boolean,
     private val onToggleSidebar: () -> Unit,
     private val onToggleTheme: () -> Unit,
@@ -56,11 +58,7 @@ internal class AppShortcutActionExecutor(
             ActionIds.NAV_LIBRARY -> runTrue { appState.selectTabFromOverlay(MainTab.LIBRARY) }
             ActionIds.NAV_STATISTICS -> runTrue { appState.selectTabFromOverlay(MainTab.STATISTICS) }
             ActionIds.NAV_BACK -> runTrue { appState.navigateBack() }
-            ActionIds.NAV_FOCUS_SEARCH ->
-                runTrue {
-                    appState.selectTabFromOverlay(MainTab.SEARCH)
-                    appState.focusSearchTick++
-                }
+            ActionIds.NAV_FOCUS_SEARCH -> focusSearch()
             ActionIds.NAV_LIKED_MUSIC -> runTrue { onOpenLikedMusic() }
             ActionIds.LIBRARY_NEW_PLAYLIST -> runTrue { appState.openCreatePlaylistDialog() }
             ActionIds.LIBRARY_TOGGLE_OFFLINE -> runTrue { onToggleOfflineMode() }
@@ -110,6 +108,18 @@ internal class AppShortcutActionExecutor(
         queueViewModel.startRadio(track)
         return true
     }
+
+    private fun focusSearch(): Boolean =
+        when {
+            contextStack.hasModalDialog -> searchFocusController.focusActiveSearch(modalOnly = true)
+            !appState.isNowPlayingExpanded && searchFocusController.focusActiveSearch(modalOnly = false) -> true
+            else -> {
+                searchFocusController.pendingNavigateToSearchFocus = true
+                appState.selectTabFromOverlay(MainTab.SEARCH)
+                appState.focusSearchTick++
+                true
+            }
+        }
 
     private fun toggleCommandPalette(): Boolean {
         if (isCompact) return false

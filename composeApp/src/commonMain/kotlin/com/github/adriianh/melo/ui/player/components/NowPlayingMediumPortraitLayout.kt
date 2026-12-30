@@ -15,7 +15,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -26,26 +25,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.player.AudioOutputDevice
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.player_now_playing_from_album
 import com.github.adriianh.melo.resources.player_now_playing_header_label
+import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
+import com.github.adriianh.melo.shortcuts.meloArtworkGestures
 import com.github.adriianh.melo.util.PlayerProgressState
 import com.github.adriianh.melo.util.PlayerUiState
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
-
-private const val SWIPE_UP_LYRICS_THRESHOLD_PX = -72f
 
 @Composable
 internal fun MediumPortraitNowPlayingLayout(
@@ -67,26 +61,12 @@ internal fun MediumPortraitNowPlayingLayout(
 ) {
     val hasLyrics = state.trackLyrics.hasDisplayableLyrics()
     val effectiveShowLyrics = showLyrics && (hasLyrics || state.isLyricsLoading)
-    var cumulativeDragY by remember { mutableFloatStateOf(0f) }
 
     Column(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 12.dp)
-                .pointerInput(hasLyrics, effectiveShowLyrics) {
-                    if (!hasLyrics || effectiveShowLyrics) return@pointerInput
-                    detectVerticalDragGestures(
-                        onDragStart = { cumulativeDragY = 0f },
-                        onVerticalDrag = { _, dragAmount -> cumulativeDragY += dragAmount },
-                        onDragEnd = {
-                            if (cumulativeDragY < SWIPE_UP_LYRICS_THRESHOLD_PX) {
-                                actions.onToggleLyrics()
-                            }
-                            cumulativeDragY = 0f
-                        },
-                    )
-                },
+                .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AnimatedContent(
@@ -175,14 +155,21 @@ internal fun MediumPortraitNowPlayingLayout(
                         contentAlignment = Alignment.Center,
                     ) {
                         val artworkSide = minOf(maxWidth - 24.dp, maxHeight - 16.dp, 360.dp).coerceAtLeast(120.dp)
+                        val shortcutExecutor = LocalShortcutActionExecutor.current
                         FullscreenArtworkCard(
                             albumArt = state.albumArt,
                             title = state.title,
                             isBuffering = state.isBuffering,
                             activeAccent = activeAccent,
                             cornerRadius = artworkCornerRadiusDp.dp,
-                            onClick = if (hasLyrics) actions.onToggleLyrics else null,
-                            modifier = Modifier.size(artworkSide),
+                            onClick = null,
+                            modifier =
+                                Modifier
+                                    .size(artworkSide)
+                                    .meloArtworkGestures(
+                                        enabled = true,
+                                        onAction = { actionId -> shortcutExecutor(actionId) },
+                                    ),
                         )
                     }
 

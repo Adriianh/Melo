@@ -38,7 +38,7 @@ private val defaultSidebarBindings: List<KeyBinding>
 fun commandPaletteShortcutLabel(bindings: List<KeyBinding> = defaultPaletteBindings): String =
     bindings.firstOrNull()?.let {
         KeyLabelFormatter.compactShortcutLabel(it, isMacOs = isMacOsPlatform())
-    } ?: if (isMacOsPlatform()) "⌘K" else "Ctrl+K"
+    } ?: if (isMacOsPlatform()) "⌘P" else "Ctrl+P"
 
 fun sidebarToggleShortcutLabel(bindings: List<KeyBinding> = defaultSidebarBindings): String =
     bindings.firstOrNull()?.let {

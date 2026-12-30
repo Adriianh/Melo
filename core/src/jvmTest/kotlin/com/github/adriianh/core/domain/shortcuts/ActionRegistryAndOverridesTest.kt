@@ -182,6 +182,31 @@ class ActionRegistryAndOverridesTest {
     }
 
     @Test
+    fun mobileGestureActionFirstQueriesReturnAvailableAndInUseSlots() {
+        val nextAction = requireNotNull(ActionRegistry.findById(ActionIds.PLAYER_NEXT))
+        val assigned = MobileGestureResolver.slotsForAction(ActionIds.PLAYER_NEXT, null)
+        assertTrue(MobileGestureSlot.MINI_PLAYER_SWIPE_LEFT in assigned)
+        assertTrue(MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_LEFT in assigned)
+
+        val available = MobileGestureResolver.availableSlotsForAction(nextAction, null)
+        assertTrue(MobileGestureSlot.SENSOR_SHAKE in available)
+        assertTrue(MobileGestureSlot.HARDWARE_VOLUME_UP_LONG_PRESS in available)
+        assertFalse(MobileGestureSlot.MINI_PLAYER_SWIPE_LEFT in available)
+
+        val inUse = MobileGestureResolver.inUseSlotsForAction(nextAction, null).toMap()
+        assertEquals(ActionIds.PLAYER_PREVIOUS, inUse[MobileGestureSlot.MINI_PLAYER_SWIPE_RIGHT])
+
+        val withShake =
+            MobileGestureResolver.withOverride(null, MobileGestureSlot.SENSOR_SHAKE, ActionIds.PLAYER_NEXT)
+        assertTrue(MobileGestureSlot.SENSOR_SHAKE in MobileGestureResolver.slotsForAction(ActionIds.PLAYER_NEXT, withShake))
+        assertTrue(MobileGestureResolver.isActionCustomized(nextAction, withShake))
+
+        val reset = MobileGestureResolver.resetAction(withShake, ActionIds.PLAYER_NEXT)
+        assertFalse(MobileGestureSlot.SENSOR_SHAKE in MobileGestureResolver.slotsForAction(ActionIds.PLAYER_NEXT, reset))
+        assertFalse(MobileGestureResolver.isActionCustomized(nextAction, reset))
+    }
+
+    @Test
     fun conflictDetectionRespectsContextOverlapMatrix() {
         assertTrue(ShortcutConflictDetector.contextsOverlap(ShortcutContext.APP_WIDE, ShortcutContext.NOW_PLAYING))
         assertTrue(ShortcutConflictDetector.contextsOverlap(ShortcutContext.APP_WIDE, ShortcutContext.APP_WIDE))
@@ -279,6 +304,9 @@ class ActionRegistryAndOverridesTest {
         assertEquals(emptyList(), resolved[ActionIds.PLAYER_NEXT])
         assertEquals(emptyList(), resolved[ActionIds.PLAYER_REPEAT])
         // Shuffle remained default because its only imported binding was reserved.
-        assertEquals(listOf(KeyBinding.char("s")), resolved[ActionIds.PLAYER_SHUFFLE])
+        assertEquals(
+            listOf(KeyBinding.char("s", mod = true), KeyBinding.char("s")),
+            resolved[ActionIds.PLAYER_SHUFFLE],
+        )
     }
 }

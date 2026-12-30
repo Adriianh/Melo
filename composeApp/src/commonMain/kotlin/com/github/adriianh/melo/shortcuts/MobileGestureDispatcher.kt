@@ -1,4 +1,4 @@
-@file:Suppress("LongParameterList", "TooManyFunctions")
+@file:Suppress("LongMethod", "LongParameterList", "TooManyFunctions")
 
 package com.github.adriianh.melo.shortcuts
 
@@ -28,8 +28,8 @@ private val EDGE_BACK_EXCLUSION_ZONE = 24.dp
 private const val DOUBLE_TAP_ZONE_FRACTION = 0.33f
 
 /**
- * Attaches customizable swipe gestures (left, right, up) to the compact mini player bar,
- * respecting Android's 24.dp edge-back exclusion zone and TalkBack custom actions.
+ * Attaches customizable swipe (left/right/up/down) and long-press gestures to the compact mini
+ * player bar, respecting Android's 24.dp edge-back exclusion zone and TalkBack custom actions.
  */
 fun Modifier.meloMiniPlayerGestures(
     enabled: Boolean,
@@ -49,7 +49,11 @@ fun Modifier.meloMiniPlayerGestures(
         val leftAction = MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_LEFT, overrides)
         val rightAction = MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_RIGHT, overrides)
         val upAction = MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_UP, overrides)
-        val a11yActions = buildGestureA11yActions(listOfNotNull(leftAction, rightAction, upAction), onAction)
+        val downAction = MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_SWIPE_DOWN, overrides)
+        val longPressAction =
+            MobileGestureResolver.resolveActionId(MobileGestureSlot.MINI_PLAYER_LONG_PRESS, overrides)
+        val uniqueIds = listOfNotNull(leftAction, rightAction, upAction, downAction, longPressAction).distinct()
+        val a11yActions = buildGestureA11yActions(uniqueIds, onAction)
 
         this
             .withGestureA11y(a11yActions)
@@ -61,12 +65,24 @@ fun Modifier.meloMiniPlayerGestures(
                 hapticEnabled = hapticEnabled,
                 haptic = haptic,
                 onAction = onAction,
-            ).verticalSwipeUpAction(upAction, vThresholdPx, hapticEnabled, haptic, onAction)
+            ).verticalSwipeAction(
+                upAction = upAction,
+                downAction = downAction,
+                thresholdPx = vThresholdPx,
+                hapticEnabled = hapticEnabled,
+                haptic = haptic,
+                onAction = onAction,
+            ).longPressOnlyAction(
+                longPressAction = longPressAction,
+                hapticEnabled = hapticEnabled,
+                haptic = haptic,
+                onAction = onAction,
+            )
     }
 
 /**
- * Attaches customizable swipe (left/right/up) and double-tap (left/center/right) gestures to
- * the Now Playing artwork area on touch devices.
+ * Attaches customizable swipe (left/right/up/down), double-tap (left/center/right), and
+ * long-press gestures to the Now Playing artwork area on touch devices.
  */
 fun Modifier.meloArtworkGestures(
     enabled: Boolean,
@@ -89,21 +105,27 @@ fun Modifier.meloArtworkGestures(
             MobileGestureResolver.resolveActionId(MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_RIGHT, overrides)
         val swipeUp =
             MobileGestureResolver.resolveActionId(MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_UP, overrides)
+        val swipeDown =
+            MobileGestureResolver.resolveActionId(MobileGestureSlot.NOW_PLAYING_ARTWORK_SWIPE_DOWN, overrides)
         val doubleTapCenter =
             MobileGestureResolver.resolveActionId(MobileGestureSlot.NOW_PLAYING_ARTWORK_DOUBLE_TAP, overrides)
         val doubleTapLeft =
             MobileGestureResolver.resolveActionId(MobileGestureSlot.NOW_PLAYING_ARTWORK_DOUBLE_TAP_LEFT, overrides)
         val doubleTapRight =
             MobileGestureResolver.resolveActionId(MobileGestureSlot.NOW_PLAYING_ARTWORK_DOUBLE_TAP_RIGHT, overrides)
+        val longPress =
+            MobileGestureResolver.resolveActionId(MobileGestureSlot.NOW_PLAYING_ARTWORK_LONG_PRESS, overrides)
 
         val uniqueIds =
             listOfNotNull(
                 swipeLeft,
                 swipeRight,
                 swipeUp,
+                swipeDown,
                 doubleTapCenter,
                 doubleTapLeft,
                 doubleTapRight,
+                longPress,
             ).distinct()
         val a11yActions = buildGestureA11yActions(uniqueIds, onAction)
 
@@ -117,8 +139,22 @@ fun Modifier.meloArtworkGestures(
                 hapticEnabled = hapticEnabled,
                 haptic = haptic,
                 onAction = onAction,
-            ).verticalSwipeUpAction(swipeUp, vThresholdPx, hapticEnabled, haptic, onAction)
-            .doubleTapZoneAction(doubleTapCenter, doubleTapLeft, doubleTapRight, hapticEnabled, haptic, onAction)
+            ).verticalSwipeAction(
+                upAction = swipeUp,
+                downAction = swipeDown,
+                thresholdPx = vThresholdPx,
+                hapticEnabled = hapticEnabled,
+                haptic = haptic,
+                onAction = onAction,
+            ).doubleTapAndLongPressAction(
+                centerAction = doubleTapCenter,
+                leftAction = doubleTapLeft,
+                rightAction = doubleTapRight,
+                longPressAction = longPress,
+                hapticEnabled = hapticEnabled,
+                haptic = haptic,
+                onAction = onAction,
+            )
     }
 
 private fun Modifier.withGestureA11y(a11yActions: List<CustomAccessibilityAction>): Modifier =
@@ -132,8 +168,9 @@ private fun Modifier.horizontalSwipeAction(
     hapticEnabled: Boolean,
     haptic: HapticFeedback,
     onAction: (String) -> Unit,
-): Modifier =
-    pointerInput(leftAction, rightAction, hapticEnabled) {
+): Modifier {
+    if (leftAction == null && rightAction == null) return this
+    return pointerInput(leftAction, rightAction, hapticEnabled) {
         var startX = 0f
         var totalDragX = 0f
         detectHorizontalDragGestures(
@@ -154,21 +191,25 @@ private fun Modifier.horizontalSwipeAction(
             onHorizontalDrag = { _, dragAmount -> totalDragX += dragAmount },
         )
     }
+}
 
-private fun Modifier.verticalSwipeUpAction(
+private fun Modifier.verticalSwipeAction(
     upAction: String?,
+    downAction: String?,
     thresholdPx: Float,
     hapticEnabled: Boolean,
     haptic: HapticFeedback,
     onAction: (String) -> Unit,
-): Modifier =
-    pointerInput(upAction, hapticEnabled) {
+): Modifier {
+    if (upAction == null && downAction == null) return this
+    return pointerInput(upAction, downAction, hapticEnabled) {
         var totalDragY = 0f
         detectVerticalDragGestures(
             onDragStart = { totalDragY = 0f },
             onDragEnd = {
-                if (totalDragY <= -thresholdPx) {
-                    triggerGestureAction(upAction, hapticEnabled, haptic, onAction)
+                when {
+                    totalDragY <= -thresholdPx -> triggerGestureAction(upAction, hapticEnabled, haptic, onAction)
+                    totalDragY >= thresholdPx -> triggerGestureAction(downAction, hapticEnabled, haptic, onAction)
                 }
                 totalDragY = 0f
             },
@@ -176,29 +217,69 @@ private fun Modifier.verticalSwipeUpAction(
             onVerticalDrag = { _, dragAmount -> totalDragY += dragAmount },
         )
     }
+}
 
-private fun Modifier.doubleTapZoneAction(
+private fun Modifier.doubleTapAndLongPressAction(
     centerAction: String?,
     leftAction: String?,
     rightAction: String?,
+    longPressAction: String?,
     hapticEnabled: Boolean,
     haptic: HapticFeedback,
     onAction: (String) -> Unit,
-): Modifier =
-    pointerInput(centerAction, leftAction, rightAction, hapticEnabled) {
+): Modifier {
+    val hasAnyTap = centerAction != null || leftAction != null || rightAction != null
+    if (!hasAnyTap && longPressAction == null) return this
+    return pointerInput(centerAction, leftAction, rightAction, longPressAction, hapticEnabled) {
         detectTapGestures(
-            onDoubleTap = { offset ->
-                val fraction = offset.x / size.width.toFloat().coerceAtLeast(1f)
-                val chosen =
-                    when {
-                        fraction < DOUBLE_TAP_ZONE_FRACTION -> leftAction ?: centerAction
-                        fraction > 1f - DOUBLE_TAP_ZONE_FRACTION -> rightAction ?: centerAction
-                        else -> centerAction
+            onDoubleTap =
+                if (hasAnyTap) {
+                    { offset ->
+                        val fraction = offset.x / size.width.toFloat().coerceAtLeast(1f)
+                        val chosen =
+                            when {
+                                fraction < DOUBLE_TAP_ZONE_FRACTION -> leftAction ?: centerAction
+                                fraction > 1f - DOUBLE_TAP_ZONE_FRACTION -> rightAction ?: centerAction
+                                else -> centerAction
+                            }
+                        triggerGestureAction(chosen, hapticEnabled, haptic, onAction)
                     }
-                triggerGestureAction(chosen, hapticEnabled, haptic, onAction)
+                } else {
+                    null
+                },
+            onLongPress =
+                if (longPressAction != null) {
+                    {
+                        if (hapticEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        onAction(longPressAction)
+                    }
+                } else {
+                    null
+                },
+        )
+    }
+}
+
+private fun Modifier.longPressOnlyAction(
+    longPressAction: String?,
+    hapticEnabled: Boolean,
+    haptic: HapticFeedback,
+    onAction: (String) -> Unit,
+): Modifier {
+    if (longPressAction == null) return this
+    return pointerInput(longPressAction, hapticEnabled) {
+        detectTapGestures(
+            onLongPress = {
+                if (hapticEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+                onAction(longPressAction)
             },
         )
     }
+}
 
 @Composable
 private fun buildGestureA11yActions(

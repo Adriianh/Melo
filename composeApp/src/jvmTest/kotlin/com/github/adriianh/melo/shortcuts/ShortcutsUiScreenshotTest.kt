@@ -24,10 +24,12 @@ import androidx.compose.ui.unit.sp
 import com.github.adriianh.core.domain.model.shortcuts.KeyBinding
 import com.github.adriianh.core.domain.model.shortcuts.NamedKey
 import com.github.adriianh.core.domain.shortcuts.ActionIds
+import com.github.adriianh.core.domain.shortcuts.ActionRegistry
 import com.github.adriianh.core.domain.shortcuts.KeymapResolver
 import com.github.adriianh.core.domain.shortcuts.ReservedReason
 import com.github.adriianh.melo.theme.MeloTheme
 import com.github.adriianh.melo.ui.components.MeloShortcutTooltipBubble
+import com.github.adriianh.melo.ui.settings.shortcuts.ActionGesturePickerBody
 import com.github.adriianh.melo.ui.settings.shortcuts.CaptureState
 import com.github.adriianh.melo.ui.settings.shortcuts.InPlaceCapturingCard
 import com.github.adriianh.melo.ui.settings.shortcuts.InPlaceConflictCard
@@ -46,7 +48,7 @@ import kotlin.test.assertTrue
 class ShortcutsUiScreenshotTest {
     @Test
     fun group1MigratedShortcutLabelsProduceZeroPixelDiffAgainstLegacyLabels() {
-        val legacyPaletteLabel = if (isMacOsPlatform()) "⌘K" else "Ctrl+K"
+        val legacyPaletteLabel = if (isMacOsPlatform()) "⌘P" else "Ctrl+P"
         val legacySidebarLabel = if (isMacOsPlatform()) "⌘B" else "Ctrl+B"
 
         val legacyPng =
@@ -265,11 +267,41 @@ class ShortcutsUiScreenshotTest {
                     )
                 }
             }
+        val wideThreeColumnHelpSheetPng =
+            renderPng(width = 1080, height = 720) {
+                MeloTheme(isDarkTheme = true) {
+                    ShortcutsHelpSheetBody(
+                        keymap = KeymapResolver.resolveAll(null),
+                        isCompact = false,
+                        isMacOs = false,
+                        keyLabels = KeyLabels.Default,
+                        canCustomize = true,
+                        onCustomize = {},
+                        onDismiss = {},
+                    )
+                }
+            }
 
         assertTrue(tooltipWithKeyPng.size > 500)
         assertTrue(tooltipWithoutKeyPng.size > 500)
         assertTrue(!tooltipWithKeyPng.contentEquals(tooltipWithoutKeyPng))
         assertTrue(helpSheetPng.size > 2_000)
+        assertTrue(wideThreeColumnHelpSheetPng.size > 2_000)
+        assertTrue(!helpSheetPng.contentEquals(wideThreeColumnHelpSheetPng))
+
+        val gesturePickerPng =
+            renderPng(width = 420, height = 640) {
+                MeloTheme(isDarkTheme = true) {
+                    ActionGesturePickerBody(
+                        action = requireNotNull(ActionRegistry.findById(ActionIds.PLAYER_NEXT)),
+                        overrides = null,
+                        onAssignAvailable = {},
+                        onRemoveAssigned = {},
+                        onRequestReassign = { _, _ -> },
+                    )
+                }
+            }
+        assertTrue(gesturePickerPng.size > 1_000)
     }
 
     private fun renderPng(

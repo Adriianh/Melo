@@ -173,7 +173,6 @@ internal fun CompactNowPlayingLayout(
                         positionMs = positionMs,
                         progressFlow = progressFlow,
                         activeAccent = activeAccent,
-                        hasLyrics = hasLyrics,
                         showLiveLyricStrip = showLiveLyricStrip,
                         artworkCornerRadiusDp = artworkCornerRadiusDp,
                         lyricsConfig = lyricsConfig,
@@ -247,7 +246,6 @@ private fun CompactArtworkView(
     positionMs: Long,
     progressFlow: StateFlow<PlayerProgressState>?,
     activeAccent: Color,
-    hasLyrics: Boolean,
     showLiveLyricStrip: Boolean,
     artworkCornerRadiusDp: Int,
     lyricsConfig: NowPlayingLyricsConfig,
@@ -293,7 +291,7 @@ private fun CompactArtworkView(
                 isBuffering = state.isBuffering,
                 activeAccent = activeAccent,
                 cornerRadius = artworkCornerRadiusDp.dp,
-                onClick = if (hasLyrics) actions.onToggleLyrics else null,
+                onClick = null,
                 modifier =
                     Modifier
                         .size(artworkSide)

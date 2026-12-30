@@ -11,6 +11,7 @@ import com.github.adriianh.core.domain.model.shortcuts.MAX_BINDINGS_PER_ACTION
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureOverrides
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureResolver
 import com.github.adriianh.core.domain.model.shortcuts.MobileGestureSlot
+import com.github.adriianh.core.domain.model.shortcuts.ShakeSensitivity
 import com.github.adriianh.core.domain.shortcuts.DesktopOs
 import com.github.adriianh.core.domain.shortcuts.KeybindImportPreview
 import com.github.adriianh.core.domain.shortcuts.KeymapResolver
@@ -226,6 +227,17 @@ class ShortcutsViewModel(
         actionId: String?,
     ) {
         val next = MobileGestureResolver.withOverride(_uiState.value.gestureOverrides, slot, actionId)
+        persistGestureOverrides(next)
+    }
+
+    fun setShakeSensitivity(sensitivity: ShakeSensitivity) {
+        val next =
+            (_uiState.value.gestureOverrides ?: MobileGestureOverrides()).copy(shakeSensitivity = sensitivity)
+        persistGestureOverrides(next)
+    }
+
+    fun resetMobileGestureAction(actionId: String) {
+        val next = MobileGestureResolver.resetAction(_uiState.value.gestureOverrides, actionId)
         persistGestureOverrides(next)
     }
 
