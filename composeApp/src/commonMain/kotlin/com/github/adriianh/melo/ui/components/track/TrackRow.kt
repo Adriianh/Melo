@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ import com.github.adriianh.melo.resources.a11y_more_options
 import com.github.adriianh.melo.resources.a11y_not_selected
 import com.github.adriianh.melo.resources.a11y_now_playing
 import com.github.adriianh.melo.resources.a11y_selected
+import com.github.adriianh.melo.shortcuts.LocalFocusedTrackController
 import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.desktopTrackDragSource
@@ -95,6 +97,10 @@ fun TrackRow(
     var moreButtonBounds by remember { mutableStateOf<Rect?>(null) }
     var isRowFocused by remember { mutableStateOf(false) }
     var isMoreButtonFocused by remember { mutableStateOf(false) }
+    val focusedTrackController = LocalFocusedTrackController.current
+    DisposableEffect(track.id) {
+        onDispose { focusedTrackController.clearIfMatches(track.id) }
+    }
     val hoverSource = remember { MutableInteractionSource() }
     val isRowHovered by hoverSource.collectIsHoveredAsState()
     val isDesktop = remember { getPlatform().type == PlatformType.DESKTOP }
@@ -154,8 +160,10 @@ fun TrackRow(
                 .background(backgroundColor)
                 .then(rowBorderModifier)
                 .meloFocusRing(rowShape)
-                .onFocusChanged { isRowFocused = it.isFocused }
-                .hoverable(hoverSource)
+                .onFocusChanged { focusState ->
+                    isRowFocused = focusState.isFocused
+                    focusedTrackController.setFocused(track, focusState.hasFocus)
+                }.hoverable(hoverSource)
                 .onGloballyPositioned { rowBounds = it.boundsInWindow() }
                 .songMenuRightClick(
                     enabled = isEnabled && !isSelectionMode && hasContextMenu,

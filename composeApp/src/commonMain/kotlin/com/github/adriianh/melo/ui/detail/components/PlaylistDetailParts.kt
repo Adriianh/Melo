@@ -358,6 +358,7 @@ fun LazyItemScope.ReorderablePlaylistTrackItem(
                 ),
             leadingAction = MeloSwipeActions.like(isLiked = swipeRightIcon == Icons.Default.HeartBroken),
             enabled = !isSelectionMode && isEnabled,
+            track = song,
         ) {
             Box(
                 modifier =

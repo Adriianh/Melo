@@ -18,6 +18,7 @@ import com.github.adriianh.core.domain.model.RankingSort
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.Settings
 import com.github.adriianh.core.domain.model.StatsPeriod
+import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.update.AppRelease
 import com.github.adriianh.core.domain.model.update.UpdateState
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarState
@@ -70,6 +71,7 @@ internal class AppState {
     var lyricsToggleTick by mutableIntStateOf(0)
     var focusSearchTick by mutableIntStateOf(0)
     var playlistEditorTarget by mutableStateOf<PlaylistEditorTarget?>(null)
+    var globalAddToPlaylistTracks by mutableStateOf<List<Track>?>(null)
     var activeWrappedYear by mutableStateOf<Int?>(null)
     var rankingsNavSnapshot by mutableStateOf<RankingsNavSnapshot?>(null)
 

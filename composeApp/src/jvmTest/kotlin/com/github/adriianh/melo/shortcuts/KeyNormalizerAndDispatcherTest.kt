@@ -4,6 +4,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.shortcuts.KeyBinding
 import com.github.adriianh.core.domain.model.shortcuts.KeybindOverrides
 import com.github.adriianh.core.domain.model.shortcuts.LogicalKey
@@ -515,5 +516,68 @@ class KeyNormalizerAndDispatcherTest {
         navActive = false
         assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.named(NamedKey.SPACE)))
         assertEquals(listOf(ActionIds.NAV_COMMAND_PALETTE, ActionIds.PLAYER_PLAY_PAUSE), executed)
+    }
+
+    @Test
+    fun focusedTrackControllerAndQueuePaneShortcutsDispatchPlayNextAndAddToQueue() {
+        val trackA =
+            Track(
+                id = "t1",
+                title = "Song A",
+                artist = "Artist A",
+                album = "Album A",
+                durationMs = 180_000L,
+                genres = emptyList(),
+                artworkUrl = null,
+                sourceId = "t1",
+            )
+        val trackB = trackA.copy(id = "t2", title = "Song B", sourceId = "t2")
+        val controller = FocusedTrackController()
+
+        assertNull(controller.focusedTrack)
+        controller.setFocused(trackA, focused = true)
+        assertEquals(trackA, controller.focusedTrack)
+
+        // Switching to trackB then receiving stale focus-loss for trackA keeps trackB focused.
+        controller.setFocused(trackB, focused = true)
+        controller.setFocused(trackA, focused = false)
+        assertEquals(trackB, controller.focusedTrack)
+
+        controller.clearIfMatches("t1")
+        assertEquals(trackB, controller.focusedTrack)
+        controller.clearIfMatches("t2")
+        assertNull(controller.focusedTrack)
+
+        // Queue pane shortcuts require ShortcutContext.QUEUE_PANE to be active.
+        val executed = mutableListOf<String>()
+        val stack = ShortcutContextStack()
+        val reverseIndex = KeymapResolver.buildReverseIndex(KeymapResolver.resolveAll(null))
+        val dispatcher =
+            ShortcutDispatcher(
+                reverseIndexProvider = { reverseIndex },
+                contextStack = stack,
+                isTextInputFocused = { false },
+                isCaptureModeActive = { false },
+                isMacOs = false,
+                clockMs = { 1_000L },
+                onExecute = {
+                    executed += it
+                    true
+                },
+            )
+
+        val playNextBinding = KeyBinding.named(NamedKey.ENTER, shift = true)
+        val addToQueueBinding = KeyBinding.named(NamedKey.ENTER, mod = true)
+
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyDown, playNextBinding))
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyDown, addToQueueBinding))
+
+        val token = stack.push(ShortcutContext.QUEUE_PANE)
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, playNextBinding))
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyUp, playNextBinding))
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, addToQueueBinding))
+        assertFalse(dispatcher.dispatchNormalized(KeyEventType.KeyUp, addToQueueBinding))
+        assertEquals(listOf(ActionIds.QUEUE_PLAY_NEXT, ActionIds.QUEUE_ADD_TO_QUEUE), executed)
+        stack.pop(token)
     }
 }

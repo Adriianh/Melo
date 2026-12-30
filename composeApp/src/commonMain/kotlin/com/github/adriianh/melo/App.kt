@@ -42,9 +42,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.AccentSource
 import com.github.adriianh.core.domain.model.ThemeMode
+import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.model.shortcuts.ShortcutContext
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.repository.OfflineRepository
 import com.github.adriianh.core.domain.shortcuts.KeymapResolver
+import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
+import com.github.adriianh.core.domain.usecase.search.GetEntityDetailsUseCase
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.app.AppBanners
@@ -63,20 +67,30 @@ import com.github.adriianh.melo.resources.sidebar_drop_failed
 import com.github.adriianh.melo.resources.sidebar_liked_music
 import com.github.adriianh.melo.shortcuts.AppShortcutActionExecutor
 import com.github.adriianh.melo.shortcuts.CaptureModeTracker
+import com.github.adriianh.melo.shortcuts.FocusedTrackController
 import com.github.adriianh.melo.shortcuts.KeyboardNavigationController
 import com.github.adriianh.melo.shortcuts.LocalCaptureModeTracker
+import com.github.adriianh.melo.shortcuts.LocalCollectionActionExecutor
+import com.github.adriianh.melo.shortcuts.LocalFocusedTrackController
 import com.github.adriianh.melo.shortcuts.LocalKeyboardNavigationController
 import com.github.adriianh.melo.shortcuts.LocalKeymap
+import com.github.adriianh.melo.shortcuts.LocalManualQueueIds
 import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
+import com.github.adriianh.melo.shortcuts.LocalRemoveFromQueueAction
 import com.github.adriianh.melo.shortcuts.LocalSearchFocusController
 import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
 import com.github.adriianh.melo.shortcuts.LocalShortcutContextStack
 import com.github.adriianh.melo.shortcuts.LocalTextInputFocusTracker
+import com.github.adriianh.melo.shortcuts.LocalTrackActionExecutor
 import com.github.adriianh.melo.shortcuts.MobileSensorGesturesEffect
+import com.github.adriianh.melo.shortcuts.PushShortcutContext
 import com.github.adriianh.melo.shortcuts.SearchFocusController
 import com.github.adriianh.melo.shortcuts.ShortcutContextStack
 import com.github.adriianh.melo.shortcuts.ShortcutDispatcher
+import com.github.adriianh.melo.shortcuts.SwipeCollectionTarget
 import com.github.adriianh.melo.shortcuts.TextInputFocusTracker
+import com.github.adriianh.melo.shortcuts.executeCollectionSwipeAction
+import com.github.adriianh.melo.shortcuts.executeTrackSwipeAction
 import com.github.adriianh.melo.theme.MeloTheme
 import com.github.adriianh.melo.theme.resolveDarkTheme
 import com.github.adriianh.melo.theme.toAccentColor
@@ -93,12 +107,14 @@ import com.github.adriianh.melo.ui.components.feedback.LocalMeloSnackbar
 import com.github.adriianh.melo.ui.components.feedback.MeloSplashScreen
 import com.github.adriianh.melo.ui.components.layout.BackgroundLayerHost
 import com.github.adriianh.melo.ui.components.layout.LocalCurrentArtworkUrl
+import com.github.adriianh.melo.ui.components.track.TrackInteractionState
 import com.github.adriianh.melo.ui.dock.DockInsetsHolder
 import com.github.adriianh.melo.ui.dock.LocalAppAccent
 import com.github.adriianh.melo.ui.dock.LocalDockInsets
 import com.github.adriianh.melo.ui.dock.LocalDockInsetsHolder
 import com.github.adriianh.melo.ui.i18n.ProvideAppLocale
 import com.github.adriianh.melo.ui.i18n.UiText
+import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.login.LoginViewModel
 import com.github.adriianh.melo.ui.navigation.MainTab
 import com.github.adriianh.melo.ui.navigation.ScreenRoute
@@ -147,6 +163,7 @@ fun App(
 
     val playerViewModel: PlayerViewModel = koinViewModel()
     val queueViewModel: QueueViewModel = koinViewModel()
+    val libraryViewModel: LibraryViewModel = koinViewModel()
     val loginViewModel: LoginViewModel = koinViewModel()
     val updateViewModel: UpdateViewModel = koinViewModel()
     val sidebarViewModel: SidebarViewModel = koinViewModel()
@@ -157,6 +174,8 @@ fun App(
     val updateSettingsUseCase: UpdateSettingsUseCase = koinInject()
     val offlineRepository: OfflineRepository = koinInject()
     val networkMonitor: NetworkMonitor = koinInject()
+    val getPlaylistTracksUseCase: GetPlaylistTracksUseCase = koinInject()
+    val getEntityDetailsUseCase: GetEntityDetailsUseCase = koinInject()
     val coroutineScope = rememberCoroutineScope()
 
     val isOnline by networkMonitor.isOnline.collectAsState()
@@ -402,6 +421,64 @@ fun App(
             val textInputFocusTracker = remember { TextInputFocusTracker() }
             val captureModeTracker = remember { CaptureModeTracker() }
             val searchFocusController = remember { SearchFocusController() }
+            val focusedTrackController = remember { FocusedTrackController() }
+            val trackInteraction =
+                remember(appState.snackbarState, libraryViewModel, queueViewModel) {
+                    TrackInteractionState(appState.snackbarState, libraryViewModel, queueViewModel)
+                }
+            val manualQueueIds = trackInteraction.rememberQueuedTrackIds()
+            val executeTrackAction: (String, Track) -> Boolean =
+                remember(
+                    appState,
+                    trackInteraction,
+                    libraryViewModel,
+                    queueViewModel,
+                    shareViewModel,
+                    finalAccent,
+                ) {
+                    { actionId, track ->
+                        executeTrackSwipeAction(
+                            actionId = actionId,
+                            track = track,
+                            accent = finalAccent,
+                            appState = appState,
+                            trackInteraction = trackInteraction,
+                            libraryViewModel = libraryViewModel,
+                            queueViewModel = queueViewModel,
+                            shareViewModel = shareViewModel,
+                        )
+                    }
+                }
+            val executeCollectionAction: (String, SwipeCollectionTarget) -> Boolean =
+                remember(
+                    appState,
+                    coroutineScope,
+                    queueViewModel,
+                    playlistBatchSelection,
+                    getPlaylistTracksUseCase,
+                    getEntityDetailsUseCase,
+                    finalAccent,
+                ) {
+                    { actionId, target ->
+                        executeCollectionSwipeAction(
+                            actionId = actionId,
+                            target = target,
+                            accent = finalAccent,
+                            appState = appState,
+                            coroutineScope = coroutineScope,
+                            queueViewModel = queueViewModel,
+                            playlistBatchSelection = playlistBatchSelection,
+                            getPlaylistTracksUseCase = getPlaylistTracksUseCase,
+                            getEntityDetailsUseCase = getEntityDetailsUseCase,
+                        )
+                    }
+                }
+            val trackActionState = androidx.compose.runtime.rememberUpdatedState(executeTrackAction)
+            val collectionActionState = androidx.compose.runtime.rememberUpdatedState(executeCollectionAction)
+            val removeFromQueueState =
+                androidx.compose.runtime.rememberUpdatedState<(Track) -> Unit> { track ->
+                    trackInteraction.showRemovedFromQueueSnackbar(track, finalAccent)
+                }
             val isMacOs = remember { isMacOsPlatform() }
             val openLikedMusic: () -> Unit =
                 remember(settings.sessionCookies, likedMusicLabel, appState) {
@@ -426,6 +503,7 @@ fun App(
                     shareViewModel,
                     shortcutContextStack,
                     searchFocusController,
+                    focusedTrackController,
                     windowSizeClass.isCompact,
                     onToggleTheme,
                     openLikedMusic,
@@ -438,7 +516,9 @@ fun App(
                         shareViewModel = shareViewModel,
                         contextStack = shortcutContextStack,
                         searchFocusController = searchFocusController,
+                        focusedTrackController = focusedTrackController,
                         isCompact = windowSizeClass.isCompact,
+                        onExecuteTrackAction = { actionId, track -> trackActionState.value(actionId, track) },
                         onToggleSidebar = { localSidebarToggleTick++ },
                         onToggleTheme = onToggleTheme,
                         onToggleOfflineMode = {
@@ -526,8 +606,19 @@ fun App(
                 LocalCaptureModeTracker provides captureModeTracker,
                 LocalKeyboardNavigationController provides keyboardNavController,
                 LocalSearchFocusController provides searchFocusController,
+                LocalFocusedTrackController provides focusedTrackController,
+                LocalTrackActionExecutor provides { actionId, track -> trackActionState.value(actionId, track) },
+                LocalCollectionActionExecutor provides { actionId, target ->
+                    collectionActionState.value(actionId, target)
+                },
+                LocalManualQueueIds provides manualQueueIds,
+                LocalRemoveFromQueueAction provides { track -> removeFromQueueState.value(track) },
                 LocalShortcutActionExecutor provides { actionId -> executorState.value.execute(actionId) },
             ) {
+                PushShortcutContext(
+                    context = ShortcutContext.QUEUE_PANE,
+                    enabled = focusedTrackController.focusedTrack != null,
+                )
                 BackgroundLayerHost(
                     accentColor = finalAccent,
                     modifier = Modifier.fillMaxSize(),

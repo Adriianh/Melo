@@ -395,6 +395,7 @@ fun DownloadsTabContent(
                                     ),
                                 leadingAction = MeloSwipeActions.like(isLiked(track)),
                                 cornerRadius = 12,
+                                track = track,
                             ) {
                                 DownloadedTrackRow(
                                     offlineTrack = offlineTrack,

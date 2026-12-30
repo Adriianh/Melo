@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
@@ -50,8 +51,11 @@ import com.github.adriianh.melo.resources.merge_review_skipped_local_suffix
 import com.github.adriianh.melo.resources.playback_age_restricted_action_sign_in
 import com.github.adriianh.melo.resources.playback_age_restricted_sign_in
 import com.github.adriianh.melo.resources.playback_age_restricted_skipped
+import com.github.adriianh.melo.resources.track_snackbar_added_to_playlist
+import com.github.adriianh.melo.resources.track_snackbar_batch_added_to_playlist
 import com.github.adriianh.melo.ui.SidebarUiState
 import com.github.adriianh.melo.ui.SidebarViewModel
+import com.github.adriianh.melo.ui.components.dialogs.AddToPlaylistSheet
 import com.github.adriianh.melo.ui.components.feedback.MeloSnackbarHost
 import com.github.adriianh.melo.ui.dock.LocalDockInsets
 import com.github.adriianh.melo.ui.i18n.UiText
@@ -83,6 +87,7 @@ import com.github.adriianh.melo.ui.shortcuts.ShortcutsHelpSheet
 import com.github.adriianh.melo.ui.wrapped.WrappedScreen
 import com.github.adriianh.melo.util.MeloMotion
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -203,6 +208,8 @@ internal fun AppOverlaysHost(
         overlayState = overlayState,
     )
 
+    GlobalAddToPlaylistOverlay(appState = appState)
+
     appState.activeWrappedYear?.let { year ->
         WrappedScreen(
             year = year,
@@ -261,6 +268,61 @@ private fun PlaybackEventFeedbackEffect(appState: AppState) {
             }
         }
     }
+}
+
+@Composable
+private fun GlobalAddToPlaylistOverlay(appState: AppState) {
+    val tracks = appState.globalAddToPlaylistTracks
+    if (tracks.isNullOrEmpty()) return
+    val libraryViewModel: LibraryViewModel = koinViewModel()
+    val libraryState by libraryViewModel.uiState.collectAsState()
+    val accent = MaterialTheme.colorScheme.primary
+    val containingIds by remember(tracks) {
+        if (tracks.size == 1) {
+            libraryViewModel.getPlaylistIdsForTrack(tracks.first().id)
+        } else {
+            flowOf(emptySet())
+        }
+    }.collectAsState(initial = emptySet())
+
+    fun addTracksToTarget(
+        playlistId: Long,
+        playlistName: String,
+    ) {
+        if (tracks.size == 1) {
+            libraryViewModel.addTrackToPlaylist(playlistId, tracks.first()) {
+                appState.snackbarState.show(
+                    msg = UiText.Resource(Res.string.track_snackbar_added_to_playlist, listOf(playlistName)),
+                    vector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    actionColor = accent,
+                )
+            }
+        } else {
+            libraryViewModel.addTracksToPlaylist(playlistId, tracks) { count ->
+                appState.snackbarState.show(
+                    msg =
+                        UiText.Plural(
+                            res = Res.plurals.track_snackbar_batch_added_to_playlist,
+                            quantity = count,
+                            args = listOf(count, playlistName),
+                        ),
+                    vector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    actionColor = accent,
+                )
+            }
+        }
+    }
+
+    AddToPlaylistSheet(
+        tracks = tracks,
+        playlists = libraryState.customPlaylists,
+        containingPlaylistIds = containingIds,
+        onDismissRequest = { appState.globalAddToPlaylistTracks = null },
+        onSelectPlaylist = { playlist -> addTracksToTarget(playlist.id, playlist.name) },
+        onCreatePlaylistAndAdd = { name ->
+            libraryViewModel.createPlaylist(name) { id -> addTracksToTarget(id, name) }
+        },
+    )
 }
 
 @Suppress("LongMethod")

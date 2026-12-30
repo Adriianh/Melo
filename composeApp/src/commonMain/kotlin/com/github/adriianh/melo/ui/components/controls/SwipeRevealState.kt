@@ -1,4 +1,4 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@file:Suppress("FunctionNaming", "TooManyFunctions", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.ui.components.controls
 
@@ -6,10 +6,18 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HeartBroken
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -26,10 +34,19 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.swipe_action_download
 import com.github.adriianh.melo.resources.swipe_action_like
+import com.github.adriianh.melo.resources.swipe_action_merge
+import com.github.adriianh.melo.resources.swipe_action_play
+import com.github.adriianh.melo.resources.swipe_action_play_next
+import com.github.adriianh.melo.resources.swipe_action_playlist
 import com.github.adriianh.melo.resources.swipe_action_queue
+import com.github.adriianh.melo.resources.swipe_action_radio
 import com.github.adriianh.melo.resources.swipe_action_remove
+import com.github.adriianh.melo.resources.swipe_action_share
+import com.github.adriianh.melo.resources.swipe_action_shuffle
 import com.github.adriianh.melo.resources.swipe_action_unlike
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -58,6 +75,30 @@ object MeloSwipeActions {
     private val RemoveContainer = Color(0xFF55231F)
     private val RemoveContent = Color(0xFFFFB4A8)
     private val RemoveCommit = Color(0xFFC0392B)
+
+    private val PlayNextContainer = Color(0xFF1F473E)
+    private val PlayNextContent = Color(0xFF9DEBD5)
+    private val PlayNextCommit = Color(0xFF1B8A6B)
+
+    private val RadioContainer = Color(0xFF3E2C59)
+    private val RadioContent = Color(0xFFD6B8FF)
+    private val RadioCommit = Color(0xFF7B4CD4)
+
+    private val PlaylistContainer = Color(0xFF4A3720)
+    private val PlaylistContent = Color(0xFFFFD8A8)
+    private val PlaylistCommit = Color(0xFFD97706)
+
+    private val DownloadContainer = Color(0xFF1F4247)
+    private val DownloadContent = Color(0xFF9DE6F2)
+    private val DownloadCommit = Color(0xFF0E7490)
+
+    private val ShareContainer = Color(0xFF2E384D)
+    private val ShareContent = Color(0xFFBBD1FF)
+    private val ShareCommit = Color(0xFF3B66B8)
+
+    private val PlayContainer = Color(0xFF20452C)
+    private val PlayContent = Color(0xFFA7F3C0)
+    private val PlayCommit = Color(0xFF16A34A)
 
     @Composable
     fun like(isLiked: Boolean = false): SwipeAction =
@@ -91,6 +132,112 @@ object MeloSwipeActions {
             contentColor = RemoveContent,
             commitColor = RemoveCommit,
         )
+
+    @Composable
+    fun playNext(): SwipeAction =
+        SwipeAction(
+            icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+            label = stringResource(Res.string.swipe_action_play_next),
+            containerColor = PlayNextContainer,
+            contentColor = PlayNextContent,
+            commitColor = PlayNextCommit,
+        )
+
+    @Composable
+    fun radio(): SwipeAction =
+        SwipeAction(
+            icon = Icons.Default.Radio,
+            label = stringResource(Res.string.swipe_action_radio),
+            containerColor = RadioContainer,
+            contentColor = RadioContent,
+            commitColor = RadioCommit,
+        )
+
+    @Composable
+    fun addToPlaylist(): SwipeAction =
+        SwipeAction(
+            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+            label = stringResource(Res.string.swipe_action_playlist),
+            containerColor = PlaylistContainer,
+            contentColor = PlaylistContent,
+            commitColor = PlaylistCommit,
+        )
+
+    @Composable
+    fun download(): SwipeAction =
+        SwipeAction(
+            icon = Icons.Default.Download,
+            label = stringResource(Res.string.swipe_action_download),
+            containerColor = DownloadContainer,
+            contentColor = DownloadContent,
+            commitColor = DownloadCommit,
+        )
+
+    @Composable
+    fun share(): SwipeAction =
+        SwipeAction(
+            icon = Icons.Default.Share,
+            label = stringResource(Res.string.swipe_action_share),
+            containerColor = ShareContainer,
+            contentColor = ShareContent,
+            commitColor = ShareCommit,
+        )
+
+    @Composable
+    fun play(): SwipeAction =
+        SwipeAction(
+            icon = Icons.Default.PlayArrow,
+            label = stringResource(Res.string.swipe_action_play),
+            containerColor = PlayContainer,
+            contentColor = PlayContent,
+            commitColor = PlayCommit,
+        )
+
+    @Composable
+    fun shuffle(): SwipeAction =
+        SwipeAction(
+            icon = Icons.Default.Shuffle,
+            label = stringResource(Res.string.swipe_action_shuffle),
+            containerColor = PlayContainer,
+            contentColor = PlayContent,
+            commitColor = PlayCommit,
+        )
+
+    @Composable
+    fun selectForMerge(): SwipeAction =
+        SwipeAction(
+            icon = Icons.Default.Checklist,
+            label = stringResource(Res.string.swipe_action_merge),
+            containerColor = RadioContainer,
+            contentColor = RadioContent,
+            commitColor = RadioCommit,
+        )
+
+    @Composable
+    fun forActionId(
+        actionId: String,
+        fallback: SwipeAction,
+        isLiked: Boolean = false,
+    ): SwipeAction =
+        when (actionId) {
+            ActionIds.PLAYER_TOGGLE_FAVORITE -> like(isLiked)
+            ActionIds.QUEUE_PLAY_NEXT,
+            ActionIds.COLLECTION_PLAY_NEXT,
+            -> playNext()
+            ActionIds.QUEUE_ADD_TO_QUEUE,
+            ActionIds.COLLECTION_ADD_TO_QUEUE,
+            -> queue()
+            ActionIds.PLAYER_START_RADIO -> radio()
+            ActionIds.LIBRARY_ADD_TO_PLAYLIST,
+            ActionIds.COLLECTION_ADD_TO_PLAYLIST,
+            -> addToPlaylist()
+            ActionIds.LIBRARY_DOWNLOAD_TRACK -> download()
+            ActionIds.LIBRARY_SHARE_CURRENT -> share()
+            ActionIds.COLLECTION_PLAY -> play()
+            ActionIds.COLLECTION_PLAY_SHUFFLED -> shuffle()
+            ActionIds.COLLECTION_SELECT_FOR_MERGE -> selectForMerge()
+            else -> fallback
+        }
 
     @Composable
     fun queueTrailingActions(

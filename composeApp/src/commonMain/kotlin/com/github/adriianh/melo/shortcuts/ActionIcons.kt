@@ -10,9 +10,11 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forward10
@@ -68,6 +70,14 @@ object ActionIcons {
             ActionIds.LIBRARY_NEW_PLAYLIST to Icons.AutoMirrored.Filled.PlaylistAdd,
             ActionIds.LIBRARY_TOGGLE_OFFLINE to Icons.Default.CloudOff,
             ActionIds.LIBRARY_SHARE_CURRENT to Icons.Default.Share,
+            ActionIds.LIBRARY_ADD_TO_PLAYLIST to Icons.AutoMirrored.Filled.PlaylistAdd,
+            ActionIds.LIBRARY_DOWNLOAD_TRACK to Icons.Default.Download,
+            ActionIds.COLLECTION_PLAY to Icons.Default.PlayArrow,
+            ActionIds.COLLECTION_PLAY_SHUFFLED to Icons.Default.Shuffle,
+            ActionIds.COLLECTION_PLAY_NEXT to Icons.AutoMirrored.Filled.PlaylistPlay,
+            ActionIds.COLLECTION_ADD_TO_QUEUE to Icons.Default.Queue,
+            ActionIds.COLLECTION_ADD_TO_PLAYLIST to Icons.AutoMirrored.Filled.PlaylistAdd,
+            ActionIds.COLLECTION_SELECT_FOR_MERGE to Icons.Default.Checklist,
             ActionIds.QUEUE_TOGGLE to Icons.AutoMirrored.Filled.QueueMusic,
             ActionIds.QUEUE_PLAY_NEXT to Icons.AutoMirrored.Filled.PlaylistPlay,
             ActionIds.QUEUE_ADD_TO_QUEUE to Icons.Default.Queue,

@@ -4,6 +4,7 @@ package com.github.adriianh.melo.shortcuts
 
 import com.github.adriianh.core.domain.model.RankingTab
 import com.github.adriianh.core.domain.model.StatsPeriod
+import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.currentStatsDate
 import com.github.adriianh.core.domain.shortcuts.ActionIds
 import com.github.adriianh.melo.app.AppState
@@ -24,7 +25,9 @@ internal class AppShortcutActionExecutor(
     private val shareViewModel: ShareViewModel,
     private val contextStack: ShortcutContextStack,
     private val searchFocusController: SearchFocusController,
+    private val focusedTrackController: FocusedTrackController,
     private val isCompact: Boolean,
+    private val onExecuteTrackAction: (String, Track) -> Boolean,
     private val onToggleSidebar: () -> Unit,
     private val onToggleTheme: () -> Unit,
     private val onToggleOfflineMode: () -> Unit,
@@ -63,9 +66,15 @@ internal class AppShortcutActionExecutor(
             ActionIds.LIBRARY_NEW_PLAYLIST -> runTrue { appState.openCreatePlaylistDialog() }
             ActionIds.LIBRARY_TOGGLE_OFFLINE -> runTrue { onToggleOfflineMode() }
             ActionIds.LIBRARY_SHARE_CURRENT -> shareCurrentTrack()
+            ActionIds.LIBRARY_ADD_TO_PLAYLIST ->
+                runWithTargetTrack(ActionIds.LIBRARY_ADD_TO_PLAYLIST, allowCurrentFallback = true)
+            ActionIds.LIBRARY_DOWNLOAD_TRACK ->
+                runWithTargetTrack(ActionIds.LIBRARY_DOWNLOAD_TRACK, allowCurrentFallback = true)
             ActionIds.QUEUE_TOGGLE -> runTrue { appState.queueToggleTick++ }
+            ActionIds.QUEUE_PLAY_NEXT -> runWithTargetTrack(ActionIds.QUEUE_PLAY_NEXT)
+            ActionIds.QUEUE_ADD_TO_QUEUE -> runWithTargetTrack(ActionIds.QUEUE_ADD_TO_QUEUE)
             ActionIds.QUEUE_CLEAR -> runTrue { queueViewModel.clearUpcomingQueue() }
-            ActionIds.WINDOW_TOGGLE_SIDEBAR -> toggleSidebar()
+            ActionIds.WINDOW_TOGGLE_SIDEBAR -> if (isCompact) false else runTrue(onToggleSidebar)
             ActionIds.WINDOW_SETTINGS -> toggleSettings()
             ActionIds.WINDOW_SHORTCUTS_HELP ->
                 runTrue {
@@ -86,6 +95,15 @@ internal class AppShortcutActionExecutor(
         val hasTrack = playerViewModel.playbackState.value.currentTrack != null
         if (hasTrack) block()
         return hasTrack
+    }
+
+    private fun runWithTargetTrack(
+        actionId: String,
+        allowCurrentFallback: Boolean = false,
+    ): Boolean {
+        val fallback = if (allowCurrentFallback) playerViewModel.playbackState.value.currentTrack else null
+        val track = focusedTrackController.focusedTrack ?: fallback ?: return false
+        return onExecuteTrackAction(actionId, track)
     }
 
     private fun seekBy(deltaMs: Long): Boolean {
@@ -124,12 +142,6 @@ internal class AppShortcutActionExecutor(
     private fun toggleCommandPalette(): Boolean {
         if (isCompact) return false
         appState.showCommandPalette = !appState.showCommandPalette
-        return true
-    }
-
-    private fun toggleSidebar(): Boolean {
-        if (isCompact) return false
-        onToggleSidebar()
         return true
     }
 

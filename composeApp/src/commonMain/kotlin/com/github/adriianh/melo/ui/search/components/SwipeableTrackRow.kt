@@ -28,6 +28,7 @@ fun SwipeableTrackRow(
         trailingActions = MeloSwipeActions.queueTrailingActions(track) { onSwipeLeft(track) },
         leadingAction = MeloSwipeActions.like(isLiked),
         enabled = !isSelectionMode,
+        track = track,
         modifier = modifier,
     ) {
         TrackRow(
