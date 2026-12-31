@@ -1,5 +1,8 @@
 package com.github.adriianh.melo.ui.components.controls
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,5 +53,95 @@ class SwipeRevealStateTest {
 
         state.open()
         assertFalse(state.isOpen)
+    }
+
+    @Test
+    fun `swipe drag coordinator consumes escalation once and resets`() {
+        val coordinator = SwipeDragCoordinator()
+        assertFalse(coordinator.consumeEscalation())
+
+        coordinator.requestEscalation()
+        assertTrue(coordinator.consumeEscalation())
+        assertFalse(coordinator.consumeEscalation())
+
+        coordinator.requestEscalation()
+        coordinator.reset()
+        assertFalse(coordinator.consumeEscalation())
+    }
+
+    @Test
+    fun `swipe motion outcome escalates mouse drags on sidebar edge or vertical exit`() {
+        val bounds =
+            SwipeMotionBounds(
+                dragStartY = 24f,
+                rowSize = IntSize(width = 400, height = 56),
+                verticalCancelThresholdPx = 48f,
+            )
+
+        assertEquals(
+            SwipeMotionOutcome.CONTINUE,
+            resolveSwipeMotionOutcome(
+                position = Offset(120f, 30f),
+                bounds = bounds,
+                logicalOffset = -40f,
+                canEscalateMouseDrag = true,
+            ),
+        )
+        assertEquals(
+            SwipeMotionOutcome.ESCALATE_TO_DRAG,
+            resolveSwipeMotionOutcome(
+                position = Offset(-4f, 24f),
+                bounds = bounds,
+                logicalOffset = -80f,
+                canEscalateMouseDrag = true,
+            ),
+        )
+        assertEquals(
+            SwipeMotionOutcome.ESCALATE_TO_DRAG,
+            resolveSwipeMotionOutcome(
+                position = Offset(120f, 60f),
+                bounds = bounds,
+                logicalOffset = 40f,
+                canEscalateMouseDrag = true,
+            ),
+        )
+        assertEquals(
+            SwipeMotionOutcome.ESCALATE_TO_DRAG,
+            resolveSwipeMotionOutcome(
+                position = Offset(120f, -2f),
+                bounds = bounds,
+                logicalOffset = -40f,
+                canEscalateMouseDrag = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `swipe motion outcome cancels touch swipes on vertical drift without escalating`() {
+        val bounds =
+            SwipeMotionBounds(
+                dragStartY = 24f,
+                rowSize = IntSize(width = 400, height = 56),
+                verticalCancelThresholdPx = 48f,
+            )
+
+        assertEquals(
+            SwipeMotionOutcome.CANCEL,
+            resolveSwipeMotionOutcome(
+                position = Offset(120f, 75f),
+                bounds = bounds,
+                logicalOffset = -50f,
+                canEscalateMouseDrag = false,
+            ),
+        )
+        assertEquals(
+            SwipeMotionOutcome.CONTINUE,
+            resolveSwipeMotionOutcome(
+                position = Offset(-10f, 30f),
+                bounds = bounds,
+                logicalOffset = -80f,
+                canEscalateMouseDrag = false,
+            ),
+        )
     }
 }

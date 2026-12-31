@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.shortcuts.ActionIds
@@ -301,6 +302,85 @@ class SwipeRevealGroup {
 
 val LocalSwipeRevealGroup = compositionLocalOf<SwipeRevealGroup?> { null }
 
+@Stable
+class SwipeDragCoordinator {
+    var isSwipeCapable: Boolean = false
+        internal set
+
+    private var escalationRequested: Boolean = false
+
+    fun requestEscalation() {
+        escalationRequested = true
+    }
+
+    fun consumeEscalation(): Boolean {
+        val pending = escalationRequested
+        escalationRequested = false
+        return pending
+    }
+
+    fun reset() {
+        escalationRequested = false
+    }
+}
+
+val LocalSwipeDragCoordinator = compositionLocalOf<SwipeDragCoordinator?> { null }
+
+internal enum class SwipeMotionOutcome {
+    CONTINUE,
+    CANCEL,
+    ESCALATE_TO_DRAG,
+}
+
+internal data class SwipeMotionBounds(
+    val dragStartY: Float,
+    val rowSize: IntSize,
+    val verticalCancelThresholdPx: Float,
+    val isRtl: Boolean = false,
+)
+
+internal fun resolveSwipeMotionOutcome(
+    position: Offset,
+    bounds: SwipeMotionBounds,
+    logicalOffset: Float,
+    canEscalateMouseDrag: Boolean,
+): SwipeMotionOutcome {
+    val crossedSidebarEdge =
+        logicalOffset < 0f &&
+            if (bounds.isRtl) {
+                bounds.rowSize.width > 0 && position.x > bounds.rowSize.width
+            } else {
+                position.x < 0f
+            }
+    val exitedRowVertically =
+        bounds.rowSize.height > 0 && (position.y < 0f || position.y > bounds.rowSize.height)
+    val driftedVertically = abs(position.y - bounds.dragStartY) >= bounds.verticalCancelThresholdPx
+    val leftRowOrAxis = crossedSidebarEdge || exitedRowVertically || driftedVertically
+    return when {
+        canEscalateMouseDrag && leftRowOrAxis -> SwipeMotionOutcome.ESCALATE_TO_DRAG
+        driftedVertically -> SwipeMotionOutcome.CANCEL
+        else -> SwipeMotionOutcome.CONTINUE
+    }
+}
+
+@Suppress("LongParameterList")
+internal fun computeNextSwipeOffset(
+    current: Float,
+    rawDeltaX: Float,
+    isRtl: Boolean,
+    resistanceStartPx: Float,
+    trailingLongPx: Float,
+    trailingMaxDragPx: Float,
+    maxLeadingPx: Float,
+    midDragResistance: Float,
+): Float {
+    val logicalDelta = if (isRtl) -rawDeltaX else rawDeltaX
+    val inMidZone = -current > resistanceStartPx && -current < trailingLongPx
+    val applyResistance = trailingLongPx > 0f && logicalDelta < 0f && inMidZone
+    val adjustedDelta = if (applyResistance) logicalDelta * midDragResistance else logicalDelta
+    return (current + adjustedDelta).coerceIn(-trailingMaxDragPx, maxLeadingPx)
+}
+
 @Composable
 fun rememberSwipeRevealGroup(): SwipeRevealGroup = remember { SwipeRevealGroup() }
 
@@ -389,7 +469,7 @@ internal fun rememberSwipeNestedScrollConnection(state: SwipeRevealState): Neste
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (state.isOpen && abs(available.y) > 0.5f) {
+                if ((state.isOpen || abs(state.offsetX.value) > 0.5f) && abs(available.y) > 0.5f) {
                     state.close()
                 }
                 return Offset.Zero

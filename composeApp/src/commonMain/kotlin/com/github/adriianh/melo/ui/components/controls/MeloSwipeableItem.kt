@@ -13,7 +13,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -33,6 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,7 +50,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -71,6 +79,7 @@ import com.github.adriianh.melo.shortcuts.LocalRemoveFromQueueAction
 import com.github.adriianh.melo.shortcuts.LocalTrackActionExecutor
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -83,6 +92,7 @@ private val TrailingResistanceStart = 104.dp
 private val TrailingLongMinThreshold = 152.dp
 private val TrailingLongMaxThreshold = 210.dp
 private val TrailingLongFollowThrough = 32.dp
+private val VerticalCancelThreshold = 48.dp
 private const val TRAILING_LONG_WIDTH_FRACTION = 0.40f
 private const val TRAILING_MID_DRAG_RESISTANCE = 0.78f
 private const val MAX_TRAILING_ACTIONS = 2
@@ -109,7 +119,8 @@ fun MeloSwipeableItem(
     val trackActionExecutor = LocalTrackActionExecutor.current
     val manualQueueIds = LocalManualQueueIds.current
     val removeFromQueue = LocalRemoveFromQueueAction.current
-    val isExternalDragActive = LocalTrackDragController.current?.state?.isDragging == true
+    val dragController = LocalTrackDragController.current
+    val isExternalDragActive = dragController?.state?.isDragging == true
     val swipeEnabled = enabled && gestureOverrides?.enabled != false && !isExternalDragActive
     val isLikedTrack = leadingAction.icon == Icons.Default.HeartBroken
 
@@ -151,10 +162,15 @@ fun MeloSwipeableItem(
             onRemoveFromQueue = removeFromQueue,
         )
     val hasLeadingSwipe = leadingEnabled && rightSlotActionId != null
+    val hasActiveSwipeParent =
+        enabled && gestureOverrides?.enabled != false && (hasLeadingSwipe || effectiveTrailing.isNotEmpty())
+    val swipeCoordinator = remember { SwipeDragCoordinator() }
+    swipeCoordinator.isSwipeCapable = hasActiveSwipeParent
     val hapticEnabled = gestureOverrides?.hapticFeedback != false
     val rowWidthPx = remember { mutableIntStateOf(0) }
     val maxLeadingPx = if (hasLeadingSwipe) with(density) { LeadingMaxDrag.toPx() } else 0f
     val thresholdPx = with(density) { LeadingThreshold.toPx() }
+    val verticalCancelPx = with(density) { VerticalCancelThreshold.toPx() }
     val trailingShortPx = if (effectiveTrailing.isNotEmpty()) with(density) { TrailingShortThreshold.toPx() } else 0f
     val resistanceStartPx = with(density) { TrailingResistanceStart.toPx() }
     val trailingLongPx =
@@ -175,6 +191,13 @@ fun MeloSwipeableItem(
     val hapticStage = remember { mutableIntStateOf(0) }
 
     SwipeRevealBackHandler(enabled = resolvedState.isOpen, onBack = { resolvedState.close() })
+
+    LaunchedEffect(swipeEnabled) {
+        if (!swipeEnabled && abs(resolvedState.offsetX.value) > 0.5f) {
+            hapticStage.intValue = 0
+            resetSwipeToIdle(resolvedState)
+        }
+    }
 
     val logicalOffset = resolvedState.offsetX.value
     val isLeadingCommitted = maxLeadingPx > 0f && logicalOffset >= thresholdPx
@@ -253,6 +276,9 @@ fun MeloSwipeableItem(
                     trailingMaxDragPx = trailingMaxDragPx,
                     maxLeadingPx = maxLeadingPx,
                     thresholdPx = thresholdPx,
+                    verticalCancelPx = verticalCancelPx,
+                    canEscalateToDrag = dragController != null,
+                    swipeCoordinator = swipeCoordinator,
                     state = resolvedState,
                     coroutineScope = coroutineScope,
                     hapticStage = hapticStage,
@@ -276,12 +302,14 @@ fun MeloSwipeableItem(
             trailingContentColor = trailingContentColor,
         )
 
-        SwipeForegroundContent(
-            physicalOffsetPx = physicalOffsetPx,
-            isOpen = resolvedState.isOpen,
-            onClose = { resolvedState.close() },
-            content = content,
-        )
+        CompositionLocalProvider(LocalSwipeDragCoordinator provides swipeCoordinator) {
+            SwipeForegroundContent(
+                physicalOffsetPx = physicalOffsetPx,
+                isOpen = resolvedState.isOpen,
+                onClose = { resolvedState.close() },
+                content = content,
+            )
+        }
     }
 }
 
@@ -422,6 +450,7 @@ private fun buildSwipeCustomActions(
         }
     }
 
+@Suppress("LongParameterList")
 private fun Modifier.swipeItemGestures(
     enabled: Boolean,
     isRtl: Boolean,
@@ -431,6 +460,9 @@ private fun Modifier.swipeItemGestures(
     trailingMaxDragPx: Float,
     maxLeadingPx: Float,
     thresholdPx: Float,
+    verticalCancelPx: Float,
+    canEscalateToDrag: Boolean,
+    swipeCoordinator: SwipeDragCoordinator,
     state: SwipeRevealState,
     coroutineScope: CoroutineScope,
     hapticStage: MutableIntState,
@@ -449,65 +481,190 @@ private fun Modifier.swipeItemGestures(
         trailingMaxDragPx,
         maxLeadingPx,
         thresholdPx,
+        verticalCancelPx,
+        canEscalateToDrag,
+        swipeCoordinator,
         hapticEnabled,
     ) {
         if (!enabled) return@pointerInput
-        detectHorizontalDragGestures(
-            onDragStart = {
-                state.group?.registerOpen(state)
-            },
-            onHorizontalDrag = { change, dragAmount ->
-                change.consume()
-                val logicalDelta = if (isRtl) -dragAmount else dragAmount
-                coroutineScope.launch {
-                    val current = state.offsetX.value
-                    val inMidZone = -current > resistanceStartPx && -current < trailingLongPx
-                    val applyResistance = trailingLongPx > 0f && logicalDelta < 0f && inMidZone
-                    val adjustedDelta =
-                        if (applyResistance) logicalDelta * TRAILING_MID_DRAG_RESISTANCE else logicalDelta
-                    val newOffset = (current + adjustedDelta).coerceIn(-trailingMaxDragPx, maxLeadingPx)
-                    state.offsetX.snapTo(newOffset)
-                    val nextStage =
-                        when {
-                            maxLeadingPx > 0f && newOffset >= thresholdPx -> 1
-                            trailingLongPx > 0f && -newOffset >= trailingLongPx -> -2
-                            trailingShortPx > 0f && -newOffset >= trailingShortPx -> -1
-                            else -> 0
-                        }
-                    if (nextStage != hapticStage.intValue) {
-                        if (hapticEnabled && nextStage != 0) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        hapticStage.intValue = nextStage
-                    }
-                }
-            },
-            onDragEnd = {
-                coroutineScope.launch {
-                    hapticStage.intValue = 0
-                    settleSwipeOffset(
-                        state = state,
-                        maxLeadingPx = maxLeadingPx,
-                        thresholdPx = thresholdPx,
-                        trailingShortPx = trailingShortPx,
+        var activeAnimJob: Job? = null
+        awaitEachGesture {
+            swipeCoordinator.reset()
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var initialSlopDelta = 0f
+            val dragStart =
+                awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                    change.consume()
+                    initialSlopDelta = over
+                } ?: return@awaitEachGesture
+
+            val bounds =
+                SwipeMotionBounds(
+                    dragStartY = dragStart.position.y,
+                    rowSize = size,
+                    verticalCancelThresholdPx = verticalCancelPx,
+                    isRtl = isRtl,
+                )
+            var currentOffset = state.offsetX.value
+            var gestureSettled = false
+            state.group?.registerOpen(state)
+            activeAnimJob?.cancel()
+
+            fun applyDelta(rawDeltaX: Float) {
+                currentOffset =
+                    computeNextSwipeOffset(
+                        current = currentOffset,
+                        rawDeltaX = rawDeltaX,
+                        isRtl = isRtl,
+                        resistanceStartPx = resistanceStartPx,
                         trailingLongPx = trailingLongPx,
-                        onSwipeRight = onSwipeRight,
-                        onTrailingShortCommit = onTrailingShortCommit,
-                        onTrailingLongCommit = onTrailingLongCommit,
+                        trailingMaxDragPx = trailingMaxDragPx,
+                        maxLeadingPx = maxLeadingPx,
+                        midDragResistance = TRAILING_MID_DRAG_RESISTANCE,
                     )
+                val snapped = currentOffset
+                activeAnimJob?.cancel()
+                activeAnimJob = coroutineScope.launch { state.offsetX.snapTo(snapped) }
+                updateSwipeHapticStage(
+                    snappedOffset = snapped,
+                    maxLeadingPx = maxLeadingPx,
+                    thresholdPx = thresholdPx,
+                    trailingShortPx = trailingShortPx,
+                    trailingLongPx = trailingLongPx,
+                    hapticStage = hapticStage,
+                    hapticEnabled = hapticEnabled,
+                    haptic = haptic,
+                )
+            }
+
+            try {
+                if (initialSlopDelta != 0f) {
+                    applyDelta(initialSlopDelta)
                 }
-            },
-            onDragCancel = {
-                coroutineScope.launch {
+                val cancelled =
+                    trackSwipeDragLoop(
+                        initialPointerId = dragStart.id,
+                        bounds = bounds,
+                        canEscalateMouseDrag = down.type == PointerType.Mouse && canEscalateToDrag,
+                        swipeCoordinator = swipeCoordinator,
+                        currentOffsetProvider = { currentOffset },
+                        onApplyDelta = ::applyDelta,
+                    )
+                gestureSettled = true
+                hapticStage.intValue = 0
+                activeAnimJob?.cancel()
+                val finalOffset = currentOffset
+                activeAnimJob =
+                    coroutineScope.launch {
+                        if (cancelled) {
+                            resetSwipeToIdle(state)
+                        } else {
+                            settleSwipeOffset(
+                                state = state,
+                                settledOffset = finalOffset,
+                                maxLeadingPx = maxLeadingPx,
+                                thresholdPx = thresholdPx,
+                                trailingShortPx = trailingShortPx,
+                                trailingLongPx = trailingLongPx,
+                                onSwipeRight = onSwipeRight,
+                                onTrailingShortCommit = onTrailingShortCommit,
+                                onTrailingLongCommit = onTrailingLongCommit,
+                            )
+                        }
+                    }
+            } finally {
+                if (!gestureSettled) {
                     hapticStage.intValue = 0
-                    resetSwipeToIdle(state)
+                    activeAnimJob?.cancel()
+                    activeAnimJob = coroutineScope.launch { resetSwipeToIdle(state) }
                 }
-            },
-        )
+            }
+        }
     }
 
+@Suppress("LongParameterList")
+private suspend fun AwaitPointerEventScope.trackSwipeDragLoop(
+    initialPointerId: PointerId,
+    bounds: SwipeMotionBounds,
+    canEscalateMouseDrag: Boolean,
+    swipeCoordinator: SwipeDragCoordinator,
+    currentOffsetProvider: () -> Float,
+    onApplyDelta: (Float) -> Unit,
+): Boolean {
+    var pointerId = initialPointerId
+    var cancelled = false
+    var tracking = true
+    while (tracking) {
+        val event = awaitPointerEvent()
+        val change = event.changes.firstOrNull { it.id == pointerId }
+        if (change == null || change.isConsumed) {
+            cancelled = true
+            tracking = false
+        } else if (!change.pressed) {
+            change.consume()
+            tracking = false
+        } else {
+            val outcome =
+                resolveSwipeMotionOutcome(
+                    position = change.position,
+                    bounds = bounds,
+                    logicalOffset = currentOffsetProvider(),
+                    canEscalateMouseDrag = canEscalateMouseDrag,
+                )
+            when (outcome) {
+                SwipeMotionOutcome.CONTINUE -> {
+                    val deltaX = change.positionChange().x
+                    if (deltaX != 0f) {
+                        onApplyDelta(deltaX)
+                    }
+                    change.consume()
+                }
+                SwipeMotionOutcome.CANCEL -> {
+                    cancelled = true
+                    tracking = false
+                }
+                SwipeMotionOutcome.ESCALATE_TO_DRAG -> {
+                    cancelled = true
+                    swipeCoordinator.requestEscalation()
+                    tracking = false
+                }
+            }
+            pointerId = change.id
+        }
+    }
+    return cancelled
+}
+
+@Suppress("LongParameterList")
+private fun updateSwipeHapticStage(
+    snappedOffset: Float,
+    maxLeadingPx: Float,
+    thresholdPx: Float,
+    trailingShortPx: Float,
+    trailingLongPx: Float,
+    hapticStage: MutableIntState,
+    hapticEnabled: Boolean,
+    haptic: HapticFeedback,
+) {
+    val nextStage =
+        when {
+            maxLeadingPx > 0f && snappedOffset >= thresholdPx -> 1
+            trailingLongPx > 0f && -snappedOffset >= trailingLongPx -> -2
+            trailingShortPx > 0f && -snappedOffset >= trailingShortPx -> -1
+            else -> 0
+        }
+    if (nextStage != hapticStage.intValue) {
+        if (hapticEnabled && nextStage != 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        hapticStage.intValue = nextStage
+    }
+}
+
+@Suppress("LongParameterList")
 private suspend fun settleSwipeOffset(
     state: SwipeRevealState,
+    settledOffset: Float,
     maxLeadingPx: Float,
     thresholdPx: Float,
     trailingShortPx: Float,
@@ -516,11 +673,10 @@ private suspend fun settleSwipeOffset(
     onTrailingShortCommit: () -> Unit,
     onTrailingLongCommit: () -> Unit,
 ) {
-    val current = state.offsetX.value
     when {
-        maxLeadingPx > 0f && current >= thresholdPx -> onSwipeRight()
-        trailingLongPx > 0f && -current >= trailingLongPx -> onTrailingLongCommit()
-        trailingShortPx > 0f && -current >= trailingShortPx -> onTrailingShortCommit()
+        maxLeadingPx > 0f && settledOffset >= thresholdPx -> onSwipeRight()
+        trailingLongPx > 0f && -settledOffset >= trailingLongPx -> onTrailingLongCommit()
+        trailingShortPx > 0f && -settledOffset >= trailingShortPx -> onTrailingShortCommit()
     }
     resetSwipeToIdle(state)
 }
