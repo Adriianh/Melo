@@ -112,6 +112,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         targetSdk = 37
         versionCode = 8
         versionName = meloVersion
+        manifestPlaceholders["appName"] = "Melo"
     }
     packaging {
         jniLibs {
@@ -143,9 +144,27 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         }
     }
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            manifestPlaceholders["appName"] = "Melo Debug"
+        }
         getByName("release") {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
+        }
+        create("staging") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appName"] = "Melo Dev"
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+    sourceSets {
+        getByName("staging") {
+            res.srcDir("src/androidDebug/res")
         }
     }
     compileOptions {
