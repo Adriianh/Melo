@@ -315,6 +315,7 @@ class LibraryViewModelTest {
             viewModel.refreshAll()
             advanceUntilIdle()
 
+            assertFalse(viewModel.uiState.value.isRefreshing)
             coVerify { libraryCache.save(any()) }
         }
 
@@ -328,6 +329,7 @@ class LibraryViewModelTest {
             viewModel.refreshAll()
             advanceUntilIdle()
 
+            assertFalse(viewModel.uiState.value.isRefreshing)
             coVerify(exactly = 0) { getUserPlaylistsUseCase() }
             coVerify(exactly = 0) { getLikedSongsUseCase() }
         }

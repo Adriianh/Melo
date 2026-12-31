@@ -69,8 +69,11 @@ import com.github.adriianh.melo.resources.detail_type_album
 import com.github.adriianh.melo.resources.selection_count
 import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.stats_action_view_stats
+import com.github.adriianh.melo.shortcuts.RegisterRefreshTarget
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshContainer
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshIconButton
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
@@ -96,8 +99,10 @@ import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.buildAlbumShareUrl
 import com.github.adriianh.melo.util.formatCollectionDuration
+import com.github.adriianh.melo.util.getPlatform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.pluralStringResource
@@ -121,6 +126,7 @@ fun AlbumDetailScreen(
     playerViewModel: PlayerViewModel = koinViewModel(),
     libraryViewModel: LibraryViewModel = koinViewModel(),
 ) {
+    val platform = remember { getPlatform() }
     val uiState by viewModel.uiState.collectAsState()
     val isPlaying by remember(playerViewModel) {
         playerViewModel.stableUiState
@@ -166,6 +172,8 @@ fun AlbumDetailScreen(
     }
 
     var showTopMenu by remember { mutableStateOf(false) }
+
+    RegisterRefreshTarget(enabled = !isSelectionMode, onRefresh = viewModel::refresh)
 
     TrackInteractionContextMenu(
         interaction = interaction,
@@ -235,89 +243,98 @@ fun AlbumDetailScreen(
                                 tint = if (isAllSelected) accentColor else MeloColors.textPrimary,
                             )
                         }
-                    } else if (songs.isNotEmpty()) {
-                        IconButton(onClick = { showTopMenu = true }) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = stringResource(Res.string.a11y_more_options),
+                    } else {
+                        if (platform.type == PlatformType.DESKTOP) {
+                            MeloRefreshIconButton(
+                                isRefreshing = uiState.isRefreshing,
+                                onRefresh = viewModel::refresh,
                                 tint = MeloColors.textPrimary,
                             )
                         }
-                        MeloContextMenu(
-                            expanded = showTopMenu,
-                            onDismissRequest = { showTopMenu = false },
-                        ) {
-                            MeloContextMenuItem(
-                                text = stringResource(Res.string.detail_menu_add_all_to_playlist),
-                                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
-                                iconTint = accentColor,
-                                onClick = {
-                                    showTopMenu = false
-                                    interaction.openAddToPlaylist(songs)
-                                },
-                            )
-                            MeloContextMenuItem(
-                                text = stringResource(Res.string.detail_menu_select_tracks),
-                                icon = Icons.Default.Checklist,
-                                onClick = {
-                                    showTopMenu = false
-                                    if (songs.isNotEmpty()) {
-                                        selectedTrackIds = setOf(songs.first().id)
-                                    }
-                                },
-                            )
-                            val onOpenShare = LocalOnOpenShare.current
-                            if (onOpenShare != null) {
-                                MeloContextMenuItem(
-                                    text = stringResource(Res.string.share_action_share),
-                                    icon = Icons.Default.Share,
-                                    onClick = {
-                                        showTopMenu = false
-                                        val effectiveArtist =
-                                            album?.author?.takeIf { it.isNotBlank() }
-                                                ?: initialAuthor.takeIf { it.isNotBlank() }
-                                                ?: songs.firstOrNull()?.artist.orEmpty()
-                                        val statsKey =
-                                            "${effectiveArtist.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
-                                        val effectiveArt =
-                                            album?.artworkUrl?.takeIf { it.isNotBlank() }
-                                                ?: initialArtwork
-                                                ?: songs.firstOrNull()?.artworkUrl
-                                        onOpenShare(
-                                            ShareDialogRequest.Entity(
-                                                tab = RankingTab.ALBUMS,
-                                                entityId = statsKey,
-                                                title = effectiveTitle,
-                                                subtitle = effectiveArtist,
-                                                artworkUrl = effectiveArt,
-                                                period = StatsPeriod.Year(currentStatsDate().year),
-                                                totalAlbumTracks = songs.size.takeIf { it > 0 },
-                                                publicUrl = buildAlbumShareUrl(album?.id ?: albumId),
-                                                preferLinkTab = true,
-                                            ),
-                                        )
-                                    },
+                        if (songs.isNotEmpty()) {
+                            IconButton(onClick = { showTopMenu = true }) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = stringResource(Res.string.a11y_more_options),
+                                    tint = MeloColors.textPrimary,
                                 )
                             }
-                            if (onViewStats != null) {
+                            MeloContextMenu(
+                                expanded = showTopMenu,
+                                onDismissRequest = { showTopMenu = false },
+                            ) {
                                 MeloContextMenuItem(
-                                    text = stringResource(Res.string.stats_action_view_stats),
-                                    icon = Icons.Default.BarChart,
+                                    text = stringResource(Res.string.detail_menu_add_all_to_playlist),
+                                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                    iconTint = accentColor,
                                     onClick = {
                                         showTopMenu = false
-                                        val effectiveArtist =
-                                            album?.author?.takeIf { it.isNotBlank() }
-                                                ?: initialAuthor.takeIf { it.isNotBlank() }
-                                                ?: songs.firstOrNull()?.artist.orEmpty()
-                                        val statsKey =
-                                            "${effectiveArtist.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
-                                        val effectiveArt =
-                                            album?.artworkUrl?.takeIf { it.isNotBlank() }
-                                                ?: initialArtwork
-                                                ?: songs.firstOrNull()?.artworkUrl
-                                        onViewStats(statsKey, effectiveTitle, effectiveArtist, effectiveArt)
+                                        interaction.openAddToPlaylist(songs)
                                     },
                                 )
+                                MeloContextMenuItem(
+                                    text = stringResource(Res.string.detail_menu_select_tracks),
+                                    icon = Icons.Default.Checklist,
+                                    onClick = {
+                                        showTopMenu = false
+                                        if (songs.isNotEmpty()) {
+                                            selectedTrackIds = setOf(songs.first().id)
+                                        }
+                                    },
+                                )
+                                val onOpenShare = LocalOnOpenShare.current
+                                if (onOpenShare != null) {
+                                    MeloContextMenuItem(
+                                        text = stringResource(Res.string.share_action_share),
+                                        icon = Icons.Default.Share,
+                                        onClick = {
+                                            showTopMenu = false
+                                            val effectiveArtist =
+                                                album?.author?.takeIf { it.isNotBlank() }
+                                                    ?: initialAuthor.takeIf { it.isNotBlank() }
+                                                    ?: songs.firstOrNull()?.artist.orEmpty()
+                                            val statsKey =
+                                                "${effectiveArtist.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
+                                            val effectiveArt =
+                                                album?.artworkUrl?.takeIf { it.isNotBlank() }
+                                                    ?: initialArtwork
+                                                    ?: songs.firstOrNull()?.artworkUrl
+                                            onOpenShare(
+                                                ShareDialogRequest.Entity(
+                                                    tab = RankingTab.ALBUMS,
+                                                    entityId = statsKey,
+                                                    title = effectiveTitle,
+                                                    subtitle = effectiveArtist,
+                                                    artworkUrl = effectiveArt,
+                                                    period = StatsPeriod.Year(currentStatsDate().year),
+                                                    totalAlbumTracks = songs.size.takeIf { it > 0 },
+                                                    publicUrl = buildAlbumShareUrl(album?.id ?: albumId),
+                                                    preferLinkTab = true,
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
+                                if (onViewStats != null) {
+                                    MeloContextMenuItem(
+                                        text = stringResource(Res.string.stats_action_view_stats),
+                                        icon = Icons.Default.BarChart,
+                                        onClick = {
+                                            showTopMenu = false
+                                            val effectiveArtist =
+                                                album?.author?.takeIf { it.isNotBlank() }
+                                                    ?: initialAuthor.takeIf { it.isNotBlank() }
+                                                    ?: songs.firstOrNull()?.artist.orEmpty()
+                                            val statsKey =
+                                                "${effectiveArtist.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
+                                            val effectiveArt =
+                                                album?.artworkUrl?.takeIf { it.isNotBlank() }
+                                                    ?: initialArtwork
+                                                    ?: songs.firstOrNull()?.artworkUrl
+                                            onViewStats(statsKey, effectiveTitle, effectiveArtist, effectiveArt)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -408,227 +425,233 @@ fun AlbumDetailScreen(
                         }
                     }
 
-                LazyColumn(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues)
-                            .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(bottom = 32.dp + bottomPadding.calculateBottomPadding()),
+                MeloRefreshContainer(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = viewModel::refresh,
+                    enabled = !isSelectionMode,
+                    modifier = Modifier.fillMaxSize().padding(paddingValues),
                 ) {
-                    item {
-                        EntityHeaderCard(
-                            artworkUrl = effectiveArtwork,
-                            title = effectiveTitle,
-                            subtitle = authorText,
-                            onSubtitleClick = authorText?.let { { onArtistClick(it) } },
-                            metadataText = metaParts,
-                            isSaved = uiState.isSaved,
-                            isDownloaded = uiState.isDownloaded,
-                            isDownloading = uiState.isDownloading,
-                            downloadProgress = uiState.downloadProgress,
-                            downloadedCount = uiState.downloadedTrackCount,
-                            totalTrackCount = uiState.totalTrackCount,
-                            currentDownloadingTrackTitle = uiState.currentDownloadingTrackTitle,
-                            onDownloadClick =
-                                if (!uiState.isOffline && songs.isNotEmpty()) {
-                                    viewModel::toggleDownload
-                                } else {
-                                    null
-                                },
-                            onPlayClick = {
-                                if (playableTracks.isNotEmpty()) {
-                                    queueViewModel.playTracks(
-                                        tracks = playableTracks,
-                                        startIndex = 0,
-                                        source = PlaySource.ALBUM,
-                                        sourceId = albumId,
-                                    )
-                                }
-                            },
-                            onShuffleClick = {
-                                if (playableTracks.isNotEmpty()) {
-                                    queueViewModel.playShuffled(
-                                        tracks = playableTracks,
-                                        source = PlaySource.ALBUM,
-                                        sourceId = albumId,
-                                    )
-                                }
-                            },
-                            onToggleSave = viewModel::toggleSave,
-                            onAddToQueue = {
-                                if (playableTracks.isNotEmpty()) {
-                                    queueViewModel.addAllToQueue(playableTracks)
-                                }
-                            },
-                            accentColor = accentColor,
-                            hasTracks = playableTracks.isNotEmpty(),
-                        )
-                    }
-
-                    if (onViewStats != null && effectiveTitle.isNotBlank()) {
-                        val effectiveArtistForStats =
-                            album?.author?.takeIf { it.isNotBlank() }
-                                ?: initialAuthor.takeIf { it.isNotBlank() }
-                                ?: songs.firstOrNull()?.artist.orEmpty()
-                        val albumStatsKey =
-                            "${effectiveArtistForStats.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
-                        item(key = "album_stats_strip") {
-                            EntityStatsStrip(
-                                tab = RankingTab.ALBUMS,
-                                entityId = albumStatsKey,
-                                accentColor = accentColor,
-                                onClick = {
-                                    onViewStats(
-                                        albumStatsKey,
-                                        effectiveTitle,
-                                        effectiveArtistForStats,
-                                        effectiveArtwork,
-                                    )
-                                },
-                            )
-                        }
-                    }
-
-                    val description = album?.description
-                    if (!description.isNullOrBlank()) {
+                    LazyColumn(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(bottom = 32.dp + bottomPadding.calculateBottomPadding()),
+                    ) {
                         item {
-                            ExpandableDescriptionCard(
-                                title = stringResource(Res.string.detail_about_album),
-                                description = description,
-                                accentColor = accentColor,
-                            )
-                        }
-                    }
-
-                    if (songs.isNotEmpty()) {
-                        detailTrackItems(
-                            tracks = songs,
-                            currentTrackId = queueState.currentTrack?.id,
-                            isPlaying = isPlaying,
-                            isLiked = isTrackLiked,
-                            onToggleLike = { song ->
-                                interaction.showToggledLikeSnackbar(
-                                    song,
-                                    isTrackLiked(song),
-                                    activeAccent,
-                                )
-                            },
-                            isOffline = uiState.isOffline,
-                            isDownloaded = isTrackDownloaded,
-                            isDownloading = { song ->
-                                song.id in uiState.activeDownloadsMap ||
-                                    song.id.removePrefix("piped:") in uiState.activeDownloadsMap
-                            },
-                            downloadProgress = { song ->
-                                uiState.activeDownloadsMap[song.id]
-                                    ?: uiState.activeDownloadsMap[song.id.removePrefix("piped:")]
-                                    ?: 0f
-                            },
-                            isSelectionMode = isSelectionMode,
-                            selectedTrackIds = selectedTrackIds,
-                            onTrackLongClick = { song ->
-                                if (!isSelectionMode) {
-                                    selectedTrackIds = setOf(song.id)
-                                }
-                            },
-                            onToggleSelectTrack = { song ->
-                                selectedTrackIds =
-                                    if (song.id in selectedTrackIds) {
-                                        selectedTrackIds - song.id
+                            EntityHeaderCard(
+                                artworkUrl = effectiveArtwork,
+                                title = effectiveTitle,
+                                subtitle = authorText,
+                                onSubtitleClick = authorText?.let { { onArtistClick(it) } },
+                                metadataText = metaParts,
+                                isSaved = uiState.isSaved,
+                                isDownloaded = uiState.isDownloaded,
+                                isDownloading = uiState.isDownloading,
+                                downloadProgress = uiState.downloadProgress,
+                                downloadedCount = uiState.downloadedTrackCount,
+                                totalTrackCount = uiState.totalTrackCount,
+                                currentDownloadingTrackTitle = uiState.currentDownloadingTrackTitle,
+                                onDownloadClick =
+                                    if (!uiState.isOffline && songs.isNotEmpty()) {
+                                        viewModel::toggleDownload
                                     } else {
-                                        selectedTrackIds + song.id
+                                        null
+                                    },
+                                onPlayClick = {
+                                    if (playableTracks.isNotEmpty()) {
+                                        queueViewModel.playTracks(
+                                            tracks = playableTracks,
+                                            startIndex = 0,
+                                            source = PlaySource.ALBUM,
+                                            sourceId = albumId,
+                                        )
                                     }
-                            },
-                            onTrackClick = { _, song ->
-                                val trackIndex = playableTracks.indexOfFirst { it.id == song.id }
-                                if (trackIndex != -1) {
-                                    queueViewModel.playTracks(
-                                        tracks = playableTracks,
-                                        startIndex = trackIndex,
-                                        source = PlaySource.ALBUM,
-                                        sourceId = albumId,
+                                },
+                                onShuffleClick = {
+                                    if (playableTracks.isNotEmpty()) {
+                                        queueViewModel.playShuffled(
+                                            tracks = playableTracks,
+                                            source = PlaySource.ALBUM,
+                                            sourceId = albumId,
+                                        )
+                                    }
+                                },
+                                onToggleSave = viewModel::toggleSave,
+                                onAddToQueue = {
+                                    if (playableTracks.isNotEmpty()) {
+                                        queueViewModel.addAllToQueue(playableTracks)
+                                    }
+                                },
+                                accentColor = accentColor,
+                                hasTracks = playableTracks.isNotEmpty(),
+                            )
+                        }
+
+                        if (onViewStats != null && effectiveTitle.isNotBlank()) {
+                            val effectiveArtistForStats =
+                                album?.author?.takeIf { it.isNotBlank() }
+                                    ?: initialAuthor.takeIf { it.isNotBlank() }
+                                    ?: songs.firstOrNull()?.artist.orEmpty()
+                            val albumStatsKey =
+                                "${effectiveArtistForStats.trim().lowercase()}::${effectiveTitle.trim().lowercase()}"
+                            item(key = "album_stats_strip") {
+                                EntityStatsStrip(
+                                    tab = RankingTab.ALBUMS,
+                                    entityId = albumStatsKey,
+                                    accentColor = accentColor,
+                                    onClick = {
+                                        onViewStats(
+                                            albumStatsKey,
+                                            effectiveTitle,
+                                            effectiveArtistForStats,
+                                            effectiveArtwork,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+
+                        val description = album?.description
+                        if (!description.isNullOrBlank()) {
+                            item {
+                                ExpandableDescriptionCard(
+                                    title = stringResource(Res.string.detail_about_album),
+                                    description = description,
+                                    accentColor = accentColor,
+                                )
+                            }
+                        }
+
+                        if (songs.isNotEmpty()) {
+                            detailTrackItems(
+                                tracks = songs,
+                                currentTrackId = queueState.currentTrack?.id,
+                                isPlaying = isPlaying,
+                                isLiked = isTrackLiked,
+                                onToggleLike = { song ->
+                                    interaction.showToggledLikeSnackbar(
+                                        song,
+                                        isTrackLiked(song),
+                                        activeAccent,
+                                    )
+                                },
+                                isOffline = uiState.isOffline,
+                                isDownloaded = isTrackDownloaded,
+                                isDownloading = { song ->
+                                    song.id in uiState.activeDownloadsMap ||
+                                        song.id.removePrefix("piped:") in uiState.activeDownloadsMap
+                                },
+                                downloadProgress = { song ->
+                                    uiState.activeDownloadsMap[song.id]
+                                        ?: uiState.activeDownloadsMap[song.id.removePrefix("piped:")]
+                                        ?: 0f
+                                },
+                                isSelectionMode = isSelectionMode,
+                                selectedTrackIds = selectedTrackIds,
+                                onTrackLongClick = { song ->
+                                    if (!isSelectionMode) {
+                                        selectedTrackIds = setOf(song.id)
+                                    }
+                                },
+                                onToggleSelectTrack = { song ->
+                                    selectedTrackIds =
+                                        if (song.id in selectedTrackIds) {
+                                            selectedTrackIds - song.id
+                                        } else {
+                                            selectedTrackIds + song.id
+                                        }
+                                },
+                                onTrackClick = { _, song ->
+                                    val trackIndex = playableTracks.indexOfFirst { it.id == song.id }
+                                    if (trackIndex != -1) {
+                                        queueViewModel.playTracks(
+                                            tracks = playableTracks,
+                                            startIndex = trackIndex,
+                                            source = PlaySource.ALBUM,
+                                            sourceId = albumId,
+                                        )
+                                    }
+                                },
+                                onMoreClick = { interaction.openContextMenu(it) },
+                                onSwipeLeft = {
+                                    interaction.showAddedToQueueSnackbar(
+                                        it,
+                                        activeAccent,
+                                    )
+                                },
+                                onSwipeRight = { song ->
+                                    interaction.showToggledLikeSnackbar(
+                                        song,
+                                        isTrackLiked(song),
+                                        activeAccent,
+                                    )
+                                },
+                                isQueued = { song -> song.id in queuedTrackIds },
+                                onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
+                                accentColor = accentColor,
+                                keyPrefix = "album",
+                            )
+                        } else if (uiState.isLoading) {
+                            items(6) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(56.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MeloColors.surface2.copy(alpha = 0.5f)),
+                                )
+                            }
+                        } else if (uiState.isOffline && songs.isEmpty()) {
+                            item {
+                                MeloEmptyState(
+                                    icon = Icons.Default.CloudOff,
+                                    title = stringResource(Res.string.detail_offline_empty_title),
+                                    message = stringResource(Res.string.detail_album_offline_empty_message),
+                                    modifier = Modifier.padding(vertical = 32.dp),
+                                )
+                            }
+                        }
+
+                        val otherVersions = album?.otherVersions.orEmpty()
+                        if (otherVersions.isNotEmpty()) {
+                            item {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                SectionHeader(title = stringResource(Res.string.detail_other_versions))
+                                AdaptiveLazyRow(
+                                    items = otherVersions,
+                                    minCardWidth = 130.dp,
+                                    spacing = 12.dp,
+                                ) { item, cardWidth ->
+                                    val itemRef = SelectedPlaylistRef.fromAlbum(item)
+                                    val batchSelection = LocalPlaylistBatchSelection.current
+                                    val toggleItem = batchSelection?.let { { it.toggle(itemRef) } }
+                                    AlbumCard(
+                                        title = item.title,
+                                        subtitle = item.author,
+                                        artworkUrl = item.artworkUrl,
+                                        cardWidth = cardWidth,
+                                        isSelectionMode = batchSelection?.isSelectionMode == true,
+                                        isSelected = batchSelection?.isSelected(itemRef.id) == true,
+                                        onClick = {
+                                            if (batchSelection?.isSelectionMode == true) {
+                                                batchSelection.toggle(itemRef)
+                                            } else {
+                                                onAlbumClick(item.id)
+                                            }
+                                        },
+                                        onLongClick = toggleItem,
+                                        dragModifier =
+                                            Modifier.desktopCollectionDragSource(
+                                                ref = itemRef,
+                                                artworkUrl = item.artworkUrl,
+                                                subtitle = item.author,
+                                                onLongPressActivate = toggleItem,
+                                            ),
                                     )
                                 }
-                            },
-                            onMoreClick = { interaction.openContextMenu(it) },
-                            onSwipeLeft = {
-                                interaction.showAddedToQueueSnackbar(
-                                    it,
-                                    activeAccent,
-                                )
-                            },
-                            onSwipeRight = { song ->
-                                interaction.showToggledLikeSnackbar(
-                                    song,
-                                    isTrackLiked(song),
-                                    activeAccent,
-                                )
-                            },
-                            isQueued = { song -> song.id in queuedTrackIds },
-                            onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
-                            accentColor = accentColor,
-                            keyPrefix = "album",
-                        )
-                    } else if (uiState.isLoading) {
-                        items(6) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(56.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(MeloColors.surface2.copy(alpha = 0.5f)),
-                            )
-                        }
-                    } else if (uiState.isOffline && songs.isEmpty()) {
-                        item {
-                            MeloEmptyState(
-                                icon = Icons.Default.CloudOff,
-                                title = stringResource(Res.string.detail_offline_empty_title),
-                                message = stringResource(Res.string.detail_album_offline_empty_message),
-                                modifier = Modifier.padding(vertical = 32.dp),
-                            )
-                        }
-                    }
-
-                    val otherVersions = album?.otherVersions.orEmpty()
-                    if (otherVersions.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            SectionHeader(title = stringResource(Res.string.detail_other_versions))
-                            AdaptiveLazyRow(
-                                items = otherVersions,
-                                minCardWidth = 130.dp,
-                                spacing = 12.dp,
-                            ) { item, cardWidth ->
-                                val itemRef = SelectedPlaylistRef.fromAlbum(item)
-                                val batchSelection = LocalPlaylistBatchSelection.current
-                                val toggleItem = batchSelection?.let { { it.toggle(itemRef) } }
-                                AlbumCard(
-                                    title = item.title,
-                                    subtitle = item.author,
-                                    artworkUrl = item.artworkUrl,
-                                    cardWidth = cardWidth,
-                                    isSelectionMode = batchSelection?.isSelectionMode == true,
-                                    isSelected = batchSelection?.isSelected(itemRef.id) == true,
-                                    onClick = {
-                                        if (batchSelection?.isSelectionMode == true) {
-                                            batchSelection.toggle(itemRef)
-                                        } else {
-                                            onAlbumClick(item.id)
-                                        }
-                                    },
-                                    onLongClick = toggleItem,
-                                    dragModifier =
-                                        Modifier.desktopCollectionDragSource(
-                                            ref = itemRef,
-                                            artworkUrl = item.artworkUrl,
-                                            subtitle = item.author,
-                                            onLongPressActivate = toggleItem,
-                                        ),
-                                )
                             }
                         }
                     }

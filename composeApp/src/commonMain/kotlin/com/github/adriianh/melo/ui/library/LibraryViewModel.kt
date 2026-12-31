@@ -129,6 +129,7 @@ enum class LibraryCategory(
 data class LibraryUiState(
     val isLoggedIn: Boolean = false,
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val isScanningLocal: Boolean = false,
     val profile: AccountProfile? = null,
     val selectedTab: LibraryTab = LibraryTab.PLAYLISTS,
@@ -646,53 +647,63 @@ class LibraryViewModel(
     }
 
     fun refreshAll(silent: Boolean = false) {
+        if (!silent && _uiState.value.isRefreshing) return
+        if (!silent) {
+            _uiState.update { it.copy(isRefreshing = true) }
+        }
         viewModelScope.launch(ioDispatcher) {
-            syncOfflineTracksUseCase()
-            scanLocalTracks()
-            if (!_uiState.value.isLoggedIn || isEffectivelyOffline()) return@launch
+            try {
+                syncOfflineTracksUseCase()
+                scanLocalTracks()
+                if (!_uiState.value.isLoggedIn || isEffectivelyOffline()) return@launch
 
-            if (!silent) {
-                _uiState.update { it.copy(isLoading = true, error = null) }
-            }
+                if (!silent) {
+                    _uiState.update { it.copy(isLoading = true, error = null) }
+                }
 
-            val profileDeferred = async { getAccountProfileUseCase() }
-            val playlistsDeferred = async { getUserPlaylistsUseCase() }
-            val likedSongsDeferred = async { getLikedSongsUseCase() }
-            val artistsDeferred = async { getUserArtistsUseCase() }
-            val albumsDeferred = async { getUserAlbumsUseCase() }
-            val historyDeferred = async { getRemoteHistoryUseCase() }
+                val profileDeferred = async { getAccountProfileUseCase() }
+                val playlistsDeferred = async { getUserPlaylistsUseCase() }
+                val likedSongsDeferred = async { getLikedSongsUseCase() }
+                val artistsDeferred = async { getUserArtistsUseCase() }
+                val albumsDeferred = async { getUserAlbumsUseCase() }
+                val historyDeferred = async { getRemoteHistoryUseCase() }
 
-            val profileResult = profileDeferred.await()
-            val playlistsResult = playlistsDeferred.await()
-            val likedSongsResult = likedSongsDeferred.await()
-            val artistsResult = artistsDeferred.await()
-            val albumsResult = albumsDeferred.await()
-            val historyResult = historyDeferred.await()
+                val profileResult = profileDeferred.await()
+                val playlistsResult = playlistsDeferred.await()
+                val likedSongsResult = likedSongsDeferred.await()
+                val artistsResult = artistsDeferred.await()
+                val albumsResult = albumsDeferred.await()
+                val historyResult = historyDeferred.await()
 
-            remoteHistory = historyResult.getOrDefault(remoteHistory)
-            remoteLikedSongs = likedSongsResult.getOrDefault(remoteLikedSongs)
+                remoteHistory = historyResult.getOrDefault(remoteHistory)
+                remoteLikedSongs = likedSongsResult.getOrDefault(remoteLikedSongs)
 
-            _uiState.update { current ->
-                current.copy(
-                    isLoading = false,
-                    profile = profileResult.getOrNull() ?: current.profile,
-                    playlists = playlistsResult.getOrDefault(current.playlists),
-                    artists = artistsResult.getOrDefault(current.artists),
-                    albums = albumsResult.getOrDefault(current.albums),
-                    error =
-                        if (!silent && playlistsResult.isFailure && likedSongsResult.isFailure) {
-                            ""
-                        } else {
-                            current.error
-                        },
-                )
-            }
-            updateMergedLikedSongs()
-            updateMergedHistory()
-            updateOfflineAvailability()
-            saveCurrentCacheSnapshot()
-            if (likedSongsResult.isSuccess) {
-                maybeAutoSyncLocalLikes()
+                _uiState.update { current ->
+                    current.copy(
+                        isLoading = false,
+                        profile = profileResult.getOrNull() ?: current.profile,
+                        playlists = playlistsResult.getOrDefault(current.playlists),
+                        artists = artistsResult.getOrDefault(current.artists),
+                        albums = albumsResult.getOrDefault(current.albums),
+                        error =
+                            if (!silent && playlistsResult.isFailure && likedSongsResult.isFailure) {
+                                ""
+                            } else {
+                                current.error
+                            },
+                    )
+                }
+                updateMergedLikedSongs()
+                updateMergedHistory()
+                updateOfflineAvailability()
+                saveCurrentCacheSnapshot()
+                if (likedSongsResult.isSuccess) {
+                    maybeAutoSyncLocalLikes()
+                }
+            } finally {
+                if (!silent) {
+                    _uiState.update { it.copy(isRefreshing = false) }
+                }
             }
         }
     }

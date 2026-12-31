@@ -35,6 +35,7 @@ data class SearchUiState(
     val playlistResults: List<SearchResult.Playlist> = emptyList(),
     val videoResults: List<Track> = emptyList(),
     val isSearching: Boolean = false,
+    val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
     val continuation: String? = null,
     val exploreSections: List<HomeSection> = emptyList(),

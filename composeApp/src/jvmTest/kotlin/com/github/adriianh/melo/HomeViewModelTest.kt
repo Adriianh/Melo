@@ -5,6 +5,7 @@ import com.github.adriianh.core.domain.model.DownloadStatus
 import com.github.adriianh.core.domain.model.DownloadType
 import com.github.adriianh.core.domain.model.HistoryEntry
 import com.github.adriianh.core.domain.model.HomeFeed
+import com.github.adriianh.core.domain.model.HomeFeedChip
 import com.github.adriianh.core.domain.model.HomeSection
 import com.github.adriianh.core.domain.model.HomeSectionType
 import com.github.adriianh.core.domain.model.OfflineTrack
@@ -27,12 +28,14 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -502,5 +505,96 @@ class HomeViewModelTest {
             viewModel.loadMoreSearchResults()
             advanceUntilIdle()
             coVerify(exactly = 1) { searchTracksUseCase.searchPage("rock", "token_2") }
+        }
+
+    @Test
+    fun `when refresh is invoked with a selected chip, refreshes active chip feed without clearing it`() =
+        runTest {
+            val chip = HomeFeedChip(title = "Chill", params = "chip_chill")
+            val chipFeed =
+                HomeFeed(
+                    chips = listOf(chip),
+                    sections = listOf(sampleSection.copy(title = "Chill Mix")),
+                    continuation = null,
+                )
+            coEvery { homeFeedCache.get() } returns sampleCachedFeed.copy(chips = listOf(chip))
+            coEvery { getHomeUseCase(params = null, continuation = null) } returns sampleCachedFeed.copy(chips = listOf(chip))
+            coEvery { getHomeUseCase(params = "chip_chill", continuation = null) } returns chipFeed
+
+            val viewModel =
+                HomeViewModel(
+                    getHomeUseCase = getHomeUseCase,
+                    getExploreUseCase = getExploreUseCase,
+                    getChartsUseCase = getChartsUseCase,
+                    getTrendingUseCase = getTrendingUseCase,
+                    searchTracksUseCase = searchTracksUseCase,
+                    getSettingsUseCase = getSettingsUseCase,
+                    getOfflineTracksUseCase = getOfflineTracksUseCase,
+                    scanLocalTracksUseCase = scanLocalTracksUseCase,
+                    getRecentTracksUseCase = getRecentTracksUseCase,
+                    homeFeedCache = homeFeedCache,
+                    ioDispatcher = testDispatcher,
+                )
+
+            advanceUntilIdle()
+            viewModel.toggleChip(chip)
+            advanceUntilIdle()
+
+            viewModel.refresh()
+            advanceUntilIdle()
+
+            assertEquals(chip, viewModel.uiState.value.selectedChip)
+            assertFalse(viewModel.uiState.value.isRefreshing)
+            coVerify(exactly = 2) { getHomeUseCase(params = "chip_chill", continuation = null) }
+        }
+
+    @Test
+    fun `when refresh is invoked during active search, re-runs search with searching state and resets flags`() =
+        runTest {
+            val track1 = testTrack("t1", "Song 1")
+            val refreshGate = CompletableDeferred<SearchPage<Track>>()
+            var callCount = 0
+            coEvery { homeFeedCache.get() } returns sampleCachedFeed
+            coEvery { getHomeUseCase(any(), any()) } returns sampleCachedFeed
+            coEvery { searchTracksUseCase.searchPage("jazz", null) } coAnswers {
+                callCount++
+                if (callCount == 1) {
+                    SearchPage(items = listOf(track1), continuation = null)
+                } else {
+                    refreshGate.await()
+                }
+            }
+
+            val viewModel =
+                HomeViewModel(
+                    getHomeUseCase = getHomeUseCase,
+                    getExploreUseCase = getExploreUseCase,
+                    getChartsUseCase = getChartsUseCase,
+                    getTrendingUseCase = getTrendingUseCase,
+                    searchTracksUseCase = searchTracksUseCase,
+                    getSettingsUseCase = getSettingsUseCase,
+                    getOfflineTracksUseCase = getOfflineTracksUseCase,
+                    scanLocalTracksUseCase = scanLocalTracksUseCase,
+                    getRecentTracksUseCase = getRecentTracksUseCase,
+                    homeFeedCache = homeFeedCache,
+                    ioDispatcher = testDispatcher,
+                )
+
+            advanceUntilIdle()
+            viewModel.onSearchQueryChange("jazz")
+            advanceUntilIdle()
+
+            viewModel.refresh()
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.isRefreshing)
+            assertTrue(viewModel.uiState.value.isSearching)
+
+            refreshGate.complete(SearchPage(items = listOf(track1), continuation = null))
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isRefreshing)
+            assertFalse(viewModel.uiState.value.isSearching)
+            coVerify(exactly = 2) { searchTracksUseCase.searchPage("jazz", null) }
         }
 }

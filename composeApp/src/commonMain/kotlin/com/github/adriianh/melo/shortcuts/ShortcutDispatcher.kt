@@ -45,6 +45,26 @@ private val KEYBOARD_NAV_RESERVED_KEYS: Set<LogicalKey> =
         LogicalKey.Character("l"),
     )
 
+private val TEXT_INPUT_ALLOWED_NAMED_KEYS: Set<NamedKey> =
+    setOf(
+        NamedKey.F1,
+        NamedKey.F2,
+        NamedKey.F3,
+        NamedKey.F4,
+        NamedKey.F5,
+        NamedKey.F6,
+        NamedKey.F7,
+        NamedKey.F8,
+        NamedKey.F9,
+        NamedKey.F10,
+        NamedKey.F11,
+        NamedKey.F12,
+        NamedKey.MEDIA_PLAY_PAUSE,
+        NamedKey.MEDIA_NEXT,
+        NamedKey.MEDIA_PREVIOUS,
+        NamedKey.MEDIA_STOP,
+    )
+
 @Stable
 class ShortcutContextStack {
     private val entries = mutableStateListOf(ContextToken(ShortcutContext.APP_WIDE))
@@ -198,7 +218,9 @@ class ShortcutDispatcher(
 
     private fun isBlockedByTextInput(binding: KeyBinding): Boolean {
         if (!isTextInputFocused()) return false
-        val isUnmodified = !binding.hasPrimaryOrAltModifier
+        val isAlwaysAllowedNamed =
+            (binding.key as? LogicalKey.Named)?.code in TEXT_INPUT_ALLOWED_NAMED_KEYS
+        val isUnmodified = !binding.hasPrimaryOrAltModifier && !isAlwaysAllowedNamed
         val isProtectedEdit = ReservedShortcuts.isNeverInterceptInTextField(binding, isMacOs = isMacOs)
         return isUnmodified || isProtectedEdit
     }

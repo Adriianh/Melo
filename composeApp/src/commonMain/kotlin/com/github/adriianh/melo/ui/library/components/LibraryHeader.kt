@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -73,7 +72,6 @@ import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.a11y_change_view
 import com.github.adriianh.melo.resources.a11y_clear_search
 import com.github.adriianh.melo.resources.a11y_close_search
-import com.github.adriianh.melo.resources.a11y_refresh
 import com.github.adriianh.melo.resources.a11y_search_library
 import com.github.adriianh.melo.resources.a11y_sort
 import com.github.adriianh.melo.resources.library_header_default_title
@@ -82,6 +80,7 @@ import com.github.adriianh.melo.resources.nav_settings
 import com.github.adriianh.melo.resources.nav_settings_update_available
 import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
 import com.github.adriianh.melo.shortcuts.trackTextInputFocus
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshIconButton
 import com.github.adriianh.melo.ui.library.LibraryCategory
 import com.github.adriianh.melo.ui.library.LibrarySortOrder
 import com.github.adriianh.melo.ui.library.LibraryTab
@@ -112,6 +111,7 @@ fun LibraryHeader(
     onViewModeChange: (LibraryViewMode) -> Unit,
     onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
+    isRefreshing: Boolean = false,
 ) {
     val activeCategory = LibraryCategory.fromTab(selectedTab)
     var showSortMenu by remember { mutableStateOf(false) }
@@ -276,16 +276,11 @@ fun LibraryHeader(
                     }
                 }
 
-                IconButton(
-                    onClick = onRefresh,
+                MeloRefreshIconButton(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
                     modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        Icons.Default.Refresh,
-                        contentDescription = stringResource(Res.string.a11y_refresh),
-                        tint = MeloColors.textSecondary,
-                    )
-                }
+                )
             }
         }
 

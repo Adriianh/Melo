@@ -513,6 +513,15 @@
       "category": "WINDOW",
       "context": "APP_WIDE",
       "defaultBindings": []
+    },
+    {
+      "id": "window.refresh",
+      "category": "WINDOW",
+      "context": "APP_WIDE",
+      "defaultBindings": [
+        { "named": "F5" }
+      ],
+      "desktopOnly": true
     }
   ]
 }

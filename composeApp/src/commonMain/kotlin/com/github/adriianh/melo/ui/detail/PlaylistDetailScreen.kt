@@ -86,7 +86,9 @@ import com.github.adriianh.melo.resources.playlist_remove_selected_message
 import com.github.adriianh.melo.resources.playlist_remove_selected_title
 import com.github.adriianh.melo.resources.playlist_track_count
 import com.github.adriianh.melo.resources.selection_count
+import com.github.adriianh.melo.shortcuts.RegisterRefreshTarget
 import com.github.adriianh.melo.ui.LocalSelectionMode
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshContainer
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
@@ -119,8 +121,10 @@ import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloMotion
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.buildPlaylistShareUrl
 import com.github.adriianh.melo.util.formatCollectionDuration
+import com.github.adriianh.melo.util.getPlatform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.pluralStringResource
@@ -150,6 +154,7 @@ fun PlaylistDetailScreen(
     suggestionsViewModel: PlaylistSuggestionsViewModel = koinViewModel(),
     mergeReviewViewModel: MergeReviewViewModel = koinViewModel(),
 ) {
+    val platform = remember { getPlatform() }
     val uiState by viewModel.uiState.collectAsState()
     val suggestionsState by suggestionsViewModel.uiState.collectAsState()
     val mergeState by mergeReviewViewModel.uiState.collectAsState()
@@ -204,6 +209,9 @@ fun PlaylistDetailScreen(
     LaunchedEffect(playlistId) {
         viewModel.loadPlaylist(playlistId, initialTitle, initialArtwork, initialAuthor)
     }
+
+    val canRefresh = !isCustomPlaylist
+    RegisterRefreshTarget(enabled = canRefresh && !isSelectionMode, onRefresh = viewModel::refresh)
 
     val playlist =
         (uiState.entity as? SearchResult.Playlist)?.takeIf {
@@ -487,6 +495,9 @@ fun PlaylistDetailScreen(
                         showSuggestionsToggle = canEditPlaylist && isExpandedLayout && songs.isNotEmpty(),
                         isSuggestionsOpen = suggestionsState.isSidePanelOpen,
                         onToggleSuggestions = suggestionsViewModel::toggleSidePanel,
+                        showRefreshButton = canRefresh && platform.type == PlatformType.DESKTOP,
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = viewModel::refresh,
                         onShare =
                             LocalOnOpenShare.current?.let { openShare ->
                                 {
@@ -658,138 +669,241 @@ fun PlaylistDetailScreen(
                         modifier = Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        LazyColumn(
-                            state = lazyListState,
+                        MeloRefreshContainer(
+                            isRefreshing = uiState.isRefreshing,
+                            onRefresh = viewModel::refresh,
+                            enabled = canRefresh && !isSelectionMode,
                             modifier =
                                 Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
-                                    .padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                            contentPadding = PaddingValues(bottom = 32.dp + bottomPadding.calculateBottomPadding()),
+                                    .fillMaxHeight(),
                         ) {
-                            item {
-                                val effectiveDescription =
-                                    localPlaylistMeta?.description?.takeIf { it.isNotBlank() }
-                                        ?: playlist?.description?.takeIf { it.isNotBlank() }
-                                val headerArtworks =
-                                    if (isCustomPlaylist) {
-                                        localPlaylistMeta?.artworks
-                                            ?: songs.mapNotNull { it.artworkUrl }
-                                    } else {
-                                        listOfNotNull(effectiveArtwork)
-                                    }
-                                PlaylistHeaderCard(
-                                    title = effectiveTitle,
-                                    author = authorText,
-                                    description = effectiveDescription,
-                                    tags = currentPlaylistTags,
-                                    metadataText = metaParts,
-                                    artworks = headerArtworks,
-                                    coverMode = localPlaylistMeta?.coverMode ?: PlaylistCoverMode.AUTO,
-                                    coverUri = localPlaylistMeta?.coverUri,
-                                    playlistAccent = localPlaylistMeta?.accent ?: PlaylistAccent.Auto,
-                                    playlistIcon = localPlaylistMeta?.icon,
-                                    accentColor = accentColor,
-                                    isExpanded = expanded,
-                                    hasTracks = playableTracks.isNotEmpty(),
-                                    isSaved = uiState.isSaved,
-                                    isDownloaded = uiState.isDownloaded,
-                                    isDownloading = uiState.isDownloading,
-                                    onPlayClick = {
-                                        if (playableTracks.isNotEmpty()) {
-                                            queueViewModel.playTracks(
-                                                tracks = playableTracks,
-                                                startIndex = 0,
-                                                source = PlaySource.PLAYLIST,
-                                                sourceId = canonicalPlaylistId,
-                                                sourceName = effectiveTitle,
-                                            )
-                                        }
-                                    },
-                                    onShuffleClick = {
-                                        if (playableTracks.isNotEmpty()) {
-                                            queueViewModel.playShuffled(
-                                                tracks = playableTracks,
-                                                source = PlaySource.PLAYLIST,
-                                                sourceId = canonicalPlaylistId,
-                                                sourceName = effectiveTitle,
-                                            )
-                                        }
-                                    },
-                                    onAddToQueue = {
-                                        if (playableTracks.isNotEmpty()) {
-                                            queueViewModel.addAllToQueue(playableTracks)
-                                        }
-                                    },
-                                    onDownloadClick =
-                                        if (!uiState.isOffline && songs.isNotEmpty()) {
-                                            viewModel::toggleDownload
+                            LazyColumn(
+                                state = lazyListState,
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                contentPadding = PaddingValues(bottom = 32.dp + bottomPadding.calculateBottomPadding()),
+                            ) {
+                                item {
+                                    val effectiveDescription =
+                                        localPlaylistMeta?.description?.takeIf { it.isNotBlank() }
+                                            ?: playlist?.description?.takeIf { it.isNotBlank() }
+                                    val headerArtworks =
+                                        if (isCustomPlaylist) {
+                                            localPlaylistMeta?.artworks
+                                                ?: songs.mapNotNull { it.artworkUrl }
                                         } else {
-                                            null
-                                        },
-                                    onToggleSave = if (isCustomPlaylist) null else viewModel::toggleSave,
-                                    onAuthorClick =
-                                        if (isCustomPlaylist || authorText.equals(youLabel, ignoreCase = true)) {
-                                            null
-                                        } else {
-                                            { onArtistClick(authorText) }
-                                        },
-                                    onEditClick =
-                                        if (onEditPlaylist != null && localPlaylistMeta != null) {
-                                            { onEditPlaylist(PlaylistEditorTarget.EditLocal(localPlaylistMeta)) }
-                                        } else if (onEditPlaylist != null && playlist != null && canEditPlaylist) {
-                                            {
-                                                onEditPlaylist(
-                                                    PlaylistEditorTarget.EditRemote(playlist, PlaylistIdentity()),
+                                            listOfNotNull(effectiveArtwork)
+                                        }
+                                    PlaylistHeaderCard(
+                                        title = effectiveTitle,
+                                        author = authorText,
+                                        description = effectiveDescription,
+                                        tags = currentPlaylistTags,
+                                        metadataText = metaParts,
+                                        artworks = headerArtworks,
+                                        coverMode = localPlaylistMeta?.coverMode ?: PlaylistCoverMode.AUTO,
+                                        coverUri = localPlaylistMeta?.coverUri,
+                                        playlistAccent = localPlaylistMeta?.accent ?: PlaylistAccent.Auto,
+                                        playlistIcon = localPlaylistMeta?.icon,
+                                        accentColor = accentColor,
+                                        isExpanded = expanded,
+                                        hasTracks = playableTracks.isNotEmpty(),
+                                        isSaved = uiState.isSaved,
+                                        isDownloaded = uiState.isDownloaded,
+                                        isDownloading = uiState.isDownloading,
+                                        onPlayClick = {
+                                            if (playableTracks.isNotEmpty()) {
+                                                queueViewModel.playTracks(
+                                                    tracks = playableTracks,
+                                                    startIndex = 0,
+                                                    source = PlaySource.PLAYLIST,
+                                                    sourceId = canonicalPlaylistId,
+                                                    sourceName = effectiveTitle,
                                                 )
                                             }
-                                        } else {
-                                            null
                                         },
-                                )
-                            }
-
-                            if (onViewStats != null && canonicalPlaylistId.isNotBlank()) {
-                                item(key = "playlist_stats_strip") {
-                                    EntityStatsStrip(
-                                        tab = RankingTab.PLAYLISTS,
-                                        entityId = canonicalPlaylistId,
-                                        accentColor = accentColor,
-                                        onClick = {
-                                            onViewStats(canonicalPlaylistId, effectiveTitle, effectiveArtwork)
+                                        onShuffleClick = {
+                                            if (playableTracks.isNotEmpty()) {
+                                                queueViewModel.playShuffled(
+                                                    tracks = playableTracks,
+                                                    source = PlaySource.PLAYLIST,
+                                                    sourceId = canonicalPlaylistId,
+                                                    sourceName = effectiveTitle,
+                                                )
+                                            }
                                         },
+                                        onAddToQueue = {
+                                            if (playableTracks.isNotEmpty()) {
+                                                queueViewModel.addAllToQueue(playableTracks)
+                                            }
+                                        },
+                                        onDownloadClick =
+                                            if (!uiState.isOffline && songs.isNotEmpty()) {
+                                                viewModel::toggleDownload
+                                            } else {
+                                                null
+                                            },
+                                        onToggleSave = if (isCustomPlaylist) null else viewModel::toggleSave,
+                                        onAuthorClick =
+                                            if (isCustomPlaylist || authorText.equals(youLabel, ignoreCase = true)) {
+                                                null
+                                            } else {
+                                                { onArtistClick(authorText) }
+                                            },
+                                        onEditClick =
+                                            if (onEditPlaylist != null && localPlaylistMeta != null) {
+                                                { onEditPlaylist(PlaylistEditorTarget.EditLocal(localPlaylistMeta)) }
+                                            } else if (onEditPlaylist != null && playlist != null && canEditPlaylist) {
+                                                {
+                                                    onEditPlaylist(
+                                                        PlaylistEditorTarget.EditRemote(playlist, PlaylistIdentity()),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
                                     )
                                 }
-                            }
 
-                            if (songs.isNotEmpty()) {
-                                if (isCustomPlaylist) {
-                                    itemsIndexed(
-                                        songs,
-                                        key = { _, song -> "custom_pl_${song.id}" },
-                                    ) { index, song ->
-                                        ReorderablePlaylistTrackItem(
-                                            song = song,
-                                            index = index,
-                                            reorderState = reorderState,
-                                            isSelectionMode = isSelectionMode,
-                                            isSelected = song.id in selectedTrackIds,
-                                            isCurrent = queueState.currentTrack?.id == song.id,
-                                            isPlaying = queueState.currentTrack?.id == song.id && isPlaying,
-                                            isDownloaded = isTrackDownloaded(song),
-                                            isDownloading =
+                                if (onViewStats != null && canonicalPlaylistId.isNotBlank()) {
+                                    item(key = "playlist_stats_strip") {
+                                        EntityStatsStrip(
+                                            tab = RankingTab.PLAYLISTS,
+                                            entityId = canonicalPlaylistId,
+                                            accentColor = accentColor,
+                                            onClick = {
+                                                onViewStats(canonicalPlaylistId, effectiveTitle, effectiveArtwork)
+                                            },
+                                        )
+                                    }
+                                }
+
+                                if (songs.isNotEmpty()) {
+                                    if (isCustomPlaylist) {
+                                        itemsIndexed(
+                                            songs,
+                                            key = { _, song -> "custom_pl_${song.id}" },
+                                        ) { index, song ->
+                                            ReorderablePlaylistTrackItem(
+                                                song = song,
+                                                index = index,
+                                                reorderState = reorderState,
+                                                isSelectionMode = isSelectionMode,
+                                                isSelected = song.id in selectedTrackIds,
+                                                isCurrent = queueState.currentTrack?.id == song.id,
+                                                isPlaying = queueState.currentTrack?.id == song.id && isPlaying,
+                                                isDownloaded = isTrackDownloaded(song),
+                                                isDownloading =
+                                                    song.id in uiState.activeDownloadsMap ||
+                                                        song.id.removePrefix("piped:") in uiState.activeDownloadsMap,
+                                                downloadProgress =
+                                                    uiState.activeDownloadsMap[song.id]
+                                                        ?: uiState.activeDownloadsMap[song.id.removePrefix("piped:")]
+                                                        ?: 0f,
+                                                isEnabled = !uiState.isOffline || isTrackDownloaded(song),
+                                                itemKey = "custom_pl_${song.id}",
+                                                accentColor = accentColor,
+                                                activeAccent = activeAccent,
+                                                onSelectionToggle = {
+                                                    selectedTrackIds =
+                                                        if (song.id in selectedTrackIds) {
+                                                            selectedTrackIds - song.id
+                                                        } else {
+                                                            selectedTrackIds + song.id
+                                                        }
+                                                },
+                                                onLongPress = {
+                                                    if (!isSelectionMode) selectedTrackIds = setOf(song.id)
+                                                },
+                                                onPlay = {
+                                                    queueViewModel.playTracks(
+                                                        tracks = songs,
+                                                        startIndex = index,
+                                                        source = PlaySource.PLAYLIST,
+                                                        sourceId = canonicalPlaylistId,
+                                                        sourceName = effectiveTitle,
+                                                    )
+                                                },
+                                                onMoreClick =
+                                                    if (isSelectionMode) {
+                                                        null
+                                                    } else {
+                                                        { interaction.openContextMenu(song) }
+                                                    },
+                                                onSwipeLeft = {
+                                                    interaction.showAddedToQueueSnackbar(song, activeAccent)
+                                                },
+                                                isQueued = song.id in queuedTrackIds,
+                                                onRemoveFromQueue = {
+                                                    interaction.showRemovedFromQueueSnackbar(song, activeAccent)
+                                                },
+                                                onSwipeRight = {
+                                                    interaction.showToggledLikeSnackbar(
+                                                        song,
+                                                        isTrackLiked(song),
+                                                        activeAccent,
+                                                    )
+                                                },
+                                                isLiked = isTrackLiked(song),
+                                                onToggleLike = {
+                                                    interaction.showToggledLikeSnackbar(
+                                                        song,
+                                                        isTrackLiked(song),
+                                                        activeAccent,
+                                                    )
+                                                },
+                                                swipeRightIcon =
+                                                    if (
+                                                        isTrackLiked(song)
+                                                    ) {
+                                                        Icons.Default.HeartBroken
+                                                    } else {
+                                                        Icons.Default.Favorite
+                                                    },
+                                            )
+                                        }
+                                    } else {
+                                        detailTrackItems(
+                                            tracks = songs,
+                                            currentTrackId = queueState.currentTrack?.id,
+                                            isPlaying = isPlaying,
+                                            isLiked = isTrackLiked,
+                                            onToggleLike = { song ->
+                                                interaction.showToggledLikeSnackbar(
+                                                    song,
+                                                    isTrackLiked(song),
+                                                    activeAccent,
+                                                )
+                                            },
+                                            likeOriginOf =
+                                                if (isLikedMusicPlaylist) {
+                                                    { song -> libraryState.likeOriginOf(song) }
+                                                } else {
+                                                    null
+                                                },
+                                            isOffline = uiState.isOffline,
+                                            isDownloaded = isTrackDownloaded,
+                                            isDownloading = { song ->
                                                 song.id in uiState.activeDownloadsMap ||
-                                                    song.id.removePrefix("piped:") in uiState.activeDownloadsMap,
-                                            downloadProgress =
+                                                    song.id.removePrefix("piped:") in uiState.activeDownloadsMap
+                                            },
+                                            downloadProgress = { song ->
                                                 uiState.activeDownloadsMap[song.id]
                                                     ?: uiState.activeDownloadsMap[song.id.removePrefix("piped:")]
-                                                    ?: 0f,
-                                            isEnabled = !uiState.isOffline || isTrackDownloaded(song),
-                                            itemKey = "custom_pl_${song.id}",
-                                            accentColor = accentColor,
-                                            activeAccent = activeAccent,
-                                            onSelectionToggle = {
+                                                    ?: 0f
+                                            },
+                                            isSelectionMode = isSelectionMode,
+                                            selectedTrackIds = selectedTrackIds,
+                                            onTrackLongClick = { song ->
+                                                if (!isSelectionMode) {
+                                                    selectedTrackIds = setOf(song.id)
+                                                }
+                                            },
+                                            onToggleSelectTrack = { song ->
                                                 selectedTrackIds =
                                                     if (song.id in selectedTrackIds) {
                                                         selectedTrackIds - song.id
@@ -797,182 +911,88 @@ fun PlaylistDetailScreen(
                                                         selectedTrackIds + song.id
                                                     }
                                             },
-                                            onLongPress = {
-                                                if (!isSelectionMode) selectedTrackIds = setOf(song.id)
+                                            onTrackClick = { _, song ->
+                                                val trackIndex = playableTracks.indexOfFirst { it.id == song.id }
+                                                if (trackIndex != -1) {
+                                                    queueViewModel.playTracks(
+                                                        tracks = playableTracks,
+                                                        startIndex = trackIndex,
+                                                        source = PlaySource.PLAYLIST,
+                                                        sourceId = canonicalPlaylistId,
+                                                        sourceName = effectiveTitle,
+                                                    )
+                                                }
                                             },
-                                            onPlay = {
-                                                queueViewModel.playTracks(
-                                                    tracks = songs,
-                                                    startIndex = index,
-                                                    source = PlaySource.PLAYLIST,
-                                                    sourceId = canonicalPlaylistId,
-                                                    sourceName = effectiveTitle,
-                                                )
-                                            },
-                                            onMoreClick =
-                                                if (isSelectionMode) {
-                                                    null
-                                                } else {
-                                                    { interaction.openContextMenu(song) }
-                                                },
+                                            onMoreClick = { interaction.openContextMenu(it) },
                                             onSwipeLeft = {
-                                                interaction.showAddedToQueueSnackbar(song, activeAccent)
+                                                interaction.showAddedToQueueSnackbar(
+                                                    it,
+                                                    activeAccent,
+                                                )
                                             },
-                                            isQueued = song.id in queuedTrackIds,
+                                            onSwipeRight = { song ->
+                                                interaction.showToggledLikeSnackbar(
+                                                    song,
+                                                    isTrackLiked(song),
+                                                    activeAccent,
+                                                )
+                                            },
+                                            isQueued = { song -> song.id in queuedTrackIds },
                                             onRemoveFromQueue = {
-                                                interaction.showRemovedFromQueueSnackbar(song, activeAccent)
+                                                interaction.showRemovedFromQueueSnackbar(it, activeAccent)
                                             },
-                                            onSwipeRight = {
-                                                interaction.showToggledLikeSnackbar(
-                                                    song,
-                                                    isTrackLiked(song),
-                                                    activeAccent,
-                                                )
-                                            },
-                                            isLiked = isTrackLiked(song),
-                                            onToggleLike = {
-                                                interaction.showToggledLikeSnackbar(
-                                                    song,
-                                                    isTrackLiked(song),
-                                                    activeAccent,
-                                                )
-                                            },
-                                            swipeRightIcon =
-                                                if (
-                                                    isTrackLiked(song)
-                                                ) {
-                                                    Icons.Default.HeartBroken
-                                                } else {
-                                                    Icons.Default.Favorite
-                                                },
+                                            accentColor = accentColor,
+                                            keyPrefix = "playlist",
                                         )
                                     }
-                                } else {
-                                    detailTrackItems(
-                                        tracks = songs,
-                                        currentTrackId = queueState.currentTrack?.id,
-                                        isPlaying = isPlaying,
-                                        isLiked = isTrackLiked,
-                                        onToggleLike = { song ->
-                                            interaction.showToggledLikeSnackbar(
-                                                song,
-                                                isTrackLiked(song),
-                                                activeAccent,
-                                            )
-                                        },
-                                        likeOriginOf =
-                                            if (isLikedMusicPlaylist) {
-                                                { song -> libraryState.likeOriginOf(song) }
-                                            } else {
-                                                null
-                                            },
-                                        isOffline = uiState.isOffline,
-                                        isDownloaded = isTrackDownloaded,
-                                        isDownloading = { song ->
-                                            song.id in uiState.activeDownloadsMap ||
-                                                song.id.removePrefix("piped:") in uiState.activeDownloadsMap
-                                        },
-                                        downloadProgress = { song ->
-                                            uiState.activeDownloadsMap[song.id]
-                                                ?: uiState.activeDownloadsMap[song.id.removePrefix("piped:")]
-                                                ?: 0f
-                                        },
-                                        isSelectionMode = isSelectionMode,
-                                        selectedTrackIds = selectedTrackIds,
-                                        onTrackLongClick = { song ->
-                                            if (!isSelectionMode) {
-                                                selectedTrackIds = setOf(song.id)
-                                            }
-                                        },
-                                        onToggleSelectTrack = { song ->
-                                            selectedTrackIds =
-                                                if (song.id in selectedTrackIds) {
-                                                    selectedTrackIds - song.id
-                                                } else {
-                                                    selectedTrackIds + song.id
-                                                }
-                                        },
-                                        onTrackClick = { _, song ->
-                                            val trackIndex = playableTracks.indexOfFirst { it.id == song.id }
-                                            if (trackIndex != -1) {
-                                                queueViewModel.playTracks(
-                                                    tracks = playableTracks,
-                                                    startIndex = trackIndex,
-                                                    source = PlaySource.PLAYLIST,
-                                                    sourceId = canonicalPlaylistId,
-                                                    sourceName = effectiveTitle,
-                                                )
-                                            }
-                                        },
-                                        onMoreClick = { interaction.openContextMenu(it) },
-                                        onSwipeLeft = {
-                                            interaction.showAddedToQueueSnackbar(
-                                                it,
-                                                activeAccent,
-                                            )
-                                        },
-                                        onSwipeRight = { song ->
-                                            interaction.showToggledLikeSnackbar(
-                                                song,
-                                                isTrackLiked(song),
-                                                activeAccent,
-                                            )
-                                        },
-                                        isQueued = { song -> song.id in queuedTrackIds },
-                                        onRemoveFromQueue = {
-                                            interaction.showRemovedFromQueueSnackbar(it, activeAccent)
-                                        },
-                                        accentColor = accentColor,
-                                        keyPrefix = "playlist",
-                                    )
+                                } else if (uiState.isLoading || (playlist == null && uiState.error == null)) {
+                                    items(6) {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(56.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(MeloColors.surface2.copy(alpha = 0.5f)),
+                                        )
+                                    }
+                                } else if (uiState.isOffline && songs.isEmpty()) {
+                                    item {
+                                        MeloEmptyState(
+                                            icon = Icons.Default.CloudOff,
+                                            title = stringResource(Res.string.detail_offline_empty_title),
+                                            message = stringResource(Res.string.detail_playlist_offline_empty_message),
+                                            modifier = Modifier.padding(vertical = 32.dp),
+                                        )
+                                    }
+                                } else if (canEditPlaylist && isPlaylistLoaded && songs.isEmpty()) {
+                                    item(key = "empty_playlist_suggestions") {
+                                        EmptyPlaylistSuggestionsSection(
+                                            state = suggestionsState,
+                                            playingTrackId = if (isPlaying) queueState.currentTrack?.id else null,
+                                            onSelectSeed = suggestionsViewModel::selectSeed,
+                                            onRefresh = suggestionsViewModel::refresh,
+                                            onPreviewTrack = { track -> queueViewModel.playTracks(listOf(track), 0) },
+                                            onAddSuggestion = suggestionsViewModel::addSuggestion,
+                                            onUndoAdd = suggestionsViewModel::undoAdd,
+                                            onDismissSuggestion = suggestionsViewModel::dismissSuggestion,
+                                        )
+                                    }
                                 }
-                            } else if (uiState.isLoading || (playlist == null && uiState.error == null)) {
-                                items(6) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(56.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(MeloColors.surface2.copy(alpha = 0.5f)),
-                                    )
-                                }
-                            } else if (uiState.isOffline && songs.isEmpty()) {
-                                item {
-                                    MeloEmptyState(
-                                        icon = Icons.Default.CloudOff,
-                                        title = stringResource(Res.string.detail_offline_empty_title),
-                                        message = stringResource(Res.string.detail_playlist_offline_empty_message),
-                                        modifier = Modifier.padding(vertical = 32.dp),
-                                    )
-                                }
-                            } else if (canEditPlaylist && isPlaylistLoaded && songs.isEmpty()) {
-                                item(key = "empty_playlist_suggestions") {
-                                    EmptyPlaylistSuggestionsSection(
-                                        state = suggestionsState,
-                                        playingTrackId = if (isPlaying) queueState.currentTrack?.id else null,
-                                        onSelectSeed = suggestionsViewModel::selectSeed,
-                                        onRefresh = suggestionsViewModel::refresh,
-                                        onPreviewTrack = { track -> queueViewModel.playTracks(listOf(track), 0) },
-                                        onAddSuggestion = suggestionsViewModel::addSuggestion,
-                                        onUndoAdd = suggestionsViewModel::undoAdd,
-                                        onDismissSuggestion = suggestionsViewModel::dismissSuggestion,
-                                    )
-                                }
-                            }
 
-                            if (canEditPlaylist && songs.isNotEmpty() && !expanded) {
-                                item(key = "compact_playlist_suggestions") {
-                                    PlaylistSuggestionsCollapsibleSection(
-                                        state = suggestionsState,
-                                        playingTrackId = if (isPlaying) queueState.currentTrack?.id else null,
-                                        onToggleExpanded = suggestionsViewModel::toggleCompactSection,
-                                        onRefresh = suggestionsViewModel::refresh,
-                                        onPreviewTrack = { track -> queueViewModel.playTracks(listOf(track), 0) },
-                                        onAddSuggestion = suggestionsViewModel::addSuggestion,
-                                        onUndoAdd = suggestionsViewModel::undoAdd,
-                                        onDismissSuggestion = suggestionsViewModel::dismissSuggestion,
-                                    )
+                                if (canEditPlaylist && songs.isNotEmpty() && !expanded) {
+                                    item(key = "compact_playlist_suggestions") {
+                                        PlaylistSuggestionsCollapsibleSection(
+                                            state = suggestionsState,
+                                            playingTrackId = if (isPlaying) queueState.currentTrack?.id else null,
+                                            onToggleExpanded = suggestionsViewModel::toggleCompactSection,
+                                            onRefresh = suggestionsViewModel::refresh,
+                                            onPreviewTrack = { track -> queueViewModel.playTracks(listOf(track), 0) },
+                                            onAddSuggestion = suggestionsViewModel::addSuggestion,
+                                            onUndoAdd = suggestionsViewModel::undoAdd,
+                                            onDismissSuggestion = suggestionsViewModel::dismissSuggestion,
+                                        )
+                                    }
                                 }
                             }
                         }

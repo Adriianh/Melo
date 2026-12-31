@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.HomeSectionType
 import com.github.adriianh.core.domain.model.search.SearchResult
@@ -38,10 +39,13 @@ import com.github.adriianh.melo.resources.search_type_artist
 import com.github.adriianh.melo.resources.track_snackbar_added_to_queue
 import com.github.adriianh.melo.resources.track_snackbar_link_copied
 import com.github.adriianh.melo.resources.track_snackbar_play_next
+import com.github.adriianh.melo.shortcuts.RegisterRefreshTarget
 import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
 import com.github.adriianh.melo.theme.LocalAppearanceState
 import com.github.adriianh.melo.ui.LocalSelectionMode
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshContainer
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
+import com.github.adriianh.melo.ui.components.controls.MeloSearchBarRefreshButton
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.feedback.MeloErrorState
 import com.github.adriianh.melo.ui.components.menu.EntityContextMenuHost
@@ -172,8 +176,11 @@ fun HomeScreen(
         onOpenPlaylist = { pl -> onPlaylistClick(pl.id, pl.title, pl.artworkUrl, pl.author) },
     )
 
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val searchFocusRequester = remember { FocusRequester() }
     RegisterSearchFocusTarget(focusRequester = searchFocusRequester)
+    RegisterRefreshTarget(enabled = !isSelectionMode, onRefresh = viewModel::refresh)
 
     Column(
         modifier =
@@ -183,10 +190,29 @@ fun HomeScreen(
         MeloSearchBar(
             query = uiState.searchQuery,
             onQueryChange = viewModel::onSearchQueryChange,
-            onClear = viewModel::clearSearch,
+            onSearch = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            },
+            onClear = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+                viewModel.clearSearch()
+            },
             onOpenSettings = onOpenSettings,
             showAccountButton = showAccountButtonInSearchBar,
             focusRequester = searchFocusRequester,
+            trailingAction =
+                if (platform.type == PlatformType.DESKTOP) {
+                    {
+                        MeloSearchBarRefreshButton(
+                            isRefreshing = uiState.isRefreshing || uiState.isSearching,
+                            onRefresh = viewModel::refresh,
+                        )
+                    }
+                } else {
+                    null
+                },
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
         )
 
@@ -234,7 +260,7 @@ fun HomeScreen(
                         HomeFeedState.Search ->
                             HomeSearchResultsView(
                                 activeAccent = activeAccent,
-                                isSearching = uiState.isSearching,
+                                isSearching = uiState.isSearching || uiState.isRefreshing,
                                 isLoadingMore = uiState.isLoadingMoreSearch,
                                 hasMore = uiState.searchContinuation != null,
                                 onLoadMore = viewModel::loadMoreSearchResults,
@@ -316,22 +342,13 @@ fun HomeScreen(
                 }
             }
 
-            if (platform.type == PlatformType.DESKTOP) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    feedContent()
-                }
-            } else {
-                PullToRefreshBox(
-                    isRefreshing = uiState.isRefreshing,
-                    onRefresh = {
-                        if (uiState.searchQuery.isBlank()) {
-                            viewModel.refresh()
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    feedContent()
-                }
+            MeloRefreshContainer(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = viewModel::refresh,
+                enabled = !isSelectionMode,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                feedContent()
             }
 
             BindBatchSelectionForDrag(

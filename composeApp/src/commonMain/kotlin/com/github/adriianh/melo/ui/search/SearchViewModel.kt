@@ -28,6 +28,8 @@ import com.github.adriianh.core.domain.usecase.search.SearchVideosUseCase
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.melo.ui.i18n.SectionTitleKeys
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,6 +87,8 @@ class SearchViewModel(
     private var searchJob: Job = Job()
     private var loadMoreJob: Job? = null
     private var suggestionsJob: Job = Job()
+    private var refreshJob: Job? = null
+    private var activeBrowseCategory: Pair<String, String?>? = null
 
     init {
         viewModelScope.launch {
@@ -281,6 +285,7 @@ class SearchViewModel(
 
     fun clearQuery() {
         cancelActiveJobs()
+        activeBrowseCategory = null
         _uiState.update { it.copy(query = "") }
         resetResults()
         _uiState.update {
@@ -308,94 +313,110 @@ class SearchViewModel(
 
     private fun loadRecentHistory(isOffline: Boolean) {
         viewModelScope.launch {
-            try {
-                val localTracks =
-                    getRecentTracksUseCase(10)
-                        .first()
-                        .map { it.track }
+            fetchRecentHistory(isOffline)
+        }
+    }
 
-                val history =
-                    when {
-                        isOffline -> offlineDelegate.filterOfflineAvailable(localTracks)
-                        localTracks.isNotEmpty() -> localTracks
-                        else ->
-                            getRemoteHistoryUseCase()
-                                .getOrNull()
-                                .orEmpty()
-                                .map { it.track }
-                    }
-                _uiState.update { it.copy(recentHistory = history) }
-            } catch (_: Exception) {
-            }
+    private suspend fun fetchRecentHistory(isOffline: Boolean) {
+        try {
+            val localTracks =
+                getRecentTracksUseCase(10)
+                    .first()
+                    .map { it.track }
+
+            val history =
+                when {
+                    isOffline -> offlineDelegate.filterOfflineAvailable(localTracks)
+                    localTracks.isNotEmpty() -> localTracks
+                    else ->
+                        getRemoteHistoryUseCase()
+                            .getOrNull()
+                            .orEmpty()
+                            .map { it.track }
+                }
+            _uiState.update { it.copy(recentHistory = history) }
+        } catch (_: Exception) {
         }
     }
 
     private fun loadMoodAndGenres() {
         viewModelScope.launch {
-            if (isEffectivelyOffline()) {
-                _uiState.update {
-                    it.copy(
-                        moodAndGenres = emptyList(),
-                        isLoadingMoodAndGenres = false,
-                    )
-                }
-                return@launch
+            fetchMoodAndGenres(showLoading = true)
+        }
+    }
+
+    private suspend fun fetchMoodAndGenres(showLoading: Boolean) {
+        if (isEffectivelyOffline()) {
+            _uiState.update {
+                it.copy(
+                    moodAndGenres = emptyList(),
+                    isLoadingMoodAndGenres = false,
+                )
             }
+            return
+        }
+        if (showLoading) {
             _uiState.update { it.copy(isLoadingMoodAndGenres = true) }
-            try {
-                val groups = getMoodAndGenresUseCase()
-                _uiState.update { it.copy(moodAndGenres = groups, isLoadingMoodAndGenres = false) }
-            } catch (_: Exception) {
-                _uiState.update { it.copy(isLoadingMoodAndGenres = false) }
-            }
+        }
+        try {
+            val groups = getMoodAndGenresUseCase()
+            _uiState.update { it.copy(moodAndGenres = groups, isLoadingMoodAndGenres = false) }
+        } catch (_: Exception) {
+            _uiState.update { it.copy(isLoadingMoodAndGenres = false) }
         }
     }
 
     private fun loadExplore() {
         viewModelScope.launch {
-            if (isEffectivelyOffline()) {
-                loadOfflineExplore()
-                return@launch
-            }
+            fetchExplore(showLoading = true)
+        }
+    }
+
+    private suspend fun fetchExplore(showLoading: Boolean) {
+        if (isEffectivelyOffline()) {
+            loadOfflineExplore()
+            return
+        }
+        if (showLoading) {
             _uiState.update { it.copy(isLoadingExplore = true) }
-            try {
-                val explore = getExploreUseCase()
-                val charts = getChartsUseCase()
-                val trending = getTrendingUseCase()
-                val combined =
-                    buildList {
-                        addAll(explore)
-                        addAll(charts)
-                        if (trending.isNotEmpty()) {
-                            add(
-                                HomeSection(
-                                    title = "Trending",
-                                    type = HomeSectionType.SONGS,
-                                    items = trending.map { SearchResult.Song(it) },
-                                    titleKey = SectionTitleKeys.TRENDING,
-                                ),
-                            )
-                        }
-                    }.distinctBy { it.titleKey ?: it.title }
-                _uiState.update {
-                    it.copy(
-                        exploreSections = combined,
-                        isLoadingExplore = false,
-                        isOffline = false,
-                        isOfflineSearch = false,
-                        error = null,
-                    )
-                }
-            } catch (e: Exception) {
-                if (_uiState.value.exploreSections.isEmpty()) {
-                    loadOfflineExplore()
-                } else {
-                    _uiState.update {
-                        it.copy(
-                            isLoadingExplore = false,
-                            error = e.message ?: "",
+        }
+        try {
+            val explore = getExploreUseCase()
+            val charts = getChartsUseCase()
+            val trending = getTrendingUseCase()
+            val combined =
+                buildList {
+                    addAll(explore)
+                    addAll(charts)
+                    if (trending.isNotEmpty()) {
+                        add(
+                            HomeSection(
+                                title = "Trending",
+                                type = HomeSectionType.SONGS,
+                                items = trending.map { SearchResult.Song(it) },
+                                titleKey = SectionTitleKeys.TRENDING,
+                            ),
                         )
                     }
+                }.distinctBy { it.titleKey ?: it.title }
+            _uiState.update {
+                it.copy(
+                    exploreSections = combined,
+                    isLoadingExplore = false,
+                    isOffline = false,
+                    isOfflineSearch = false,
+                    error = null,
+                )
+            }
+        } catch (e: Exception) {
+            if (_uiState.value.exploreSections.isEmpty()) {
+                loadOfflineExplore()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoadingExplore = false,
+                        error = e.message ?: "",
+                    )
                 }
             }
         }
@@ -432,6 +453,7 @@ class SearchViewModel(
         if (isEffectivelyOffline()) return
         cancelActiveJobs()
         resetResults()
+        activeBrowseCategory = browseId to params
         _uiState.update {
             it.copy(
                 query = "",
@@ -458,6 +480,7 @@ class SearchViewModel(
     fun exitBrowsing() {
         searchJob.cancel()
         loadMoreJob?.cancel()
+        activeBrowseCategory = null
         _uiState.update {
             it.copy(
                 browseCategoryResult = null,
@@ -466,5 +489,59 @@ class SearchViewModel(
         }
         loadRecentSearches()
         loadRecentHistory(isOffline = isEffectivelyOffline())
+    }
+
+    fun refresh() {
+        if (_uiState.value.isRefreshing) return
+        refreshJob?.cancel()
+        refreshJob =
+            viewModelScope.launch {
+                _uiState.update { it.copy(isRefreshing = true) }
+                try {
+                    val state = _uiState.value
+                    val category = activeBrowseCategory
+                    when {
+                        category != null && (state.isBrowsingCategory || state.browseCategoryResult != null) -> {
+                            if (!isEffectivelyOffline()) {
+                                val result =
+                                    runCatching {
+                                        browseCategoryUseCase(category.first, category.second)
+                                    }.getOrNull()
+                                if (result != null) {
+                                    _uiState.update {
+                                        it.copy(
+                                            browseCategoryResult = result,
+                                            isBrowsingCategory = false,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        state.query.isNotBlank() -> {
+                            cancelActiveJobs()
+                            performSearch(state.query.trim(), state.selectedFilter)
+                        }
+
+                        isEffectivelyOffline() -> {
+                            loadOfflineExplore()
+                            fetchRecentHistory(isOffline = true)
+                        }
+
+                        else -> {
+                            coroutineScope {
+                                val exploreDeferred = async { fetchExplore(showLoading = false) }
+                                val moodDeferred = async { fetchMoodAndGenres(showLoading = false) }
+                                val historyDeferred = async { fetchRecentHistory(isOffline = false) }
+                                exploreDeferred.await()
+                                moodDeferred.await()
+                                historyDeferred.await()
+                            }
+                        }
+                    }
+                } finally {
+                    _uiState.update { it.copy(isRefreshing = false) }
+                }
+            }
     }
 }

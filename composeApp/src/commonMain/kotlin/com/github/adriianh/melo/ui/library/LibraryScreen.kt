@@ -21,7 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.github.adriianh.melo.shortcuts.RegisterRefreshTarget
 import com.github.adriianh.melo.ui.LocalSelectionMode
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshContainer
 import com.github.adriianh.melo.ui.components.track.TrackInteractionContextMenu
 import com.github.adriianh.melo.ui.components.track.rememberTrackInteraction
 import com.github.adriianh.melo.ui.library.components.LibraryHeader
@@ -74,6 +76,8 @@ fun LibraryScreen(
     LaunchedEffect(state.selectedTab) {
         selectedTrackIds = emptySet()
     }
+
+    RegisterRefreshTarget(enabled = !isSelectionMode, onRefresh = { viewModel.refreshAll() })
 
     val query = state.searchQuery.trim().lowercase()
     val sortOrder = state.sortOrder
@@ -155,6 +159,7 @@ fun LibraryScreen(
             onSortOrderChange = viewModel::setSortOrder,
             onViewModeChange = viewModel::setViewMode,
             onOpenSettings = onOpenSettings,
+            isRefreshing = state.isRefreshing,
             onRefresh = viewModel::refreshAll,
         )
 
@@ -188,42 +193,53 @@ fun LibraryScreen(
                 CircularProgressIndicator()
             }
         } else {
-            LibraryTabContent(
-                tab = state.selectedTab,
-                state = state,
-                filters = filters,
-                activeAccent = activeAccent,
-                isSelectionMode = isSelectionMode,
-                selectedTrackIds = selectedTrackIds,
-                interaction = interaction,
-                onPlaylistClick = onPlaylistClick,
-                onAlbumClick = onAlbumClick,
-                onArtistClick = onArtistClick,
-                onOpenCreatePlaylist = onOpenCreatePlaylist,
-                onOpenEditPlaylist = onOpenEditPlaylist,
-                onToggleSelectTrack = { track ->
-                    selectedTrackIds =
-                        if (track.id in selectedTrackIds) selectedTrackIds - track.id else selectedTrackIds + track.id
-                },
-                onTrackLongClick = { track ->
-                    if (!isSelectionMode) selectedTrackIds = setOf(track.id)
-                },
-                onClearSelection = { selectedTrackIds = emptySet() },
-                onSelectAllToggle = { visibleSongs ->
-                    selectedTrackIds =
-                        if (selectedTrackIds.size == visibleSongs.size) {
-                            emptySet()
-                        } else {
-                            visibleSongs
-                                .map { it.id }
-                                .toSet()
-                        }
-                },
-                viewModel = viewModel,
-                queueViewModel = queueViewModel,
-                contentPadding = listContentPadding,
+            MeloRefreshContainer(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { viewModel.refreshAll() },
+                enabled = !isSelectionMode,
                 modifier = Modifier.weight(1f),
-            )
+            ) {
+                LibraryTabContent(
+                    tab = state.selectedTab,
+                    state = state,
+                    filters = filters,
+                    activeAccent = activeAccent,
+                    isSelectionMode = isSelectionMode,
+                    selectedTrackIds = selectedTrackIds,
+                    interaction = interaction,
+                    onPlaylistClick = onPlaylistClick,
+                    onAlbumClick = onAlbumClick,
+                    onArtistClick = onArtistClick,
+                    onOpenCreatePlaylist = onOpenCreatePlaylist,
+                    onOpenEditPlaylist = onOpenEditPlaylist,
+                    onToggleSelectTrack = { track ->
+                        selectedTrackIds =
+                            if (track.id in selectedTrackIds) {
+                                selectedTrackIds - track.id
+                            } else {
+                                selectedTrackIds + track.id
+                            }
+                    },
+                    onTrackLongClick = { track ->
+                        if (!isSelectionMode) selectedTrackIds = setOf(track.id)
+                    },
+                    onClearSelection = { selectedTrackIds = emptySet() },
+                    onSelectAllToggle = { visibleSongs ->
+                        selectedTrackIds =
+                            if (selectedTrackIds.size == visibleSongs.size) {
+                                emptySet()
+                            } else {
+                                visibleSongs
+                                    .map { it.id }
+                                    .toSet()
+                            }
+                    },
+                    viewModel = viewModel,
+                    queueViewModel = queueViewModel,
+                    contentPadding = listContentPadding,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

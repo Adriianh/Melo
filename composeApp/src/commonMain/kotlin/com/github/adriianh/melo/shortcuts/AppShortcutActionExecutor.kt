@@ -26,6 +26,7 @@ internal class AppShortcutActionExecutor(
     private val contextStack: ShortcutContextStack,
     private val searchFocusController: SearchFocusController,
     private val focusedTrackController: FocusedTrackController,
+    private val refreshController: RefreshController,
     private val isCompact: Boolean,
     private val onExecuteTrackAction: (String, Track) -> Boolean,
     private val onToggleSidebar: () -> Unit,
@@ -83,6 +84,7 @@ internal class AppShortcutActionExecutor(
             ActionIds.WINDOW_FULLSCREEN -> runTrue { onToggleFullscreen() }
             ActionIds.WINDOW_TOGGLE_THEME -> runTrue { onToggleTheme() }
             ActionIds.WINDOW_CHECK_UPDATES -> runTrue { onCheckUpdates() }
+            ActionIds.WINDOW_REFRESH -> refreshController.triggerRefresh()
             else -> false
         }
 

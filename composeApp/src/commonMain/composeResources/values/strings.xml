@@ -1048,6 +1048,7 @@
     <string name="palette_cmd_offline_enable">Activar modo sin conexión</string>
     <string name="palette_cmd_offline_disable">Desactivar modo sin conexión</string>
     <string name="palette_cmd_check_updates">Buscar actualizaciones</string>
+    <string name="palette_cmd_refresh">Recargar pantalla actual</string>
     <string name="palette_cmd_open_settings">Abrir Ajustes</string>
     <string name="palette_filter_all">Todo</string>
     <string name="palette_filter_music">Música</string>
@@ -1865,6 +1866,8 @@
     <string name="shortcut_action_window_toggle_theme_desc">Alterna entre tema oscuro y claro</string>
     <string name="shortcut_action_window_check_updates_title">Buscar actualizaciones</string>
     <string name="shortcut_action_window_check_updates_desc">Comprueba si hay una nueva versión</string>
+    <string name="shortcut_action_window_refresh_title">Recargar contenido</string>
+    <string name="shortcut_action_window_refresh_desc">Actualiza el contenido de la pantalla activa</string>
     <string name="gesture_surface_mini_player">Mini reproductor</string>
     <string name="gesture_surface_now_playing">Ahora suena</string>
     <string name="gesture_surface_track_list">Lista de canciones</string>
