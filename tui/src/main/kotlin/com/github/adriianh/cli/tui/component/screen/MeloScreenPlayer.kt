@@ -296,3 +296,11 @@ private fun MeloScreen.handlePlaybackTrackStarted(track: Track) {
             )
     }
 }
+
+internal fun MeloScreen.handleMediaSessionSeek(positionMs: Long) {
+    try {
+        appRunner()?.runOnRenderThread { playbackManager.seekTo(positionMs) }
+            ?: playbackManager.seekTo(positionMs)
+    } catch (_: Throwable) {
+    }
+}

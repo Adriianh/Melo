@@ -3,6 +3,7 @@ package com.github.adriianh.cli.tui
 import com.github.adriianh.cli.tui.component.screen.handleMediaSessionNext
 import com.github.adriianh.cli.tui.component.screen.handleMediaSessionPlayPause
 import com.github.adriianh.cli.tui.component.screen.handleMediaSessionPrevious
+import com.github.adriianh.cli.tui.component.screen.handleMediaSessionSeek
 import com.github.adriianh.cli.tui.component.screen.handleMediaSessionStop
 import com.github.adriianh.cli.tui.player.AudioPlayer
 import com.github.adriianh.core.domain.player.JvmMediaSessionManager
@@ -21,6 +22,7 @@ internal fun MeloScreen.buildMediaSession(): JvmMediaSessionManager =
         onNext = ::handleMediaSessionNext,
         onPrevious = ::handleMediaSessionPrevious,
         onStop = ::handleMediaSessionStop,
+        onSeek = ::handleMediaSessionSeek,
         instanceIdentity = instanceIdentity,
     )
 

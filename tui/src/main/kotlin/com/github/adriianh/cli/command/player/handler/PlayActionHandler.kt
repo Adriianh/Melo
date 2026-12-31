@@ -120,6 +120,7 @@ object PlayActionHandler : KoinComponent {
         var nextAction: (() -> Unit)? = null
         var prevAction: (() -> Unit)? = null
         var stopAction: (() -> Unit)? = null
+        var seekAction: ((Long) -> Unit)? = null
         val stopSignal = CompletableDeferred<Unit>()
         val playerScope = CoroutineScope(Dispatchers.IO)
         var activeProgressJob: Job? = null
@@ -140,6 +141,7 @@ object PlayActionHandler : KoinComponent {
                 onNext = { nextAction?.invoke() },
                 onPrevious = { prevAction?.invoke() },
                 onStop = { stopAction?.invoke() },
+                onSeek = { seekAction?.invoke(it) },
                 instanceIdentity = instanceIdentity,
             )
 
@@ -458,6 +460,11 @@ object PlayActionHandler : KoinComponent {
             currentPositionMs = 0L
             stopSignal.complete(Unit)
             terminal.println(cyan("Playback stopped."))
+        }
+        seekAction = { positionMs ->
+            lastActiveAt = System.currentTimeMillis()
+            currentPositionMs = positionMs
+            player.seek(positionMs)
         }
         playerScope.launch {
             if (currentTrack != null) {

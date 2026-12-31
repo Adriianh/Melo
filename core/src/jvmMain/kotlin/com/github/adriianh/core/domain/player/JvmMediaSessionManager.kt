@@ -8,6 +8,7 @@ import io.github.selemba1000.JMTCEnabledButtons
 import io.github.selemba1000.JMTCMediaType
 import io.github.selemba1000.JMTCMusicProperties
 import io.github.selemba1000.JMTCPlayingState
+import io.github.selemba1000.JMTCSeekCallback
 import io.github.selemba1000.JMTCSettings
 import io.github.selemba1000.JMTCTimelineProperties
 import io.ktor.client.HttpClient
@@ -43,6 +44,7 @@ class JvmMediaSessionManager(
     onNext: () -> Unit = {},
     onPrevious: () -> Unit = {},
     onStop: () -> Unit = {},
+    onSeek: (Long) -> Unit = {},
     private val playbackManager: PlaybackManager? = null,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob()),
     /**
@@ -51,7 +53,6 @@ class JvmMediaSessionManager(
      */
     private val instanceIdentity: InstanceIdentity,
 ) : MediaSessionManager {
-
     private var jmtc: JMTC? = null
 
     @Volatile
@@ -78,6 +79,8 @@ class JvmMediaSessionManager(
         if (playbackManager != null) ({ playbackManager.playPrevious() }) else onPrevious
     private val onStopPlayback: () -> Unit =
         if (playbackManager != null) ({ playbackManager.release() }) else onStop
+    private val onSeekTo: (Long) -> Unit =
+        if (playbackManager != null) ({ playbackManager.seekTo(it) }) else onSeek
 
     private fun toMediaSessionTime(timeMs: Long): Long = if (isLinux) timeMs * 1_000L else timeMs
 
@@ -90,11 +93,12 @@ class JvmMediaSessionManager(
                 if (isWindows) {
                     val localAppData = System.getenv("LOCALAPPDATA")
                     val existing = System.getProperty("jna.library.path") ?: ""
-                    val extraPaths = listOfNotNull(
-                        localAppData?.let { "$it\\melo-tui" },
-                        localAppData?.let { "$it\\melo-tui\\bin" },
-                        File(".").absolutePath
-                    )
+                    val extraPaths =
+                        listOfNotNull(
+                            localAppData?.let { "$it\\melo-tui" },
+                            localAppData?.let { "$it\\melo-tui\\bin" },
+                            File(".").absolutePath,
+                        )
                     val combined = (listOf(existing).filter { it.isNotBlank() } + extraPaths).joinToString(File.pathSeparator)
                     System.setProperty("jna.library.path", combined)
                 }
@@ -108,56 +112,66 @@ class JvmMediaSessionManager(
                 jmtc = instance
 
                 val callbacks = JMTCCallbacks()
-                callbacks.onPlay = JMTCButtonCallback {
-                    scope.launch {
-                        try {
-                            onTogglePlayPause()
-                        } catch (_: Throwable) {
+                callbacks.onPlay =
+                    JMTCButtonCallback {
+                        scope.launch {
+                            try {
+                                onTogglePlayPause()
+                            } catch (_: Throwable) {
+                            }
                         }
                     }
-                }
-                callbacks.onPause = JMTCButtonCallback {
-                    scope.launch {
-                        try {
-                            onTogglePlayPause()
-                        } catch (_: Throwable) {
+                callbacks.onPause =
+                    JMTCButtonCallback {
+                        scope.launch {
+                            try {
+                                onTogglePlayPause()
+                            } catch (_: Throwable) {
+                            }
                         }
                     }
-                }
-                callbacks.onStop = JMTCButtonCallback {
-                    scope.launch {
-                        try {
-                            onStopPlayback()
-                        } catch (_: Throwable) {
+                callbacks.onStop =
+                    JMTCButtonCallback {
+                        scope.launch {
+                            try {
+                                onStopPlayback()
+                            } catch (_: Throwable) {
+                            }
                         }
                     }
-                }
-                callbacks.onNext = JMTCButtonCallback {
-                    scope.launch {
-                        try {
-                            onPlayNext()
-                        } catch (_: Throwable) {
+                callbacks.onNext =
+                    JMTCButtonCallback {
+                        scope.launch {
+                            try {
+                                onPlayNext()
+                            } catch (_: Throwable) {
+                            }
                         }
                     }
-                }
-                callbacks.onPrevious = JMTCButtonCallback {
-                    scope.launch {
-                        try {
-                            onPlayPrevious()
-                        } catch (_: Throwable) {
+                callbacks.onPrevious =
+                    JMTCButtonCallback {
+                        scope.launch {
+                            try {
+                                onPlayPrevious()
+                            } catch (_: Throwable) {
+                            }
                         }
                     }
-                }
+                callbacks.onSeek =
+                    JMTCSeekCallback { rawPosition ->
+                        handleSeekCallback(instance, rawPosition)
+                    }
 
                 instance.setCallbacks(callbacks)
                 instance.mediaType = JMTCMediaType.Music
-                instance.enabledButtons = JMTCEnabledButtons(
-                    /* play     */ true,
-                    /* pause    */ true,
-                    /* stop     */ false,
-                    /* next     */ true,
-                    /* previous */ true
-                )
+                instance.enabledButtons =
+                    JMTCEnabledButtons(
+                        true,
+                        true,
+                        false,
+                        true,
+                        true,
+                    )
                 instance.enabled = true
                 instance.playingState = JMTCPlayingState.STOPPED
                 instance.updateDisplay()
@@ -177,99 +191,130 @@ class JvmMediaSessionManager(
         }
     }
 
-    private fun startObservers() {
-        val pm = playbackManager ?: return
-        observerJob = scope.launch {
-            launch {
-                pm.queueState.collect { queue ->
-                    val instance = jmtc ?: return@collect
-                    try {
-                        val hasNext = queue.currentIndex < queue.tracks.lastIndex
-                        val hasPrev = queue.currentIndex > 0
-                        instance.enabledButtons = JMTCEnabledButtons(
-                            /* play     */ true,
-                            /* pause    */ true,
-                            /* stop     */ false,
-                            /* next     */ hasNext,
-                            /* previous */ hasPrev
-                        )
-                    } catch (_: Throwable) {
-                    }
-                }
-            }
-
-            launch {
-                var lastPlaying: Boolean? = null
-                pm.playbackState.collect { state ->
-                    val instance = jmtc ?: return@collect
-                    try {
-                        val track = state.currentTrack
-                        if (track == null) {
-                            if (currentTrackId != null) {
-                                currentTrackId = null
-                                currentDurationMs = 0L
-                                lastPlaying = null
-                                cleanupCurrentArt()
-                                instance.playingState = JMTCPlayingState.STOPPED
-                                instance.updateDisplay()
-                            }
-                            return@collect
-                        }
-
-                        val effectiveDurationMs = when {
-                            state.durationMs > 0 -> state.durationMs
-                            track.durationMs > 0 -> track.durationMs
-                            else -> 0L
-                        }
-
-                        val trackChanged = track.id != currentTrackId
-                        if (trackChanged) {
-                            currentTrackId = track.id
-                            currentDurationMs = effectiveDurationMs
-                            updateTrack(track, effectiveDurationMs)
-                        } else if (effectiveDurationMs > 0 && effectiveDurationMs != currentDurationMs) {
-                            currentDurationMs = effectiveDurationMs
-                            updateTimeline(effectiveDurationMs)
-                        }
-
-                        if (state.isPlaying != lastPlaying) {
-                            lastPlaying = state.isPlaying
-                            instance.playingState = if (state.isPlaying) {
-                                JMTCPlayingState.PLAYING
-                            } else {
-                                JMTCPlayingState.PAUSED
-                            }
-                            instance.updateDisplay()
-                        }
-
-                        if (state.progressMs >= 0) {
-                            instance.setPosition(toMediaSessionTime(state.progressMs))
-                        }
-                    } catch (_: Throwable) {
-                    }
-                }
+    private fun handleSeekCallback(
+        instance: JMTC,
+        rawPosition: Long?,
+    ) {
+        if (rawPosition == null) return
+        val targetMs =
+            resolveMediaSessionSeekMs(
+                rawPosition = rawPosition,
+                durationMs = currentDurationMs,
+                isLinux = isLinux,
+            )
+        try {
+            instance.setPosition(toMediaSessionTime(targetMs))
+        } catch (_: Throwable) {
+        }
+        scope.launch {
+            try {
+                onSeekTo(targetMs)
+            } catch (_: Throwable) {
             }
         }
     }
 
+    private fun startObservers() {
+        val pm = playbackManager ?: return
+        observerJob =
+            scope.launch {
+                launch {
+                    pm.queueState.collect { queue ->
+                        val instance = jmtc ?: return@collect
+                        try {
+                            val hasNext = queue.currentIndex < queue.tracks.lastIndex
+                            val hasPrev = queue.currentIndex > 0
+                            instance.enabledButtons =
+                                JMTCEnabledButtons(
+                                    true,
+                                    true,
+                                    false,
+                                    hasNext,
+                                    hasPrev,
+                                )
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
+
+                launch {
+                    var lastPlaying: Boolean? = null
+                    pm.playbackState.collect { state ->
+                        val instance = jmtc ?: return@collect
+                        try {
+                            val track = state.currentTrack
+                            if (track == null) {
+                                if (currentTrackId != null) {
+                                    currentTrackId = null
+                                    currentDurationMs = 0L
+                                    lastPlaying = null
+                                    cleanupCurrentArt()
+                                    instance.playingState = JMTCPlayingState.STOPPED
+                                    instance.updateDisplay()
+                                }
+                                return@collect
+                            }
+
+                            val effectiveDurationMs =
+                                when {
+                                    state.durationMs > 0 -> state.durationMs
+                                    track.durationMs > 0 -> track.durationMs
+                                    else -> 0L
+                                }
+
+                            val trackChanged = track.id != currentTrackId
+                            if (trackChanged) {
+                                currentTrackId = track.id
+                                currentDurationMs = effectiveDurationMs
+                                updateTrack(track, effectiveDurationMs)
+                            } else if (effectiveDurationMs > 0 && effectiveDurationMs != currentDurationMs) {
+                                currentDurationMs = effectiveDurationMs
+                                updateTimeline(effectiveDurationMs)
+                            }
+
+                            if (state.isPlaying != lastPlaying) {
+                                lastPlaying = state.isPlaying
+                                instance.playingState =
+                                    if (state.isPlaying) {
+                                        JMTCPlayingState.PLAYING
+                                    } else {
+                                        JMTCPlayingState.PAUSED
+                                    }
+                                instance.updateDisplay()
+                            }
+
+                            if (state.progressMs >= 0) {
+                                instance.setPosition(toMediaSessionTime(state.progressMs))
+                            }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
+            }
+    }
+
     /** Called when a new track starts playing (or its rich metadata resolves). */
-    fun updateTrack(track: Track, durationMs: Long) {
+    fun updateTrack(
+        track: Track,
+        durationMs: Long,
+    ) {
         val instance = jmtc ?: return
         val effectiveDurationMs = if (durationMs > 0) durationMs else track.durationMs
         currentTrackId = track.id
         currentDurationMs = effectiveDurationMs
         try {
             cleanupCurrentArt()
-            instance.mediaProperties = JMTCMusicProperties(
-                /* title       */ track.title,
-                /* artist      */ track.artist,
-                /* albumTitle  */ track.album,
-                /* albumArtist */ track.artist,
-                /* genres      */ emptyArray(),
-                /* albumTracks */ 0,
-                /* track       */ 0,
-                /* art         */ null
-            )
+            instance.mediaProperties =
+                JMTCMusicProperties(
+                    track.title,
+                    track.artist,
+                    track.album,
+                    track.artist,
+                    emptyArray(),
+                    0,
+                    0,
+                    null,
+                )
             updateTimeline(effectiveDurationMs)
             instance.playingState = JMTCPlayingState.PLAYING
             instance.updateDisplay()
@@ -278,31 +323,33 @@ class JvmMediaSessionManager(
             artworkJob?.cancel()
             val artworkUrl = track.artworkUrl
             if (!artworkUrl.isNullOrBlank()) {
-                artworkJob = scope.launch(Dispatchers.IO) {
-                    val file = downloadArtwork(artworkUrl)
-                    if (file != null && currentTrackId == track.id) {
-                        try {
-                            val oldFile = currentArtFile
-                            currentArtFile = file
-                            instance.mediaProperties = JMTCMusicProperties(
-                                /* title       */ track.title,
-                                /* artist      */ track.artist,
-                                /* albumTitle  */ track.album,
-                                /* albumArtist */ track.artist,
-                                /* genres      */ emptyArray(),
-                                /* albumTracks */ 0,
-                                /* track       */ 0,
-                                /* art         */ file
-                            )
-                            instance.updateDisplay()
+                artworkJob =
+                    scope.launch(Dispatchers.IO) {
+                        val file = downloadArtwork(artworkUrl)
+                        if (file != null && currentTrackId == track.id) {
                             try {
-                                oldFile?.delete()
+                                val oldFile = currentArtFile
+                                currentArtFile = file
+                                instance.mediaProperties =
+                                    JMTCMusicProperties(
+                                        track.title,
+                                        track.artist,
+                                        track.album,
+                                        track.artist,
+                                        emptyArray(),
+                                        0,
+                                        0,
+                                        file,
+                                    )
+                                instance.updateDisplay()
+                                try {
+                                    oldFile?.delete()
+                                } catch (_: Throwable) {
+                                }
                             } catch (_: Throwable) {
                             }
-                        } catch (_: Throwable) {
                         }
                     }
-                }
             }
         } catch (_: Throwable) {
         }
@@ -314,11 +361,11 @@ class JvmMediaSessionManager(
         try {
             instance.setTimelineProperties(
                 JMTCTimelineProperties(
-                    /* start     */ 0L,
-                    /* end       */ toMediaSessionTime(durationMs),
-                    /* seekStart */ 0L,
-                    /* seekEnd   */ toMediaSessionTime(durationMs)
-                )
+                    0L,
+                    toMediaSessionTime(durationMs),
+                    0L,
+                    toMediaSessionTime(durationMs),
+                ),
             )
             instance.updateDisplay()
         } catch (_: Throwable) {
@@ -382,26 +429,27 @@ class JvmMediaSessionManager(
         currentDurationMs = 0L
     }
 
-    private suspend fun downloadArtwork(url: String): File? = try {
-        val rawUrl = if (url.startsWith("//")) "https:$url" else url
-        val formattedUrl = compactArtworkUrl(rawUrl)
-        val bytes = httpClient.get(formattedUrl).readRawBytes()
-        if (bytes.isEmpty()) {
+    private suspend fun downloadArtwork(url: String): File? =
+        try {
+            val rawUrl = if (url.startsWith("//")) "https:$url" else url
+            val formattedUrl = compactArtworkUrl(rawUrl)
+            val bytes = httpClient.get(formattedUrl).readRawBytes()
+            if (bytes.isEmpty()) {
+                null
+            } else {
+                val tempFile =
+                    withContext(Dispatchers.IO) {
+                        Files.createTempFile("melo-art-${System.currentTimeMillis()}-", ".jpg")
+                    }.toFile()
+                        .also {
+                            it.deleteOnExit()
+                        }
+                tempFile.writeBytes(bytes)
+                tempFile
+            }
+        } catch (_: Throwable) {
             null
-        } else {
-            val tempFile =
-                withContext(Dispatchers.IO) {
-                    Files.createTempFile("melo-art-${System.currentTimeMillis()}-", ".jpg")
-                }.toFile()
-                    .also {
-                        it.deleteOnExit()
-                    }
-            tempFile.writeBytes(bytes)
-            tempFile
         }
-    } catch (_: Throwable) {
-        null
-    }
 
     private fun cleanupCurrentArt() {
         try {
@@ -423,5 +471,18 @@ class JvmMediaSessionManager(
     companion object {
         private val ARTWORK_WH_REGEX = Regex("=w\\d+-h\\d+[^?&]*")
         private val ARTWORK_S_REGEX = Regex("=s\\d+[^?&]*")
+    }
+}
+
+internal fun resolveMediaSessionSeekMs(
+    rawPosition: Long,
+    durationMs: Long,
+    isLinux: Boolean,
+): Long {
+    val targetMs = if (isLinux) rawPosition / 1_000L else rawPosition
+    return if (durationMs > 0L) {
+        targetMs.coerceIn(0L, durationMs)
+    } else {
+        targetMs.coerceAtLeast(0L)
     }
 }
