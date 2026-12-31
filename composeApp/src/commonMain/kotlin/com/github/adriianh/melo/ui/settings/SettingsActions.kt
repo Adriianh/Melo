@@ -99,6 +99,8 @@ data class SettingsActions(
     val onAddLocalPath: (String) -> Unit = {},
     val onRemoveLocalPath: (String) -> Unit = {},
     val onSyncHistoryToYouTubeChanged: (Boolean) -> Unit = {},
+    val onSyncLikesToYouTubeChanged: (Boolean) -> Unit = {},
+    val onAutoSyncLocalLikesToYouTubeChanged: (Boolean) -> Unit = {},
     val onToggleAutoCheckUpdates: (Boolean) -> Unit = {},
     val onUpdateChannelSelected: (UpdateChannel) -> Unit = {},
     val onSelectAccountProfile: (String?) -> Unit = {},
