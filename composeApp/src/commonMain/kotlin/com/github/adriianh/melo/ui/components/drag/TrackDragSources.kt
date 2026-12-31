@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
@@ -27,10 +28,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Track
+import com.github.adriianh.melo.ui.components.controls.LocalSwipeDragCoordinator
 import com.github.adriianh.melo.ui.playlist.merge.LocalPlaylistBatchSelection
 import com.github.adriianh.melo.ui.playlist.merge.SelectedPlaylistRef
 import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.getPlatform
+import kotlin.math.abs
 import kotlin.math.hypot
 
 internal fun shouldStartTrackDrag(
@@ -44,8 +47,33 @@ internal fun resolveDesktopDragThresholdPx(
     touchSlopPx: Float,
 ): Float = minOf(requestedThresholdPx, (touchSlopPx - 1f).coerceAtLeast(1f))
 
+internal enum class DesktopDragAxisDecision {
+    PENDING,
+    START_DRAG,
+    YIELD_TO_SWIPE,
+}
+
+internal const val DESKTOP_DRAG_VERTICAL_SLOPE_RATIO = 0.75f
+
+internal fun resolveDesktopDragAxisDecision(
+    delta: Offset,
+    thresholdPx: Float,
+    requireVerticalBias: Boolean,
+    verticalSlopeRatio: Float = DESKTOP_DRAG_VERTICAL_SLOPE_RATIO,
+): DesktopDragAxisDecision {
+    val dx = abs(delta.x)
+    val dy = abs(delta.y)
+    return when {
+        hypot(dx.toDouble(), dy.toDouble()) < thresholdPx -> DesktopDragAxisDecision.PENDING
+        !requireVerticalBias || dy >= dx * verticalSlopeRatio -> DesktopDragAxisDecision.START_DRAG
+        else -> DesktopDragAxisDecision.YIELD_TO_SWIPE
+    }
+}
+
 private val RowDragThreshold = 10.dp
 private val QuickDragThreshold = 22.dp
+private const val DESKTOP_HOLD_ARM_MS = 200L
+private const val DESKTOP_ARMED_SCALE = 0.985f
 private const val BATCH_TOUCH_HOLD_MS = 200L
 private const val SELECTION_STAGE_EXTRA_HOLD_MS = 400L
 private const val ARMED_SCALE = 0.97f
@@ -435,7 +463,57 @@ private fun Modifier.touchSelectAndDragPointerInput(
             }
     }
 
-@Suppress("CyclomaticComplexMethod", "LongMethod")
+private sealed interface DesktopPreDragOutcome {
+    data object HoldArmed : DesktopPreDragOutcome
+
+    data class StartDrag(
+        val position: Offset,
+    ) : DesktopPreDragOutcome
+
+    data object YieldToSwipe : DesktopPreDragOutcome
+
+    data object Cancelled : DesktopPreDragOutcome
+}
+
+private suspend fun AwaitPointerEventScope.awaitDesktopHoldOrAxisDecision(
+    pointerId: PointerId,
+    downPos: Offset,
+    thresholdPx: Float,
+    consumeDownOnPress: Boolean,
+): DesktopPreDragOutcome {
+    var outcome: DesktopPreDragOutcome? = null
+    val timedOut =
+        withTimeoutOrNull(DESKTOP_HOLD_ARM_MS) {
+            while (outcome == null) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == pointerId }
+                val consumedExternally = !consumeDownOnPress && change?.isConsumed == true
+                if (change == null || !change.pressed || consumedExternally) {
+                    outcome = DesktopPreDragOutcome.Cancelled
+                } else {
+                    when (
+                        resolveDesktopDragAxisDecision(
+                            delta = change.position - downPos,
+                            thresholdPx = thresholdPx,
+                            requireVerticalBias = true,
+                        )
+                    ) {
+                        DesktopDragAxisDecision.PENDING -> Unit
+                        DesktopDragAxisDecision.START_DRAG -> {
+                            change.consume()
+                            outcome = DesktopPreDragOutcome.StartDrag(change.position)
+                        }
+                        DesktopDragAxisDecision.YIELD_TO_SWIPE -> {
+                            outcome = DesktopPreDragOutcome.YieldToSwipe
+                        }
+                    }
+                }
+            }
+        } == null
+    return outcome ?: if (timedOut) DesktopPreDragOutcome.HoldArmed else DesktopPreDragOutcome.Cancelled
+}
+
+@Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth")
 private fun Modifier.desktopPayloadDragPointerInput(
     dragKey: Any,
     enabled: Boolean,
@@ -452,10 +530,19 @@ private fun Modifier.desktopPayloadDragPointerInput(
             val dragThresholdPx = remember(density, thresholdDp) { with(density) { thresholdDp.toPx() } }
             val wheelStepPx = remember(density) { with(density) { 64.dp.toPx() } }
             val latestBuildPayload = rememberUpdatedState(buildPayload)
+            val latestSwipeCoordinator = rememberUpdatedState(LocalSwipeDragCoordinator.current)
             var originInRoot by remember { mutableStateOf(Offset.Zero) }
+            var isHoldArmed by remember { mutableStateOf(false) }
+            val armedScale by animateFloatAsState(
+                targetValue = if (isHoldArmed) DESKTOP_ARMED_SCALE else 1f,
+                label = "desktopDragHoldArmedScale",
+            )
 
             this
-                .onGloballyPositioned { coords ->
+                .graphicsLayer {
+                    scaleX = armedScale
+                    scaleY = armedScale
+                }.onGloballyPositioned { coords ->
                     originInRoot = coords.positionInRoot()
                 }.pointerInput(
                     dragKey,
@@ -485,52 +572,109 @@ private fun Modifier.desktopPayloadDragPointerInput(
                             down.consume()
                         }
 
+                        val coordinator = latestSwipeCoordinator.value
+                        val hasSwipeableParent = coordinator?.isSwipeCapable == true
                         val downPos = down.position
-                        var dragStarted = false
                         val pointerId = down.id
+                        var dragStarted = false
+                        var yieldedToSwipe = false
+                        var holdArmed = false
                         var tracking = true
 
-                        while (tracking) {
-                            val event = awaitPointerEvent()
-                            if (dragStarted && event.type == PointerEventType.Scroll) {
-                                val firstChange = event.changes.firstOrNull()
-                                val scrollDeltaY = firstChange?.scrollDelta?.y ?: 0f
-                                if (scrollDeltaY != 0f && controller.scrollAtPointer(scrollDeltaY * wheelStepPx)) {
-                                    event.changes.forEach { it.consume() }
-                                }
-                                continue
-                            }
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                            if (change == null) {
-                                tracking = false
-                            } else if (!change.pressed) {
-                                if (dragStarted) {
-                                    change.consume()
-                                    controller.endDrag()
-                                }
-                                tracking = false
-                            } else if (!dragStarted && !consumeDownOnPress && change.isConsumed) {
-                                tracking = false
-                            } else {
-                                val delta = change.position - downPos
-                                if (
-                                    !dragStarted &&
-                                    hypot(delta.x.toDouble(), delta.y.toDouble()) >= effectiveThresholdPx
+                        try {
+                            if (hasSwipeableParent) {
+                                when (
+                                    val preOutcome =
+                                        awaitDesktopHoldOrAxisDecision(
+                                            pointerId = pointerId,
+                                            downPos = downPos,
+                                            thresholdPx = effectiveThresholdPx,
+                                            consumeDownOnPress = consumeDownOnPress,
+                                        )
                                 ) {
-                                    dragStarted = true
-                                    controller.startDrag(
-                                        payload = latestBuildPayload.value(controller),
-                                        startInRoot = originInRoot + change.position,
-                                    )
+                                    DesktopPreDragOutcome.HoldArmed -> {
+                                        holdArmed = true
+                                        isHoldArmed = true
+                                    }
+                                    is DesktopPreDragOutcome.StartDrag -> {
+                                        dragStarted = true
+                                        controller.startDrag(
+                                            payload = latestBuildPayload.value(controller),
+                                            startInRoot = originInRoot + preOutcome.position,
+                                        )
+                                    }
+                                    DesktopPreDragOutcome.YieldToSwipe -> {
+                                        yieldedToSwipe = true
+                                    }
+                                    DesktopPreDragOutcome.Cancelled -> {
+                                        tracking = false
+                                    }
                                 }
-                                if (dragStarted && change.positionChange() != Offset.Zero) {
+                            }
+
+                            while (tracking) {
+                                val pass = if (yieldedToSwipe) PointerEventPass.Final else PointerEventPass.Main
+                                val event = awaitPointerEvent(pass = pass)
+                                if (dragStarted && event.type == PointerEventType.Scroll) {
+                                    val firstChange = event.changes.firstOrNull()
+                                    val scrollDeltaY = firstChange?.scrollDelta?.y ?: 0f
+                                    if (scrollDeltaY != 0f && controller.scrollAtPointer(scrollDeltaY * wheelStepPx)) {
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                    continue
+                                }
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                if (change == null) {
+                                    tracking = false
+                                } else if (!change.pressed) {
+                                    if (dragStarted) {
+                                        change.consume()
+                                        controller.endDrag()
+                                    }
+                                    tracking = false
+                                } else if (yieldedToSwipe) {
+                                    if (coordinator?.consumeEscalation() == true) {
+                                        yieldedToSwipe = false
+                                        dragStarted = true
+                                        controller.startDrag(
+                                            payload = latestBuildPayload.value(controller),
+                                            startInRoot = originInRoot + change.position,
+                                        )
+                                    }
+                                } else if (!dragStarted && !consumeDownOnPress && change.isConsumed) {
+                                    tracking = false
+                                } else if (!dragStarted) {
+                                    when (
+                                        resolveDesktopDragAxisDecision(
+                                            delta = change.position - downPos,
+                                            thresholdPx = effectiveThresholdPx,
+                                            requireVerticalBias = hasSwipeableParent && !holdArmed,
+                                        )
+                                    ) {
+                                        DesktopDragAxisDecision.PENDING -> Unit
+                                        DesktopDragAxisDecision.START_DRAG -> {
+                                            isHoldArmed = false
+                                            dragStarted = true
+                                            change.consume()
+                                            controller.startDrag(
+                                                payload = latestBuildPayload.value(controller),
+                                                startInRoot = originInRoot + change.position,
+                                            )
+                                        }
+                                        DesktopDragAxisDecision.YIELD_TO_SWIPE -> {
+                                            yieldedToSwipe = true
+                                        }
+                                    }
+                                } else if (change.positionChange() != Offset.Zero) {
                                     change.consume()
                                     controller.updateDrag(originInRoot + change.position)
                                 }
                             }
-                        }
-                        if (dragStarted && controller.state.isDragging) {
-                            controller.cancelDrag()
+                        } finally {
+                            isHoldArmed = false
+                            if (dragStarted && controller.state.isDragging) {
+                                controller.cancelDrag()
+                            }
                         }
                     }
                 }
