@@ -31,7 +31,10 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.melo.resources.Res
@@ -56,10 +59,15 @@ fun MeloSearchBar(
     onOpenSettings: () -> Unit = {},
     showAccountButton: Boolean = true,
     onFocusChanged: (Boolean) -> Unit = {},
+    onDismissFocus: () -> Unit = {},
     focusRequester: FocusRequester? = null,
     placeholderText: String = stringResource(Res.string.search_placeholder_home),
+    trailingAction: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -131,12 +139,21 @@ fun MeloSearchBar(
             shape = RoundedCornerShape(24.dp),
             modifier =
                 Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                     .border(MeloColors.surfaceBorderWidth, MeloColors.pillBorder, RoundedCornerShape(24.dp))
                     .trackTextInputFocus()
                     .onFocusChanged { onFocusChanged(it.isFocused) }
-                    .onKeyEvent { keyEvent ->
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (keyEvent.key == Key.Escape && keyEvent.type == KeyEventType.KeyDown) {
+                            onDismissFocus()
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
+                            true
+                        } else {
+                            false
+                        }
+                    }.onKeyEvent { keyEvent ->
                         if (keyEvent.key == Key.Enter && keyEvent.type == KeyEventType.KeyUp) {
                             onSearch(query)
                             true
@@ -145,5 +162,6 @@ fun MeloSearchBar(
                         }
                     },
         )
+        trailingAction?.invoke()
     }
 }

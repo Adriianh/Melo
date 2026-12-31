@@ -45,10 +45,13 @@ import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.melo.resources.Res
 import com.github.adriianh.melo.resources.search_placeholder_library
 import com.github.adriianh.melo.shortcuts.LocalSearchFocusController
+import com.github.adriianh.melo.shortcuts.RegisterRefreshTarget
 import com.github.adriianh.melo.shortcuts.RegisterSearchFocusTarget
 import com.github.adriianh.melo.ui.LocalSelectionMode
 import com.github.adriianh.melo.ui.components.controls.LocalQueueSwipeContext
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshContainer
 import com.github.adriianh.melo.ui.components.controls.MeloSearchBar
+import com.github.adriianh.melo.ui.components.controls.MeloSearchBarRefreshButton
 import com.github.adriianh.melo.ui.components.drag.BindBatchSelectionForDrag
 import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.menu.EntityContextMenuHost
@@ -65,6 +68,8 @@ import com.github.adriianh.melo.ui.search.components.ExploreContent
 import com.github.adriianh.melo.ui.search.components.SearchFilterChipsRow
 import com.github.adriianh.melo.ui.search.components.SearchOverlayWrapper
 import com.github.adriianh.melo.ui.search.components.SearchResultsContent
+import com.github.adriianh.melo.util.PlatformType
+import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -81,6 +86,7 @@ fun SearchScreen(
     queueViewModel: QueueViewModel = koinViewModel(),
     libraryViewModel: LibraryViewModel = koinViewModel(),
 ) {
+    val platform = remember { getPlatform() }
     val uiState by viewModel.uiState.collectAsState()
     val libraryState by libraryViewModel.uiState.collectAsState()
     val playerViewModel: PlayerViewModel = koinViewModel()
@@ -106,6 +112,7 @@ fun SearchScreen(
     }
     var selectedTrackIds by remember { mutableStateOf(setOf<String>()) }
     val isSelectionMode = selectedTrackIds.isNotEmpty()
+    RegisterRefreshTarget(enabled = !isSelectionMode, onRefresh = viewModel::refresh)
 
     val selectionModeState = LocalSelectionMode.current
     LaunchedEffect(isSelectionMode) {
@@ -225,71 +232,86 @@ fun SearchScreen(
                     LocalQueueSwipeContext provides queueSwipeContext,
                     LocalEntityContextMenu provides entityMenuState,
                 ) {
-                    Crossfade(
-                        targetState =
-                            when {
-                                uiState.isBrowsingCategory || uiState.browseCategoryResult != null -> "category"
-                                uiState.query.isNotBlank() -> "results"
-                                else -> "explore"
-                            },
-                    ) { state ->
-                        when (state) {
-                            "category" ->
-                                CategoryBrowsingContent(
-                                    uiState = uiState,
-                                    paddingValues = paddingValues,
-                                    onBack = viewModel::exitBrowsing,
-                                    onAlbumClick = onAlbumClick,
-                                    onArtistClick = onArtistClick,
-                                    onPlaylistClick = onPlaylistClick,
-                                    queueViewModel = queueViewModel,
-                                    onMoreClick = { interaction.openContextMenu(it) },
-                                    onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
-                                    isLiked = isTrackLiked,
-                                    onSwipeRight = { track ->
-                                        interaction.showToggledLikeSnackbar(track, isTrackLiked(track), activeAccent)
-                                    },
-                                    isSelectionMode = isSelectionMode,
-                                    selectedTrackIds = selectedTrackIds,
-                                    onToggleSelectTrack = toggleSelectTrack,
-                                    onTrackLongClick = startTrackSelection,
-                                )
+                    MeloRefreshContainer(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = viewModel::refresh,
+                        enabled = !isSelectionMode && !shouldShowOverlay,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Crossfade(
+                            targetState =
+                                when {
+                                    uiState.isBrowsingCategory || uiState.browseCategoryResult != null -> "category"
+                                    uiState.query.isNotBlank() -> "results"
+                                    else -> "explore"
+                                },
+                        ) { state ->
+                            when (state) {
+                                "category" ->
+                                    CategoryBrowsingContent(
+                                        uiState = uiState,
+                                        paddingValues = paddingValues,
+                                        onBack = viewModel::exitBrowsing,
+                                        onAlbumClick = onAlbumClick,
+                                        onArtistClick = onArtistClick,
+                                        onPlaylistClick = onPlaylistClick,
+                                        queueViewModel = queueViewModel,
+                                        onMoreClick = { interaction.openContextMenu(it) },
+                                        onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
+                                        isLiked = isTrackLiked,
+                                        onSwipeRight = { track ->
+                                            interaction.showToggledLikeSnackbar(
+                                                track,
+                                                isTrackLiked(track),
+                                                activeAccent,
+                                            )
+                                        },
+                                        isSelectionMode = isSelectionMode,
+                                        selectedTrackIds = selectedTrackIds,
+                                        onToggleSelectTrack = toggleSelectTrack,
+                                        onTrackLongClick = startTrackSelection,
+                                    )
 
-                            "results" ->
-                                SearchResultsContent(
-                                    uiState = uiState,
-                                    paddingValues = paddingValues,
-                                    onLoadMore = viewModel::loadMoreResults,
-                                    onAlbumClick = onAlbumClick,
-                                    onArtistClick = onArtistClick,
-                                    onPlaylistClick = onPlaylistClick,
-                                    queueViewModel = queueViewModel,
-                                    onMoreClick = { interaction.openContextMenu(it) },
-                                    onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
-                                    isLiked = isTrackLiked,
-                                    onSwipeRight = { track ->
-                                        interaction.showToggledLikeSnackbar(track, isTrackLiked(track), activeAccent)
-                                    },
-                                    isSelectionMode = isSelectionMode,
-                                    selectedTrackIds = selectedTrackIds,
-                                    onToggleSelectTrack = toggleSelectTrack,
-                                    onTrackLongClick = startTrackSelection,
-                                )
+                                "results" ->
+                                    SearchResultsContent(
+                                        uiState = uiState,
+                                        paddingValues = paddingValues,
+                                        onLoadMore = viewModel::loadMoreResults,
+                                        onAlbumClick = onAlbumClick,
+                                        onArtistClick = onArtistClick,
+                                        onPlaylistClick = onPlaylistClick,
+                                        queueViewModel = queueViewModel,
+                                        onMoreClick = { interaction.openContextMenu(it) },
+                                        onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
+                                        isLiked = isTrackLiked,
+                                        onSwipeRight = { track ->
+                                            interaction.showToggledLikeSnackbar(
+                                                track,
+                                                isTrackLiked(track),
+                                                activeAccent,
+                                            )
+                                        },
+                                        isSelectionMode = isSelectionMode,
+                                        selectedTrackIds = selectedTrackIds,
+                                        onToggleSelectTrack = toggleSelectTrack,
+                                        onTrackLongClick = startTrackSelection,
+                                    )
 
-                            "explore" ->
-                                ExploreContent(
-                                    uiState = uiState,
-                                    paddingValues = paddingValues,
-                                    onAlbumClick = onAlbumClick,
-                                    onPlaylistClick = onPlaylistClick,
-                                    onBrowseCategory = viewModel::browseCategory,
-                                    queueViewModel = queueViewModel,
-                                    onMoreClick = { interaction.openContextMenu(it) },
-                                    isSelectionMode = isSelectionMode,
-                                    selectedTrackIds = selectedTrackIds,
-                                    onToggleSelectTrack = toggleSelectTrack,
-                                    onTrackLongClick = startTrackSelection,
-                                )
+                                "explore" ->
+                                    ExploreContent(
+                                        uiState = uiState,
+                                        paddingValues = paddingValues,
+                                        onAlbumClick = onAlbumClick,
+                                        onPlaylistClick = onPlaylistClick,
+                                        onBrowseCategory = viewModel::browseCategory,
+                                        queueViewModel = queueViewModel,
+                                        onMoreClick = { interaction.openContextMenu(it) },
+                                        isSelectionMode = isSelectionMode,
+                                        selectedTrackIds = selectedTrackIds,
+                                        onToggleSelectTrack = toggleSelectTrack,
+                                        onTrackLongClick = startTrackSelection,
+                                    )
+                            }
                         }
                     }
                 }
@@ -415,7 +437,19 @@ fun SearchScreen(
                             }
                         }
                     },
+                    onDismissFocus = { isSearchActive = false },
                     placeholderText = stringResource(Res.string.search_placeholder_library),
+                    trailingAction =
+                        if (platform.type == PlatformType.DESKTOP) {
+                            {
+                                MeloSearchBarRefreshButton(
+                                    isRefreshing = uiState.isRefreshing || uiState.isSearching,
+                                    onRefresh = viewModel::refresh,
+                                )
+                            }
+                        } else {
+                            null
+                        },
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
             }

@@ -1048,6 +1048,7 @@
     <string name="palette_cmd_offline_enable">Enable offline mode</string>
     <string name="palette_cmd_offline_disable">Disable offline mode</string>
     <string name="palette_cmd_check_updates">Check for updates</string>
+    <string name="palette_cmd_refresh">Reload current screen</string>
     <string name="palette_cmd_open_settings">Open Settings</string>
     <string name="palette_filter_all">All</string>
     <string name="palette_filter_music">Music</string>
@@ -1865,6 +1866,8 @@
     <string name="shortcut_action_window_toggle_theme_desc">Switches between dark and light theme</string>
     <string name="shortcut_action_window_check_updates_title">Check for updates</string>
     <string name="shortcut_action_window_check_updates_desc">Checks if a new version is available</string>
+    <string name="shortcut_action_window_refresh_title">Reload content</string>
+    <string name="shortcut_action_window_refresh_desc">Refreshes the content of the active screen</string>
     <string name="gesture_surface_mini_player">Mini player</string>
     <string name="gesture_surface_now_playing">Now Playing</string>
     <string name="gesture_surface_track_list">Track list</string>

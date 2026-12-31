@@ -61,8 +61,11 @@ import com.github.adriianh.melo.resources.player_artist_popular_songs
 import com.github.adriianh.melo.resources.search_type_artist
 import com.github.adriianh.melo.resources.share_action_share
 import com.github.adriianh.melo.resources.stats_action_view_stats
+import com.github.adriianh.melo.shortcuts.RegisterRefreshTarget
 import com.github.adriianh.melo.ui.components.cards.AlbumCard
 import com.github.adriianh.melo.ui.components.cards.ArtistCircle
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshContainer
+import com.github.adriianh.melo.ui.components.controls.MeloRefreshIconButton
 import com.github.adriianh.melo.ui.components.drag.desktopCollectionDragSource
 import com.github.adriianh.melo.ui.components.feedback.LocalBannerTopInset
 import com.github.adriianh.melo.ui.components.feedback.MeloEmptyState
@@ -85,7 +88,9 @@ import com.github.adriianh.melo.ui.share.ShareDialogRequest
 import com.github.adriianh.melo.ui.stats.EntityStatsStrip
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
+import com.github.adriianh.melo.util.PlatformType
 import com.github.adriianh.melo.util.buildArtistShareUrl
+import com.github.adriianh.melo.util.getPlatform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
@@ -110,6 +115,7 @@ fun ArtistDetailScreen(
     playerViewModel: PlayerViewModel = koinViewModel(),
     libraryViewModel: LibraryViewModel = koinViewModel(),
 ) {
+    val platform = remember { getPlatform() }
     val uiState by viewModel.uiState.collectAsState()
     val isPlaying by remember(playerViewModel) {
         playerViewModel.stableUiState
@@ -130,6 +136,8 @@ fun ArtistDetailScreen(
     LaunchedEffect(artistId) {
         viewModel.loadArtist(artistId, initialName, initialArtwork)
     }
+
+    RegisterRefreshTarget(onRefresh = viewModel::refresh)
 
     val artist = uiState.entity as? SearchResult.Artist
     val downloadedTracks = uiState.downloadedArtistTracks
@@ -174,6 +182,13 @@ fun ArtistDetailScreen(
                     }
                 },
                 actions = {
+                    if (platform.type == PlatformType.DESKTOP) {
+                        MeloRefreshIconButton(
+                            isRefreshing = uiState.isRefreshing,
+                            onRefresh = viewModel::refresh,
+                            tint = MeloColors.textPrimary,
+                        )
+                    }
                     val onOpenShare = LocalOnOpenShare.current
                     if (onOpenShare != null && effectiveName.isNotBlank()) {
                         IconButton(
@@ -294,353 +309,359 @@ fun ArtistDetailScreen(
                         artist?.subscriberCountText?.takeIf { it.isNotBlank() },
                     ).joinToString(" • ")
 
-                LazyColumn(
+                MeloRefreshContainer(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = viewModel::refresh,
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .padding(paddingValues),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(bottom = 32.dp + bottomPadding.calculateBottomPadding()),
                 ) {
-                    item {
-                        ArtistHeaderCard(
-                            artworkUrl = effectiveArtwork,
-                            name = effectiveName,
-                            subtitleText = subtitleParts,
-                            isSaved = uiState.isSaved,
-                            onPlayClick = { queueViewModel.playTracks(allPlayableTracks, 0) },
-                            onShuffleClick = { queueViewModel.playShuffled(allPlayableTracks) },
-                            onRadioClick = {
-                                if (!uiState.isOffline) {
-                                    queueViewModel.startArtistRadio(
-                                        artistId = artistId,
-                                        fallbackTracks = allPlayableTracks,
-                                    )
-                                }
-                            },
-                            onToggleFollow = {
-                                if (!uiState.isOffline) {
-                                    viewModel.toggleSave()
-                                }
-                            },
-                            accentColor = accentColor,
-                            hasTracks = allPlayableTracks.isNotEmpty(),
-                        )
-                    }
-
-                    if (onViewStats != null && effectiveName.isNotBlank()) {
-                        item(key = "artist_stats_strip") {
-                            EntityStatsStrip(
-                                tab = RankingTab.ARTISTS,
-                                entityId = effectiveName.trim().lowercase(),
-                                accentColor = accentColor,
-                                onClick = {
-                                    onViewStats(effectiveName.trim().lowercase(), effectiveName, effectiveArtwork)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(bottom = 32.dp + bottomPadding.calculateBottomPadding()),
+                    ) {
+                        item {
+                            ArtistHeaderCard(
+                                artworkUrl = effectiveArtwork,
+                                name = effectiveName,
+                                subtitleText = subtitleParts,
+                                isSaved = uiState.isSaved,
+                                onPlayClick = { queueViewModel.playTracks(allPlayableTracks, 0) },
+                                onShuffleClick = { queueViewModel.playShuffled(allPlayableTracks) },
+                                onRadioClick = {
+                                    if (!uiState.isOffline) {
+                                        queueViewModel.startArtistRadio(
+                                            artistId = artistId,
+                                            fallbackTracks = allPlayableTracks,
+                                        )
+                                    }
                                 },
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                        }
-                    }
-
-                    val bio = artist?.description
-                    if (!bio.isNullOrBlank()) {
-                        item {
-                            ExpandableDescriptionCard(
-                                title = stringResource(Res.string.player_artist_biography),
-                                description = bio,
+                                onToggleFollow = {
+                                    if (!uiState.isOffline) {
+                                        viewModel.toggleSave()
+                                    }
+                                },
                                 accentColor = accentColor,
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                hasTracks = allPlayableTracks.isNotEmpty(),
                             )
                         }
-                    }
 
-                    if (uiState.isOffline && !hasArtistContent && !uiState.isLoading) {
-                        item {
-                            MeloEmptyState(
-                                icon = Icons.Default.CloudOff,
-                                title = stringResource(Res.string.detail_offline_empty_title),
-                                message = stringResource(Res.string.detail_artist_offline_empty_content),
-                                modifier = Modifier.padding(vertical = 32.dp),
-                            )
-                        }
-                    }
-
-                    if (downloadedSongs.isNotEmpty()) {
-                        val isDownloadsCollapsed =
-                            !showAllDownloads && downloadedSongs.size > DOWNLOADED_PREVIEW_COUNT
-                        val visibleDownloadedSongs =
-                            if (isDownloadsCollapsed) {
-                                downloadedSongs.take(DOWNLOADED_PREVIEW_COUNT)
-                            } else {
-                                downloadedSongs
-                            }
-                        item {
-                            SectionHeader(
-                                title = stringResource(Res.string.detail_in_your_downloads),
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                action =
-                                    if (downloadedSongs.size > DOWNLOADED_PREVIEW_COUNT) {
-                                        {
-                                            val label =
-                                                if (showAllDownloads) {
-                                                    stringResource(Res.string.detail_show_less)
-                                                } else {
-                                                    stringResource(
-                                                        Res.string.detail_show_all_count,
-                                                        downloadedSongs.size,
-                                                    )
-                                                }
-                                            TextButton(onClick = { showAllDownloads = !showAllDownloads }) {
-                                                Text(label)
-                                            }
-                                        }
-                                    } else {
-                                        null
+                        if (onViewStats != null && effectiveName.isNotBlank()) {
+                            item(key = "artist_stats_strip") {
+                                EntityStatsStrip(
+                                    tab = RankingTab.ARTISTS,
+                                    entityId = effectiveName.trim().lowercase(),
+                                    accentColor = accentColor,
+                                    onClick = {
+                                        onViewStats(effectiveName.trim().lowercase(), effectiveName, effectiveArtwork)
                                     },
-                            )
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
                         }
-                        detailTrackItems(
-                            tracks = visibleDownloadedSongs,
-                            currentTrackId = queueState.currentTrack?.id,
-                            isPlaying = isPlaying,
-                            isLiked = isTrackLiked,
-                            onToggleLike = { song ->
-                                interaction.showToggledLikeSnackbar(
-                                    song,
-                                    isTrackLiked(song),
-                                    activeAccent,
-                                )
-                            },
-                            isOffline = uiState.isOffline,
-                            isDownloaded = { true },
-                            isDownloading = { false },
-                            downloadProgress = { 0f },
-                            onTrackClick = { index, _ ->
-                                queueViewModel.playTracks(
-                                    visibleDownloadedSongs,
-                                    index,
-                                )
-                            },
-                            onMoreClick = { interaction.openContextMenu(it) },
-                            onSwipeLeft = {
-                                interaction.showAddedToQueueSnackbar(
-                                    it,
-                                    activeAccent,
-                                )
-                            },
-                            onSwipeRight = { song ->
-                                interaction.showToggledLikeSnackbar(
-                                    song,
-                                    isTrackLiked(song),
-                                    activeAccent,
-                                )
-                            },
-                            isQueued = { song -> song.id in queuedTrackIds },
-                            onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
-                            accentColor = accentColor,
-                            keyPrefix = "artist_downloaded",
-                            itemModifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
 
-                    if (topSongs.isNotEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = stringResource(Res.string.player_artist_popular_songs),
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                        }
-                        detailTrackItems(
-                            tracks = topSongs,
-                            currentTrackId = queueState.currentTrack?.id,
-                            isPlaying = isPlaying,
-                            isLiked = isTrackLiked,
-                            onToggleLike = { song ->
-                                interaction.showToggledLikeSnackbar(
-                                    song,
-                                    isTrackLiked(song),
-                                    activeAccent,
+                        val bio = artist?.description
+                        if (!bio.isNullOrBlank()) {
+                            item {
+                                ExpandableDescriptionCard(
+                                    title = stringResource(Res.string.player_artist_biography),
+                                    description = bio,
+                                    accentColor = accentColor,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
                                 )
-                            },
-                            isOffline = uiState.isOffline,
-                            isDownloaded = isTrackDownloaded,
-                            isDownloading = { song ->
-                                song.id in uiState.activeDownloadsMap ||
-                                    song.id.removePrefix("piped:") in uiState.activeDownloadsMap
-                            },
-                            downloadProgress = { song ->
-                                uiState.activeDownloadsMap[song.id]
-                                    ?: uiState.activeDownloadsMap[song.id.removePrefix("piped:")]
-                                    ?: 0f
-                            },
-                            onTrackClick = { _, song ->
-                                val playableList =
-                                    if (uiState.isOffline) {
-                                        topSongs.filter { isTrackDownloaded(it) }
-                                    } else {
-                                        topSongs
-                                    }
-                                val trackIndex = playableList.indexOfFirst { it.id == song.id }
-                                if (trackIndex != -1) {
-                                    queueViewModel.playTracks(playableList, trackIndex)
+                            }
+                        }
+
+                        if (uiState.isOffline && !hasArtistContent && !uiState.isLoading) {
+                            item {
+                                MeloEmptyState(
+                                    icon = Icons.Default.CloudOff,
+                                    title = stringResource(Res.string.detail_offline_empty_title),
+                                    message = stringResource(Res.string.detail_artist_offline_empty_content),
+                                    modifier = Modifier.padding(vertical = 32.dp),
+                                )
+                            }
+                        }
+
+                        if (downloadedSongs.isNotEmpty()) {
+                            val isDownloadsCollapsed =
+                                !showAllDownloads && downloadedSongs.size > DOWNLOADED_PREVIEW_COUNT
+                            val visibleDownloadedSongs =
+                                if (isDownloadsCollapsed) {
+                                    downloadedSongs.take(DOWNLOADED_PREVIEW_COUNT)
+                                } else {
+                                    downloadedSongs
                                 }
-                            },
-                            onMoreClick = { interaction.openContextMenu(it) },
-                            onSwipeLeft = {
-                                interaction.showAddedToQueueSnackbar(
-                                    it,
-                                    activeAccent,
+                            item {
+                                SectionHeader(
+                                    title = stringResource(Res.string.detail_in_your_downloads),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    action =
+                                        if (downloadedSongs.size > DOWNLOADED_PREVIEW_COUNT) {
+                                            {
+                                                val label =
+                                                    if (showAllDownloads) {
+                                                        stringResource(Res.string.detail_show_less)
+                                                    } else {
+                                                        stringResource(
+                                                            Res.string.detail_show_all_count,
+                                                            downloadedSongs.size,
+                                                        )
+                                                    }
+                                                TextButton(onClick = { showAllDownloads = !showAllDownloads }) {
+                                                    Text(label)
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
                                 )
-                            },
-                            onSwipeRight = { song ->
-                                interaction.showToggledLikeSnackbar(
-                                    song,
-                                    isTrackLiked(song),
-                                    activeAccent,
-                                )
-                            },
-                            isQueued = { song -> song.id in queuedTrackIds },
-                            onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
-                            accentColor = accentColor,
-                            keyPrefix = "artist_top",
-                            itemModifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    } else if (uiState.isLoading && downloadedSongs.isEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = stringResource(Res.string.player_artist_popular_songs),
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                            }
+                            detailTrackItems(
+                                tracks = visibleDownloadedSongs,
+                                currentTrackId = queueState.currentTrack?.id,
+                                isPlaying = isPlaying,
+                                isLiked = isTrackLiked,
+                                onToggleLike = { song ->
+                                    interaction.showToggledLikeSnackbar(
+                                        song,
+                                        isTrackLiked(song),
+                                        activeAccent,
+                                    )
+                                },
+                                isOffline = uiState.isOffline,
+                                isDownloaded = { true },
+                                isDownloading = { false },
+                                downloadProgress = { 0f },
+                                onTrackClick = { index, _ ->
+                                    queueViewModel.playTracks(
+                                        visibleDownloadedSongs,
+                                        index,
+                                    )
+                                },
+                                onMoreClick = { interaction.openContextMenu(it) },
+                                onSwipeLeft = {
+                                    interaction.showAddedToQueueSnackbar(
+                                        it,
+                                        activeAccent,
+                                    )
+                                },
+                                onSwipeRight = { song ->
+                                    interaction.showToggledLikeSnackbar(
+                                        song,
+                                        isTrackLiked(song),
+                                        activeAccent,
+                                    )
+                                },
+                                isQueued = { song -> song.id in queuedTrackIds },
+                                onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
+                                accentColor = accentColor,
+                                keyPrefix = "artist_downloaded",
+                                itemModifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
-                        items(5) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
-                                        .height(56.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(MeloColors.surface2.copy(alpha = 0.5f)),
+
+                        if (topSongs.isNotEmpty()) {
+                            item {
+                                SectionHeader(
+                                    title = stringResource(Res.string.player_artist_popular_songs),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                            detailTrackItems(
+                                tracks = topSongs,
+                                currentTrackId = queueState.currentTrack?.id,
+                                isPlaying = isPlaying,
+                                isLiked = isTrackLiked,
+                                onToggleLike = { song ->
+                                    interaction.showToggledLikeSnackbar(
+                                        song,
+                                        isTrackLiked(song),
+                                        activeAccent,
+                                    )
+                                },
+                                isOffline = uiState.isOffline,
+                                isDownloaded = isTrackDownloaded,
+                                isDownloading = { song ->
+                                    song.id in uiState.activeDownloadsMap ||
+                                        song.id.removePrefix("piped:") in uiState.activeDownloadsMap
+                                },
+                                downloadProgress = { song ->
+                                    uiState.activeDownloadsMap[song.id]
+                                        ?: uiState.activeDownloadsMap[song.id.removePrefix("piped:")]
+                                        ?: 0f
+                                },
+                                onTrackClick = { _, song ->
+                                    val playableList =
+                                        if (uiState.isOffline) {
+                                            topSongs.filter { isTrackDownloaded(it) }
+                                        } else {
+                                            topSongs
+                                        }
+                                    val trackIndex = playableList.indexOfFirst { it.id == song.id }
+                                    if (trackIndex != -1) {
+                                        queueViewModel.playTracks(playableList, trackIndex)
+                                    }
+                                },
+                                onMoreClick = { interaction.openContextMenu(it) },
+                                onSwipeLeft = {
+                                    interaction.showAddedToQueueSnackbar(
+                                        it,
+                                        activeAccent,
+                                    )
+                                },
+                                onSwipeRight = { song ->
+                                    interaction.showToggledLikeSnackbar(
+                                        song,
+                                        isTrackLiked(song),
+                                        activeAccent,
+                                    )
+                                },
+                                isQueued = { song -> song.id in queuedTrackIds },
+                                onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
+                                accentColor = accentColor,
+                                keyPrefix = "artist_top",
+                                itemModifier = Modifier.padding(horizontal = 16.dp),
                             )
+                        } else if (uiState.isLoading && downloadedSongs.isEmpty()) {
+                            item {
+                                SectionHeader(
+                                    title = stringResource(Res.string.player_artist_popular_songs),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                            items(5) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp)
+                                            .height(56.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MeloColors.surface2.copy(alpha = 0.5f)),
+                                )
+                            }
                         }
-                    }
 
-                    val sections = artist?.sections.orEmpty()
-                    for ((title, items) in sections) {
-                        if (items.isEmpty()) continue
+                        val sections = artist?.sections.orEmpty()
+                        for ((title, items) in sections) {
+                            if (items.isEmpty()) continue
 
-                        item(key = "section_$title") {
-                            SectionHeader(
-                                title = title,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                            AdaptiveLazyRow(
-                                items = items,
-                                minCardWidth = 130.dp,
-                                spacing = 12.dp,
-                                horizontalPadding = 16.dp,
-                            ) { item, cardWidth ->
-                                when (item) {
-                                    is SearchResult.Album -> {
-                                        val hasOfflineTracks =
-                                            downloadedSongs.any { it.album.equals(item.title, ignoreCase = true) }
-                                        val isAvailable =
-                                            !uiState.isOffline ||
-                                                item.id in libraryState.offlineAlbumIds ||
-                                                hasOfflineTracks
-                                        val albumRef = SelectedPlaylistRef.fromAlbum(item)
-                                        val batchSelection = LocalPlaylistBatchSelection.current
-                                        val toggleAlbum = batchSelection?.let { { it.toggle(albumRef) } }
-                                        AlbumCard(
-                                            title = item.title,
-                                            subtitle = item.author,
-                                            artworkUrl = item.artworkUrl,
-                                            cardWidth = cardWidth,
-                                            isSelectionMode = batchSelection?.isSelectionMode == true,
-                                            isSelected = batchSelection?.isSelected(albumRef.id) == true,
-                                            onClick = {
-                                                if (batchSelection?.isSelectionMode == true) {
-                                                    batchSelection.toggle(albumRef)
-                                                } else {
-                                                    onAlbumClick(item.id, item.title, item.artworkUrl, item.author)
-                                                }
-                                            },
-                                            onLongClick = toggleAlbum,
-                                            modifier = Modifier.alpha(if (isAvailable) 1f else 0.45f),
-                                            dragModifier =
-                                                Modifier.desktopCollectionDragSource(
-                                                    ref = albumRef,
-                                                    artworkUrl = item.artworkUrl,
-                                                    subtitle = item.author,
-                                                    enabled = isAvailable,
-                                                    onLongPressActivate = toggleAlbum,
-                                                ),
-                                        )
-                                    }
+                            item(key = "section_$title") {
+                                SectionHeader(
+                                    title = title,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                                AdaptiveLazyRow(
+                                    items = items,
+                                    minCardWidth = 130.dp,
+                                    spacing = 12.dp,
+                                    horizontalPadding = 16.dp,
+                                ) { item, cardWidth ->
+                                    when (item) {
+                                        is SearchResult.Album -> {
+                                            val hasOfflineTracks =
+                                                downloadedSongs.any { it.album.equals(item.title, ignoreCase = true) }
+                                            val isAvailable =
+                                                !uiState.isOffline ||
+                                                    item.id in libraryState.offlineAlbumIds ||
+                                                    hasOfflineTracks
+                                            val albumRef = SelectedPlaylistRef.fromAlbum(item)
+                                            val batchSelection = LocalPlaylistBatchSelection.current
+                                            val toggleAlbum = batchSelection?.let { { it.toggle(albumRef) } }
+                                            AlbumCard(
+                                                title = item.title,
+                                                subtitle = item.author,
+                                                artworkUrl = item.artworkUrl,
+                                                cardWidth = cardWidth,
+                                                isSelectionMode = batchSelection?.isSelectionMode == true,
+                                                isSelected = batchSelection?.isSelected(albumRef.id) == true,
+                                                onClick = {
+                                                    if (batchSelection?.isSelectionMode == true) {
+                                                        batchSelection.toggle(albumRef)
+                                                    } else {
+                                                        onAlbumClick(item.id, item.title, item.artworkUrl, item.author)
+                                                    }
+                                                },
+                                                onLongClick = toggleAlbum,
+                                                modifier = Modifier.alpha(if (isAvailable) 1f else 0.45f),
+                                                dragModifier =
+                                                    Modifier.desktopCollectionDragSource(
+                                                        ref = albumRef,
+                                                        artworkUrl = item.artworkUrl,
+                                                        subtitle = item.author,
+                                                        enabled = isAvailable,
+                                                        onLongPressActivate = toggleAlbum,
+                                                    ),
+                                            )
+                                        }
 
-                                    is SearchResult.Artist -> {
-                                        val isAvailable =
-                                            !uiState.isOffline || item.id in libraryState.offlineArtistIds
-                                        ArtistCircle(
-                                            name = item.name,
-                                            artworkUrl = item.artworkUrl,
-                                            onClick = { if (isAvailable) onArtistClick(item.id) },
-                                            size = cardWidth,
-                                            modifier = Modifier.alpha(if (isAvailable) 1f else 0.45f),
-                                        )
-                                    }
+                                        is SearchResult.Artist -> {
+                                            val isAvailable =
+                                                !uiState.isOffline || item.id in libraryState.offlineArtistIds
+                                            ArtistCircle(
+                                                name = item.name,
+                                                artworkUrl = item.artworkUrl,
+                                                onClick = { if (isAvailable) onArtistClick(item.id) },
+                                                size = cardWidth,
+                                                modifier = Modifier.alpha(if (isAvailable) 1f else 0.45f),
+                                            )
+                                        }
 
-                                    is SearchResult.Song -> {
-                                        val isDownloaded = isTrackDownloaded(item.track)
-                                        val isPlayable = !uiState.isOffline || isDownloaded
-                                        TrackRow(
-                                            track = item.track,
-                                            onClick = {
-                                                if (isPlayable) {
-                                                    queueViewModel.playTrack(item.track)
-                                                }
-                                            },
-                                            onMoreClick = { interaction.openContextMenu(item.track) },
-                                            modifier = Modifier.width(280.dp).alpha(if (isPlayable) 1f else 0.45f),
-                                        )
-                                    }
+                                        is SearchResult.Song -> {
+                                            val isDownloaded = isTrackDownloaded(item.track)
+                                            val isPlayable = !uiState.isOffline || isDownloaded
+                                            TrackRow(
+                                                track = item.track,
+                                                onClick = {
+                                                    if (isPlayable) {
+                                                        queueViewModel.playTrack(item.track)
+                                                    }
+                                                },
+                                                onMoreClick = { interaction.openContextMenu(item.track) },
+                                                modifier = Modifier.width(280.dp).alpha(if (isPlayable) 1f else 0.45f),
+                                            )
+                                        }
 
-                                    is SearchResult.Playlist -> {
-                                        val isAvailable =
-                                            !uiState.isOffline || item.id in libraryState.offlineRemotePlaylistIds
-                                        val plRef = SelectedPlaylistRef.fromRemote(item)
-                                        val batchSelection = LocalPlaylistBatchSelection.current
-                                        val togglePl = batchSelection?.let { { it.toggle(plRef) } }
-                                        AlbumCard(
-                                            title = item.title,
-                                            subtitle = item.author,
-                                            artworkUrl = item.artworkUrl,
-                                            cardWidth = cardWidth,
-                                            isSelectionMode = batchSelection?.isSelectionMode == true,
-                                            isSelected = batchSelection?.isSelected(plRef.id) == true,
-                                            onClick = {
-                                                if (batchSelection?.isSelectionMode == true) {
-                                                    batchSelection.toggle(plRef)
-                                                } else {
-                                                    onPlaylistClick(
-                                                        item.id,
-                                                        item.title,
-                                                        item.artworkUrl,
-                                                        item.author,
-                                                    )
-                                                }
-                                            },
-                                            onLongClick = togglePl,
-                                            modifier = Modifier.alpha(if (isAvailable) 1f else 0.45f),
-                                            dragModifier =
-                                                Modifier.desktopCollectionDragSource(
-                                                    ref = plRef,
-                                                    artworkUrl = item.artworkUrl,
-                                                    subtitle = item.author,
-                                                    enabled = isAvailable,
-                                                    onLongPressActivate = togglePl,
-                                                ),
-                                        )
+                                        is SearchResult.Playlist -> {
+                                            val isAvailable =
+                                                !uiState.isOffline || item.id in libraryState.offlineRemotePlaylistIds
+                                            val plRef = SelectedPlaylistRef.fromRemote(item)
+                                            val batchSelection = LocalPlaylistBatchSelection.current
+                                            val togglePl = batchSelection?.let { { it.toggle(plRef) } }
+                                            AlbumCard(
+                                                title = item.title,
+                                                subtitle = item.author,
+                                                artworkUrl = item.artworkUrl,
+                                                cardWidth = cardWidth,
+                                                isSelectionMode = batchSelection?.isSelectionMode == true,
+                                                isSelected = batchSelection?.isSelected(plRef.id) == true,
+                                                onClick = {
+                                                    if (batchSelection?.isSelectionMode == true) {
+                                                        batchSelection.toggle(plRef)
+                                                    } else {
+                                                        onPlaylistClick(
+                                                            item.id,
+                                                            item.title,
+                                                            item.artworkUrl,
+                                                            item.author,
+                                                        )
+                                                    }
+                                                },
+                                                onLongClick = togglePl,
+                                                modifier = Modifier.alpha(if (isAvailable) 1f else 0.45f),
+                                                dragModifier =
+                                                    Modifier.desktopCollectionDragSource(
+                                                        ref = plRef,
+                                                        artworkUrl = item.artworkUrl,
+                                                        subtitle = item.author,
+                                                        enabled = isAvailable,
+                                                        onLongPressActivate = togglePl,
+                                                    ),
+                                            )
+                                        }
                                     }
                                 }
                             }

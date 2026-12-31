@@ -357,4 +357,38 @@ class SearchViewModelTest {
             )
             assertEquals(null, viewModel.uiState.value.continuation)
         }
+
+    @Test
+    fun `when refresh is invoked in explore mode, reloads explore sections and resets isRefreshing`() =
+        runTest {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            viewModel.refresh()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isRefreshing)
+            coVerify(atLeast = 2) { getExploreUseCase() }
+            coVerify(atLeast = 2) { getMoodAndGenresUseCase() }
+        }
+
+    @Test
+    fun `when refresh is invoked with active query, re-executes current search and resets isRefreshing`() =
+        runTest {
+            coEvery { searchTracksUseCase.searchPage("Coldplay", null) } returns
+                SearchPage(items = listOf(sampleTrack), continuation = null)
+
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            viewModel.onFilterSelected(SearchFilterType.SONGS)
+            viewModel.executeSearch("Coldplay")
+            advanceUntilIdle()
+
+            viewModel.refresh()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isRefreshing)
+            coVerify(exactly = 2) { searchTracksUseCase.searchPage("Coldplay", null) }
+        }
 }

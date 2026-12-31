@@ -40,6 +40,7 @@ import com.github.adriianh.melo.resources.palette_cmd_open_settings
 import com.github.adriianh.melo.resources.palette_cmd_pause
 import com.github.adriianh.melo.resources.palette_cmd_play
 import com.github.adriianh.melo.resources.palette_cmd_prev_track
+import com.github.adriianh.melo.resources.palette_cmd_refresh
 import com.github.adriianh.melo.resources.palette_cmd_theme_dark
 import com.github.adriianh.melo.resources.palette_cmd_theme_light
 import com.github.adriianh.melo.resources.palette_cmd_toggle_favorite
@@ -51,6 +52,7 @@ import com.github.adriianh.melo.resources.palette_recents_clear
 import com.github.adriianh.melo.resources.palette_section_go_to
 import com.github.adriianh.melo.resources.palette_section_quick_actions
 import com.github.adriianh.melo.resources.palette_section_recents
+import com.github.adriianh.melo.shortcuts.LocalRefreshController
 import com.github.adriianh.melo.ui.SidebarViewModel
 import com.github.adriianh.melo.ui.components.track.EntityMenuContext
 import com.github.adriianh.melo.ui.components.track.SongMenuContext
@@ -189,6 +191,7 @@ internal fun CommandPaletteHost(
                     },
                 ),
             checkUpdates = stringResource(Res.string.palette_cmd_check_updates),
+            refreshContent = stringResource(Res.string.palette_cmd_refresh),
             openSettings = stringResource(Res.string.palette_cmd_open_settings),
         )
 
@@ -304,8 +307,19 @@ internal fun CommandPaletteHost(
         }
 
     val canToggleSidebar = !isCompact && platform.type == com.github.adriianh.melo.util.PlatformType.DESKTOP
+    val refreshController = LocalRefreshController.current
+    val canRefresh = refreshController.hasActiveTarget
     val commandsProvider =
-        remember(commandLabels, isPlaying, hasTrack, isDarkTheme, settings.offlineMode, canToggleSidebar) {
+        remember(
+            commandLabels,
+            isPlaying,
+            hasTrack,
+            isDarkTheme,
+            settings.offlineMode,
+            canToggleSidebar,
+            canRefresh,
+            refreshController,
+        ) {
             CommandsPaletteProvider(
                 commands = {
                     buildAppCommands(
@@ -321,6 +335,8 @@ internal fun CommandPaletteHost(
                         onCreatePlaylist = onCreatePlaylist,
                         onToggleOfflineMode = onToggleOfflineMode,
                         onCheckUpdates = onCheckUpdates,
+                        canRefresh = canRefresh,
+                        onRefresh = { refreshController.triggerRefresh() },
                         onOpenSettings = { onOpenSettings(null, null) },
                     )
                 },

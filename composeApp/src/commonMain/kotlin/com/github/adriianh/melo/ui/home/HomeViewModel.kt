@@ -180,29 +180,32 @@ class HomeViewModel(
                         searchContinuation = null,
                     )
                 }
-
-                val isOffline =
-                    _uiState.value.isOfflineFeed ||
-                        getSettingsUseCase.getSnapshot().offlineMode ||
-                        (networkMonitor?.isOnline?.value == false)
-                if (isOffline) {
-                    performOfflineSearch(query)
-                } else {
-                    try {
-                        val page = searchTracksUseCase.searchPage(query)
-                        _uiState.update {
-                            it.copy(
-                                searchResults = page.items.distinctBy { track -> track.id },
-                                searchContinuation = page.continuation,
-                                isSearching = false,
-                                isLoadingMoreSearch = false,
-                            )
-                        }
-                    } catch (_: Exception) {
-                        performOfflineSearch(query)
-                    }
-                }
+                executeInlineSearch(query)
             }
+    }
+
+    private suspend fun executeInlineSearch(query: String) {
+        val isOffline =
+            _uiState.value.isOfflineFeed ||
+                getSettingsUseCase.getSnapshot().offlineMode ||
+                (networkMonitor?.isOnline?.value == false)
+        if (isOffline) {
+            performOfflineSearch(query)
+        } else {
+            try {
+                val page = searchTracksUseCase.searchPage(query)
+                _uiState.update {
+                    it.copy(
+                        searchResults = page.items.distinctBy { track -> track.id },
+                        searchContinuation = page.continuation,
+                        isSearching = false,
+                        isLoadingMoreSearch = false,
+                    )
+                }
+            } catch (_: Exception) {
+                performOfflineSearch(query)
+            }
+        }
     }
 
     fun loadMoreSearchResults() {
@@ -321,44 +324,12 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Merges refreshed sections into the currently displayed ones so that
-     * unchanged sections keep their existing composition (and scroll state),
-     * avoiding a full re-render of the feed when only a few sections changed.
-     */
-    private fun mergeSections(
-        current: List<HomeSection>,
-        incoming: List<HomeSection>,
-    ): List<HomeSection> {
-        if (incoming.isEmpty()) return current
-        if (current.isEmpty()) return incoming
-        val incomingByKey = incoming.associateBy { sectionKey(it) }
-        val merged =
-            current.mapNotNull { old ->
-                incomingByKey[sectionKey(old)]?.let { next -> if (next == old) old else next }
-            }
-        val seen = merged.map { sectionKey(it) }.toMutableSet()
-        val result = merged.toMutableList()
-        for (next in incoming) {
-            if (seen.add(sectionKey(next))) {
-                result.add(next)
-            }
-        }
-        return result
-    }
-
-    private fun sectionKey(section: HomeSection): String =
-        if (section.title.isNotBlank()) {
-            "${section.type}_${section.title}"
-        } else {
-            "blank_${section.hashCode()}"
-        }
-
     fun loadFeed(
         silent: Boolean = false,
         delayMs: Long = 0L,
+        force: Boolean = false,
     ) {
-        if (silent && loadFeedJob?.isActive == true) return
+        if (silent && !force && loadFeedJob?.isActive == true) return
         loadFeedJob?.cancel()
         loadFeedJob =
             viewModelScope.launch(ioDispatcher) {
@@ -532,55 +503,6 @@ class HomeViewModel(
         }
     }
 
-    private fun buildOfflineSections(
-        offlineRecentTracks: List<Track>,
-        manualDownloads: List<Track>,
-        cachedTracks: List<Track>,
-        localTracks: List<Track>,
-    ): List<HomeSection> =
-        buildList {
-            if (offlineRecentTracks.isNotEmpty()) {
-                add(
-                    HomeSection(
-                        title = "Escuchado recientemente",
-                        type = HomeSectionType.SONGS,
-                        items = offlineRecentTracks.map { SearchResult.Song(it) },
-                        titleKey = SectionTitleKeys.RECENTLY_PLAYED,
-                    ),
-                )
-            }
-            if (manualDownloads.isNotEmpty()) {
-                add(
-                    HomeSection(
-                        title = "Tus descargas",
-                        type = HomeSectionType.SONGS,
-                        items = manualDownloads.map { SearchResult.Song(it) },
-                        titleKey = SectionTitleKeys.DOWNLOADS,
-                    ),
-                )
-            }
-            if (cachedTracks.isNotEmpty()) {
-                add(
-                    HomeSection(
-                        title = "Música en caché",
-                        type = HomeSectionType.SONGS,
-                        items = cachedTracks.map { SearchResult.Song(it) },
-                        titleKey = SectionTitleKeys.CACHED_MUSIC,
-                    ),
-                )
-            }
-            if (localTracks.isNotEmpty()) {
-                add(
-                    HomeSection(
-                        title = "Archivos locales",
-                        type = HomeSectionType.SONGS,
-                        items = localTracks.map { SearchResult.Song(it) },
-                        titleKey = SectionTitleKeys.LOCAL_FILES,
-                    ),
-                )
-            }
-        }
-
     fun toggleChip(chip: HomeFeedChip) {
         if (_uiState.value.selectedChip == chip) {
             if (previousBaseFeed != null) {
@@ -639,11 +561,154 @@ class HomeViewModel(
     }
 
     fun refresh() {
-        if (_uiState.value.isRefreshing) return
+        val state = _uiState.value
+        if (state.isRefreshing) return
 
-        _uiState.update { it.copy(isRefreshing = true) }
-        viewModelScope.launch(ioDispatcher) {
-            loadFeed(silent = true, delayMs = 0L)
+        val activeChip = state.selectedChip
+        when {
+            state.searchQuery.isNotBlank() -> refreshActiveSearch(state.searchQuery)
+            activeChip != null -> refreshSelectedChip(activeChip)
+            else -> {
+                _uiState.update { it.copy(isRefreshing = true) }
+                loadFeed(silent = true, delayMs = 0L, force = true)
+            }
         }
     }
+
+    private fun refreshActiveSearch(query: String) {
+        searchJob?.cancel()
+        loadMoreSearchJob?.cancel()
+        searchJob =
+            viewModelScope.launch {
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = true,
+                        isSearching = true,
+                        isLoadingMoreSearch = false,
+                        searchContinuation = null,
+                    )
+                }
+                try {
+                    executeInlineSearch(query)
+                } finally {
+                    _uiState.update { it.copy(isRefreshing = false, isSearching = false) }
+                }
+            }
+    }
+
+    private fun refreshSelectedChip(chip: HomeFeedChip) {
+        loadFeedJob?.cancel()
+        loadFeedJob =
+            viewModelScope.launch(ioDispatcher) {
+                _uiState.update { it.copy(isRefreshing = true, error = null) }
+                try {
+                    val isOffline =
+                        getSettingsUseCase.getSnapshot().offlineMode || (networkMonitor?.isOnline?.value == false)
+                    if (isOffline) {
+                        loadOfflineFeed()
+                        return@launch
+                    }
+                    val filteredFeed = getHomeUseCase(params = chip.params)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            sections = filteredFeed.sections,
+                            continuation = filteredFeed.continuation,
+                            error = null,
+                        )
+                    }
+                } catch (e: Exception) {
+                    if (_uiState.value.sections.isEmpty()) {
+                        _uiState.update { it.copy(isLoading = false, error = e.message ?: "") }
+                    }
+                } finally {
+                    _uiState.update { it.copy(isRefreshing = false) }
+                }
+            }
+    }
 }
+
+/**
+ * Merges refreshed sections into the currently displayed ones so that
+ * unchanged sections keep their existing composition (and scroll state),
+ * avoiding a full re-render of the feed when only a few sections changed.
+ */
+private fun mergeSections(
+    current: List<HomeSection>,
+    incoming: List<HomeSection>,
+): List<HomeSection> =
+    when {
+        incoming.isEmpty() -> current
+        current.isEmpty() -> incoming
+        else -> {
+            val incomingByKey = incoming.associateBy { sectionKey(it) }
+            val merged =
+                current.mapNotNull { old ->
+                    incomingByKey[sectionKey(old)]?.let { next -> if (next == old) old else next }
+                }
+            val seen = merged.map { sectionKey(it) }.toMutableSet()
+            val result = merged.toMutableList()
+            for (next in incoming) {
+                if (seen.add(sectionKey(next))) {
+                    result.add(next)
+                }
+            }
+            result
+        }
+    }
+
+private fun sectionKey(section: HomeSection): String =
+    if (section.title.isNotBlank()) {
+        "${section.type}_${section.title}"
+    } else {
+        "blank_${section.hashCode()}"
+    }
+
+private fun buildOfflineSections(
+    offlineRecentTracks: List<Track>,
+    manualDownloads: List<Track>,
+    cachedTracks: List<Track>,
+    localTracks: List<Track>,
+): List<HomeSection> =
+    buildList {
+        if (offlineRecentTracks.isNotEmpty()) {
+            add(
+                HomeSection(
+                    title = "Escuchado recientemente",
+                    type = HomeSectionType.SONGS,
+                    items = offlineRecentTracks.map { SearchResult.Song(it) },
+                    titleKey = SectionTitleKeys.RECENTLY_PLAYED,
+                ),
+            )
+        }
+        if (manualDownloads.isNotEmpty()) {
+            add(
+                HomeSection(
+                    title = "Tus descargas",
+                    type = HomeSectionType.SONGS,
+                    items = manualDownloads.map { SearchResult.Song(it) },
+                    titleKey = SectionTitleKeys.DOWNLOADS,
+                ),
+            )
+        }
+        if (cachedTracks.isNotEmpty()) {
+            add(
+                HomeSection(
+                    title = "Música en caché",
+                    type = HomeSectionType.SONGS,
+                    items = cachedTracks.map { SearchResult.Song(it) },
+                    titleKey = SectionTitleKeys.CACHED_MUSIC,
+                ),
+            )
+        }
+        if (localTracks.isNotEmpty()) {
+            add(
+                HomeSection(
+                    title = "Archivos locales",
+                    type = HomeSectionType.SONGS,
+                    items = localTracks.map { SearchResult.Song(it) },
+                    titleKey = SectionTitleKeys.LOCAL_FILES,
+                ),
+            )
+        }
+    }

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
@@ -55,6 +56,7 @@ internal data class CommandLabels(
     val newPlaylist: String,
     val toggleOffline: String,
     val checkUpdates: String,
+    val refreshContent: String,
     val openSettings: String,
 )
 
@@ -315,6 +317,8 @@ internal fun buildAppCommands(
     onCreatePlaylist: () -> Unit,
     onToggleOfflineMode: () -> Unit,
     onCheckUpdates: () -> Unit,
+    canRefresh: Boolean,
+    onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
 ): List<Command> =
     listOf(
@@ -428,6 +432,15 @@ internal fun buildAppCommands(
             icon = Icons.Default.SystemUpdate,
             actionId = ActionIds.WINDOW_CHECK_UPDATES,
             run = onCheckUpdates,
+        ),
+        Command(
+            id = "refresh_content",
+            title = labels.refreshContent,
+            keywords = listOf("refresh", "reload", "recargar", "actualizar", "refrescar"),
+            icon = Icons.Default.Refresh,
+            actionId = ActionIds.WINDOW_REFRESH,
+            visible = { canRefresh },
+            run = onRefresh,
         ),
         Command(
             id = "open_settings",

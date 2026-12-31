@@ -238,10 +238,26 @@ class KeyNormalizerAndDispatcherTest {
         assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.char("p", mod = true)))
         assertEquals(listOf(ActionIds.NAV_COMMAND_PALETTE), executed)
 
+        // Function keys (F5 refresh, F11 fullscreen) still fire while a text field is focused.
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.named(NamedKey.F5)))
+        assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.named(NamedKey.F11)))
+        assertEquals(
+            listOf(ActionIds.NAV_COMMAND_PALETTE, ActionIds.WINDOW_REFRESH, ActionIds.WINDOW_FULLSCREEN),
+            executed,
+        )
+
         // Once text focus leaves, single-key shortcuts fire normally.
         textFocused = false
         assertTrue(dispatcher.dispatchNormalized(KeyEventType.KeyDown, KeyBinding.named(NamedKey.SPACE)))
-        assertEquals(listOf(ActionIds.NAV_COMMAND_PALETTE, ActionIds.PLAYER_PLAY_PAUSE), executed)
+        assertEquals(
+            listOf(
+                ActionIds.NAV_COMMAND_PALETTE,
+                ActionIds.WINDOW_REFRESH,
+                ActionIds.WINDOW_FULLSCREEN,
+                ActionIds.PLAYER_PLAY_PAUSE,
+            ),
+            executed,
+        )
     }
 
     @Test

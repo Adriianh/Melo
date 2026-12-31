@@ -76,6 +76,7 @@ import com.github.adriianh.melo.shortcuts.LocalKeyboardNavigationController
 import com.github.adriianh.melo.shortcuts.LocalKeymap
 import com.github.adriianh.melo.shortcuts.LocalManualQueueIds
 import com.github.adriianh.melo.shortcuts.LocalMobileGestureOverrides
+import com.github.adriianh.melo.shortcuts.LocalRefreshController
 import com.github.adriianh.melo.shortcuts.LocalRemoveFromQueueAction
 import com.github.adriianh.melo.shortcuts.LocalSearchFocusController
 import com.github.adriianh.melo.shortcuts.LocalShortcutActionExecutor
@@ -84,6 +85,7 @@ import com.github.adriianh.melo.shortcuts.LocalTextInputFocusTracker
 import com.github.adriianh.melo.shortcuts.LocalTrackActionExecutor
 import com.github.adriianh.melo.shortcuts.MobileSensorGesturesEffect
 import com.github.adriianh.melo.shortcuts.PushShortcutContext
+import com.github.adriianh.melo.shortcuts.RefreshController
 import com.github.adriianh.melo.shortcuts.SearchFocusController
 import com.github.adriianh.melo.shortcuts.ShortcutContextStack
 import com.github.adriianh.melo.shortcuts.ShortcutDispatcher
@@ -423,6 +425,7 @@ fun App(
             val captureModeTracker = remember { CaptureModeTracker() }
             val searchFocusController = remember { SearchFocusController() }
             val focusedTrackController = remember { FocusedTrackController() }
+            val refreshController = remember { RefreshController() }
             val trackInteraction =
                 remember(appState.snackbarState, libraryViewModel, queueViewModel) {
                     TrackInteractionState(appState.snackbarState, libraryViewModel, queueViewModel)
@@ -506,6 +509,7 @@ fun App(
                     shortcutContextStack,
                     searchFocusController,
                     focusedTrackController,
+                    refreshController,
                     windowSizeClass.isCompact,
                     onToggleTheme,
                     openLikedMusic,
@@ -519,6 +523,7 @@ fun App(
                         contextStack = shortcutContextStack,
                         searchFocusController = searchFocusController,
                         focusedTrackController = focusedTrackController,
+                        refreshController = refreshController,
                         isCompact = windowSizeClass.isCompact,
                         onExecuteTrackAction = { actionId, track -> trackActionState.value(actionId, track) },
                         onToggleSidebar = { localSidebarToggleTick++ },
@@ -609,6 +614,7 @@ fun App(
                 LocalKeyboardNavigationController provides keyboardNavController,
                 LocalSearchFocusController provides searchFocusController,
                 LocalFocusedTrackController provides focusedTrackController,
+                LocalRefreshController provides refreshController,
                 LocalTrackActionExecutor provides { actionId, track -> trackActionState.value(actionId, track) },
                 LocalCollectionActionExecutor provides { actionId, target ->
                     collectionActionState.value(actionId, target)

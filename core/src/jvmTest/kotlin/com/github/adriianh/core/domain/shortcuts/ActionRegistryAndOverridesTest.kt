@@ -68,6 +68,7 @@ class ActionRegistryAndOverridesTest {
                 ActionIds.WINDOW_FULLSCREEN,
                 ActionIds.WINDOW_TOGGLE_THEME,
                 ActionIds.WINDOW_CHECK_UPDATES,
+                ActionIds.WINDOW_REFRESH,
             )
 
         val actualIds = ActionRegistry.actions.map { it.id }.toSet()

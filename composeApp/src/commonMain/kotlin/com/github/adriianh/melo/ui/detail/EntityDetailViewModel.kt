@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 
 data class EntityDetailUiState(
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val entity: SearchResult? = null,
     val error: String? = null,
     val isSaved: Boolean = false,
@@ -301,6 +302,13 @@ class EntityDetailViewModel(
     }
 
     private var currentLoadJob: Job? = null
+    private var lastLoadedInitial: SearchResult? = null
+
+    fun refresh() {
+        if (_uiState.value.isRefreshing) return
+        val target = lastLoadedInitial ?: return
+        loadEntity(initial = target, forceRefresh = true)
+    }
 
     private fun loadLocalPlaylist(
         playlistId: Long,
@@ -308,9 +316,11 @@ class EntityDetailViewModel(
         initialTitle: String,
     ) {
         currentLoadJob?.cancel()
+        lastLoadedInitial = null
         _uiState.update {
             it.copy(
                 isLoading = true,
+                isRefreshing = false,
                 entity =
                     SearchResult.Playlist(
                         id = rawId,
@@ -574,16 +584,33 @@ class EntityDetailViewModel(
         }
     }
 
-    private fun loadEntity(initial: SearchResult) {
+    private fun loadEntity(
+        initial: SearchResult,
+        forceRefresh: Boolean = false,
+    ) {
         currentLoadJob?.cancel()
-        if (initial is SearchResult.Playlist && isLikedMusicPlaylistId(initial.id)) {
+        lastLoadedInitial = initial
+        if (!forceRefresh && initial is SearchResult.Playlist && isLikedMusicPlaylistId(initial.id)) {
             remoteLikedPlaylistSongs = emptyList()
         }
-        val cached = entityCache?.getSync(initial.entityId)?.let(::mergeIfLikedPlaylist)
-        if (cached != null) {
+        val cached =
+            if (forceRefresh) {
+                null
+            } else {
+                entityCache?.getSync(initial.entityId)?.let(::mergeIfLikedPlaylist)
+            }
+        if (forceRefresh) {
+            _uiState.update {
+                it.copy(
+                    isRefreshing = true,
+                    error = null,
+                )
+            }
+        } else if (cached != null) {
             _uiState.update {
                 it.copy(
                     isLoading = false,
+                    isRefreshing = false,
                     entity = cached,
                     error = null,
                 )
@@ -598,6 +625,7 @@ class EntityDetailViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = initialWithLocalLikes === initial,
+                    isRefreshing = false,
                     entity = initialWithLocalLikes,
                     error = null,
                     isSaved = false,
@@ -618,130 +646,137 @@ class EntityDetailViewModel(
         }
         currentLoadJob =
             viewModelScope.launch(ioDispatcher) {
-                val loadedOffline = cached == null && loadEntityOffline(initial)
-                if (loadedOffline || cached != null) {
-                    val offlineTracks = offlineRepository.getOfflineTracks()
-                    val artistEntity =
-                        (_uiState.value.entity as? SearchResult.Artist) ?: (cached as? SearchResult.Artist)
-                    if (artistEntity != null) {
-                        val initialArtistId = (initial as? SearchResult.Artist)?.id.orEmpty()
-                        val matchingOfflineTracks =
-                            findMatchingOfflineArtistTracks(artistEntity, offlineTracks, initialArtistId)
-                        _uiState.update { current ->
-                            current.copy(
-                                downloadedArtistTracks =
-                                    matchingOfflineTracks.ifEmpty { current.downloadedArtistTracks },
-                            )
-                        }
-                    }
-                    updateDownloadState(offlineTracks, downloadManager.activeDownloads.value)
-                }
-
-                if (isEffectivelyOffline()) {
-                    val hasLocalLikes = hasLocalLikesFallback(initial)
-                    if (!loadedOffline && cached == null && !hasLocalLikes) {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = "",
-                            )
-                        }
-                    } else if (hasLocalLikes) {
+                try {
+                    val loadedOffline = !forceRefresh && cached == null && loadEntityOffline(initial)
+                    if (loadedOffline || cached != null) {
                         val offlineTracks = offlineRepository.getOfflineTracks()
+                        val artistEntity =
+                            (_uiState.value.entity as? SearchResult.Artist) ?: (cached as? SearchResult.Artist)
+                        if (artistEntity != null) {
+                            val initialArtistId = (initial as? SearchResult.Artist)?.id.orEmpty()
+                            val matchingOfflineTracks =
+                                findMatchingOfflineArtistTracks(artistEntity, offlineTracks, initialArtistId)
+                            _uiState.update { current ->
+                                current.copy(
+                                    downloadedArtistTracks =
+                                        matchingOfflineTracks.ifEmpty { current.downloadedArtistTracks },
+                                )
+                            }
+                        }
                         updateDownloadState(offlineTracks, downloadManager.activeDownloads.value)
                     }
-                    return@launch
-                }
 
-                try {
-                    val isOnlineAlbumId =
-                        when (initial) {
-                            is SearchResult.Album ->
-                                initial.id.startsWith("MPRE") ||
-                                    initial.id.startsWith(
-                                        "OLAK",
-                                    ) ||
-                                    initial.id.startsWith("VL") ||
-                                    initial.id.startsWith("FE") ||
-                                    initial.id.startsWith(
-                                        "piped:",
-                                    )
-
-                            else -> false
+                    if (isEffectivelyOffline()) {
+                        val refreshedOffline = if (forceRefresh) loadEntityOffline(initial) else loadedOffline
+                        val hasLocalLikes = hasLocalLikesFallback(initial)
+                        val hasFallbackContent = refreshedOffline || cached != null || hasLocalLikes
+                        if (!hasFallbackContent && _uiState.value.entity == null) {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    error = "",
+                                )
+                            }
+                        } else if (refreshedOffline || hasLocalLikes) {
+                            val offlineTracks = offlineRepository.getOfflineTracks()
+                            updateDownloadState(offlineTracks, downloadManager.activeDownloads.value)
                         }
-
-                    if (loadedOffline && initial is SearchResult.Album && !isOnlineAlbumId) {
                         return@launch
                     }
 
-                    val fullDetails = getEntityDetailsUseCase(initial)
-                    val resolvedDetails = mergeIfLikedPlaylist(fullDetails)
-                    val hasContent =
-                        when (resolvedDetails) {
-                            is SearchResult.Album -> !resolvedDetails.songs.isNullOrEmpty()
-                            is SearchResult.Playlist -> !resolvedDetails.songs.isNullOrEmpty()
-                            is SearchResult.Artist ->
-                                !resolvedDetails.topSongs.isNullOrEmpty() || resolvedDetails.sections.isNotEmpty()
+                    try {
+                        val isOnlineAlbumId =
+                            when (initial) {
+                                is SearchResult.Album ->
+                                    initial.id.startsWith("MPRE") ||
+                                        initial.id.startsWith(
+                                            "OLAK",
+                                        ) ||
+                                        initial.id.startsWith("VL") ||
+                                        initial.id.startsWith("FE") ||
+                                        initial.id.startsWith(
+                                            "piped:",
+                                        )
 
-                            else -> true
-                        }
-
-                    if (hasContent) {
-                        entityCache?.save(fullDetails)
-                        if (loadedOffline && fullDetails is SearchResult.Album && initial is SearchResult.Album) {
-                            val initialAuthor =
-                                initial.author.takeIf { it.isNotBlank() && it != "Unknown" }
-                            val fullAuthor =
-                                fullDetails.author.takeIf { it.isNotBlank() && it != "Unknown" }
-                            if (initialAuthor != null &&
-                                fullAuthor != null &&
-                                !fullAuthor.contains(initialAuthor, ignoreCase = true) &&
-                                !initialAuthor.contains(fullAuthor, ignoreCase = true)
-                            ) {
-                                return@launch
+                                else -> false
                             }
+
+                        if (loadedOffline && initial is SearchResult.Album && !isOnlineAlbumId) {
+                            return@launch
                         }
 
-                        val initialArtistId = (initial as? SearchResult.Artist)?.id.orEmpty()
-                        val matchingOfflineArtistTracks =
-                            if (resolvedDetails is SearchResult.Artist) {
-                                findMatchingOfflineArtistTracks(
-                                    artist = resolvedDetails,
-                                    offlineTracks = offlineRepository.getOfflineTracks(),
-                                    initialArtistId = initialArtistId,
+                        val fullDetails = getEntityDetailsUseCase(initial)
+                        val resolvedDetails = mergeIfLikedPlaylist(fullDetails)
+                        val hasContent =
+                            when (resolvedDetails) {
+                                is SearchResult.Album -> !resolvedDetails.songs.isNullOrEmpty()
+                                is SearchResult.Playlist -> !resolvedDetails.songs.isNullOrEmpty()
+                                is SearchResult.Artist ->
+                                    !resolvedDetails.topSongs.isNullOrEmpty() || resolvedDetails.sections.isNotEmpty()
+
+                                else -> true
+                            }
+
+                        if (hasContent) {
+                            entityCache?.save(fullDetails)
+                            if (loadedOffline && fullDetails is SearchResult.Album && initial is SearchResult.Album) {
+                                val initialAuthor =
+                                    initial.author.takeIf { it.isNotBlank() && it != "Unknown" }
+                                val fullAuthor =
+                                    fullDetails.author.takeIf { it.isNotBlank() && it != "Unknown" }
+                                if (initialAuthor != null &&
+                                    fullAuthor != null &&
+                                    !fullAuthor.contains(initialAuthor, ignoreCase = true) &&
+                                    !initialAuthor.contains(fullAuthor, ignoreCase = true)
+                                ) {
+                                    return@launch
+                                }
+                            }
+
+                            val initialArtistId = (initial as? SearchResult.Artist)?.id.orEmpty()
+                            val matchingOfflineArtistTracks =
+                                if (resolvedDetails is SearchResult.Artist) {
+                                    findMatchingOfflineArtistTracks(
+                                        artist = resolvedDetails,
+                                        offlineTracks = offlineRepository.getOfflineTracks(),
+                                        initialArtistId = initialArtistId,
+                                    )
+                                } else {
+                                    emptyList()
+                                }
+
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    entity = resolvedDetails,
+                                    downloadedArtistTracks =
+                                        matchingOfflineArtistTracks.ifEmpty { it.downloadedArtistTracks },
+                                    error = null,
                                 )
-                            } else {
-                                emptyList()
                             }
-
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                entity = resolvedDetails,
-                                downloadedArtistTracks =
-                                    matchingOfflineArtistTracks.ifEmpty { it.downloadedArtistTracks },
-                                error = null,
-                            )
+                            val offlineTracks = offlineRepository.getOfflineTracks()
+                            updateDownloadState(offlineTracks, downloadManager.activeDownloads.value)
+                        } else if (!loadedOffline && cached == null && !forceRefresh) {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    error = "",
+                                )
+                            }
                         }
-                        val offlineTracks = offlineRepository.getOfflineTracks()
-                        updateDownloadState(offlineTracks, downloadManager.activeDownloads.value)
-                    } else if (!loadedOffline && cached == null) {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = "",
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    if (!loadedOffline && cached == null && !hasLocalLikesFallback(initial)) {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = e.message ?: "",
-                            )
+                    } catch (e: Exception) {
+                        val keepExisting = loadedOffline || cached != null || forceRefresh
+                        if (!keepExisting && !hasLocalLikesFallback(initial)) {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    error = e.message ?: "",
+                                )
+                            }
                         }
                     }
+                } finally {
+                    _uiState.update { it.copy(isRefreshing = false) }
                 }
             }
     }

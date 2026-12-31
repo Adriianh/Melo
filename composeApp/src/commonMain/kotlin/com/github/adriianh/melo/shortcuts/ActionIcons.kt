@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Queue
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Search
@@ -88,6 +89,7 @@ object ActionIcons {
             ActionIds.WINDOW_FULLSCREEN to Icons.Default.Fullscreen,
             ActionIds.WINDOW_TOGGLE_THEME to Icons.Default.DarkMode,
             ActionIds.WINDOW_CHECK_UPDATES to Icons.Default.SystemUpdate,
+            ActionIds.WINDOW_REFRESH to Icons.Default.Refresh,
         )
 
     fun iconFor(actionId: String): ImageVector = icons[actionId] ?: Icons.Default.Keyboard
