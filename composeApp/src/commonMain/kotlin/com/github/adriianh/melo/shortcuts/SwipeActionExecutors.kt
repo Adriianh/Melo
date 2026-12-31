@@ -44,8 +44,7 @@ internal fun executeTrackSwipeAction(
 ): Boolean =
     when (actionId) {
         ActionIds.PLAYER_TOGGLE_FAVORITE -> {
-            val likedSongs = libraryViewModel.uiState.value.likedSongs
-            val isLiked = likedSongs.any { it.id == track.id }
+            val isLiked = libraryViewModel.uiState.value.isTrackLiked(track)
             trackInteraction.showToggledLikeSnackbar(track, isLiked, accent)
             true
         }

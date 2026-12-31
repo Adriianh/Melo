@@ -150,6 +150,10 @@ internal fun rememberSettingsActions(
                 }
             },
             onSyncHistoryToYouTubeChanged = { v -> update { it.copy(syncHistoryToYouTube = v) } },
+            onSyncLikesToYouTubeChanged = { v -> update { it.copy(syncLikesToYouTube = v) } },
+            onAutoSyncLocalLikesToYouTubeChanged = { v ->
+                update { it.copy(autoSyncLocalLikesToYouTube = v) }
+            },
             onToggleAutoCheckUpdates = { v -> update { it.copy(autoCheckUpdates = v) } },
             onUpdateChannelSelected = { v -> update { it.copy(updateChannel = v) } },
             onSelectAccountProfile = loginViewModel::selectProfile,

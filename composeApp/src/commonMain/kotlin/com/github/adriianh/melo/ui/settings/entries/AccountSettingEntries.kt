@@ -24,9 +24,14 @@ import com.github.adriianh.melo.resources.settings_account_connected_desc
 import com.github.adriianh.melo.resources.settings_account_connected_title
 import com.github.adriianh.melo.resources.settings_account_disconnected_desc
 import com.github.adriianh.melo.resources.settings_account_disconnected_title
+import com.github.adriianh.melo.resources.settings_auto_sync_local_likes_desc
+import com.github.adriianh.melo.resources.settings_auto_sync_local_likes_disabled
+import com.github.adriianh.melo.resources.settings_auto_sync_local_likes_title
 import com.github.adriianh.melo.resources.settings_kw_account_channels
 import com.github.adriianh.melo.resources.settings_kw_account_session
+import com.github.adriianh.melo.resources.settings_kw_auto_sync_local_likes
 import com.github.adriianh.melo.resources.settings_kw_sync_history
+import com.github.adriianh.melo.resources.settings_kw_sync_likes
 import com.github.adriianh.melo.resources.settings_login_action
 import com.github.adriianh.melo.resources.settings_logout_action
 import com.github.adriianh.melo.resources.settings_logout_confirm_message
@@ -35,6 +40,8 @@ import com.github.adriianh.melo.resources.settings_section_account
 import com.github.adriianh.melo.resources.settings_sync_history_desc
 import com.github.adriianh.melo.resources.settings_sync_history_disabled
 import com.github.adriianh.melo.resources.settings_sync_history_title
+import com.github.adriianh.melo.resources.settings_sync_likes_desc
+import com.github.adriianh.melo.resources.settings_sync_likes_title
 import com.github.adriianh.melo.ui.i18n.UiText
 import com.github.adriianh.melo.ui.settings.AccountProfilesList
 import com.github.adriianh.melo.ui.settings.SettingActionButton
@@ -95,6 +102,21 @@ internal fun MutableList<SettingEntry>.addAccountEntries(
             onRefresh = actions.onRefreshAccountProfiles,
         )
     }
+    addAccountSyncEntries(
+        context = context,
+        settings = settings,
+        isLoggedIn = isLoggedIn,
+        actions = actions,
+    )
+}
+
+@Composable
+private fun MutableList<SettingEntry>.addAccountSyncEntries(
+    context: SettingSectionContext,
+    settings: Settings,
+    isLoggedIn: Boolean,
+    actions: SettingsActions,
+) {
     addEntry(
         context = context,
         id = "account_sync_history",
@@ -112,6 +134,44 @@ internal fun MutableList<SettingEntry>.addAccountEntries(
             onCheckedChange = actions.onSyncHistoryToYouTubeChanged,
             enabled = isLoggedIn,
             disabledNote = stringResource(Res.string.settings_sync_history_disabled),
+        )
+    }
+    addEntry(
+        context = context,
+        id = "account_sync_likes",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_sync_likes_title,
+                description = Res.string.settings_sync_likes_desc,
+                keywords = Res.string.settings_kw_sync_likes,
+            ),
+    ) { title, desc ->
+        SettingToggleRow(
+            title = title,
+            subtitle = desc,
+            checked = settings.syncLikesToYouTube,
+            onCheckedChange = actions.onSyncLikesToYouTubeChanged,
+            enabled = isLoggedIn,
+            disabledNote = stringResource(Res.string.settings_sync_history_disabled),
+        )
+    }
+    addEntry(
+        context = context,
+        id = "account_auto_sync_local_likes",
+        text =
+            SettingTextRes(
+                title = Res.string.settings_auto_sync_local_likes_title,
+                description = Res.string.settings_auto_sync_local_likes_desc,
+                keywords = Res.string.settings_kw_auto_sync_local_likes,
+            ),
+    ) { title, desc ->
+        SettingToggleRow(
+            title = title,
+            subtitle = desc,
+            checked = settings.autoSyncLocalLikesToYouTube,
+            onCheckedChange = actions.onAutoSyncLocalLikesToYouTubeChanged,
+            enabled = isLoggedIn && settings.syncLikesToYouTube,
+            disabledNote = stringResource(Res.string.settings_auto_sync_local_likes_disabled),
         )
     }
 }

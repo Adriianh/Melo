@@ -33,6 +33,7 @@ import com.github.adriianh.melo.ui.playlist.editor.PlaylistEditorTarget
 
 @Composable
 fun LibraryTabContent(
+    modifier: Modifier = Modifier,
     tab: LibraryTab,
     state: LibraryUiState,
     filters: LibraryFilters,
@@ -52,12 +53,8 @@ fun LibraryTabContent(
     viewModel: LibraryViewModel,
     queueViewModel: QueueViewModel,
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    modifier: Modifier = Modifier,
 ) {
-    val likedTrackIds =
-        remember(state.likedSongs) {
-            state.likedSongs.map { it.id }.toSet()
-        }
+    val isTrackLiked: (Track) -> Boolean = { track -> state.isTrackLiked(track) }
     val queuedTrackIds = interaction.rememberQueuedTrackIds()
     val isTrackDownloaded: (Track) -> Boolean = { track ->
         track.id in state.downloadedTrackIds ||
@@ -123,6 +120,23 @@ fun LibraryTabContent(
                 LibraryTab.LIKED ->
                     LikedSongsTabContent(
                         songs = filters.likedSongs,
+                        likeOriginOf = { track -> state.likeOriginOf(track) },
+                        unsyncedLocalLikesCount = state.unsyncedLocalLikesCount,
+                        isSyncingLocalLikes = state.isSyncingLocalLikes,
+                        showSyncBanner = state.canSyncLocalLikes,
+                        onSyncLocalLikes = viewModel::syncLocalLikesToYouTube,
+                        onToggleLike = { track ->
+                            viewModel.toggleLike(track, false)
+                            interaction.snackbar.show(
+                                msg = UiText.Resource(Res.string.track_snackbar_removed_from_likes),
+                                vector = Icons.Default.HeartBroken,
+                                action = UiText.Resource(Res.string.common_action_undo),
+                                actionColor = activeAccent,
+                                onAction = {
+                                    viewModel.toggleLike(track, true)
+                                },
+                            )
+                        },
                         onPlayTrack = { track ->
                             val queue =
                                 if (state.isOffline) {
@@ -139,14 +153,14 @@ fun LibraryTabContent(
                         isQueued = { track -> track.id in queuedTrackIds },
                         onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
                         onSwipeRight = { track ->
-                            viewModel.toggleLike(track.id, false)
+                            viewModel.toggleLike(track, false)
                             interaction.snackbar.show(
                                 msg = UiText.Resource(Res.string.track_snackbar_removed_from_likes),
                                 vector = Icons.Default.HeartBroken,
                                 action = UiText.Resource(Res.string.common_action_undo),
                                 actionColor = activeAccent,
                                 onAction = {
-                                    viewModel.toggleLike(track.id, true)
+                                    viewModel.toggleLike(track, true)
                                 },
                             )
                         },
@@ -173,15 +187,21 @@ fun LibraryTabContent(
 
                     DownloadsTabContent(
                         downloadedTracks = manualDownloads,
-                        isLiked = { track -> track.id in likedTrackIds },
+                        isLiked = isTrackLiked,
+                        onToggleLike = { track ->
+                            interaction.showToggledLikeSnackbar(
+                                track,
+                                isTrackLiked(track),
+                                activeAccent,
+                            )
+                        },
                         onSwipeLeft = {
                             interaction.showAddedToQueueSnackbar(it, activeAccent)
                         },
                         onSwipeRight = { track ->
-                            val trackIsLiked = track.id in likedTrackIds
                             interaction.showToggledLikeSnackbar(
                                 track,
-                                trackIsLiked,
+                                isTrackLiked(track),
                                 activeAccent,
                             )
                         },
@@ -210,17 +230,23 @@ fun LibraryTabContent(
                         localTracks = filters.localTracks,
                         localLibraryPaths = state.localLibraryPaths,
                         isScanning = state.isScanningLocal,
-                        isLiked = { track -> track.id in likedTrackIds },
+                        isLiked = isTrackLiked,
+                        onToggleLike = { track ->
+                            interaction.showToggledLikeSnackbar(
+                                track,
+                                isTrackLiked(track),
+                                activeAccent,
+                            )
+                        },
                         onSwipeLeft = {
                             interaction.showAddedToQueueSnackbar(it, activeAccent)
                         },
                         isQueued = { track -> track.id in queuedTrackIds },
                         onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
                         onSwipeRight = { track ->
-                            val trackIsLiked = track.id in likedTrackIds
                             interaction.showToggledLikeSnackbar(
                                 track,
-                                trackIsLiked,
+                                isTrackLiked(track),
                                 activeAccent,
                             )
                         },
@@ -265,7 +291,14 @@ fun LibraryTabContent(
                 LibraryTab.HISTORY ->
                     HistoryTabContent(
                         history = filters.history,
-                        isLiked = { track -> track.id in likedTrackIds },
+                        isLiked = isTrackLiked,
+                        onToggleLike = { track ->
+                            interaction.showToggledLikeSnackbar(
+                                track,
+                                isTrackLiked(track),
+                                activeAccent,
+                            )
+                        },
                         onPlayTrack = { entry ->
                             viewModel.playTrack(entry.track)
                         },
@@ -276,10 +309,9 @@ fun LibraryTabContent(
                         isQueued = { track -> track.id in queuedTrackIds },
                         onRemoveFromQueue = { interaction.showRemovedFromQueueSnackbar(it, activeAccent) },
                         onSwipeRight = { track ->
-                            val trackIsLiked = track.id in likedTrackIds
                             interaction.showToggledLikeSnackbar(
                                 track,
-                                trackIsLiked,
+                                isTrackLiked(track),
                                 activeAccent,
                             )
                         },

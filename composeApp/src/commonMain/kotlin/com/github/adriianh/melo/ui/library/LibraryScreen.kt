@@ -162,6 +162,7 @@ fun LibraryScreen(
             state.selectedTab == LibraryTab.DOWNLOADS ||
                 state.selectedTab == LibraryTab.LOCAL ||
                 state.selectedTab == LibraryTab.PLAYLISTS ||
+                state.selectedTab == LibraryTab.LIKED ||
                 state.selectedTab == LibraryTab.HISTORY
         val hasTabContent =
             when (state.selectedTab) {

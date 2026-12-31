@@ -13,11 +13,13 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.player.PlaybackManager
+import com.github.adriianh.core.domain.usecase.library.AddFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTrackToPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTracksToPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.CreatePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.GetAccountProfileUseCase
+import com.github.adriianh.core.domain.usecase.library.GetFavoritesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetLikedSongsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistIdsForTrackUseCase
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
@@ -26,6 +28,7 @@ import com.github.adriianh.core.domain.usecase.library.GetRemoteHistoryUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserAlbumsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserArtistsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserPlaylistsUseCase
+import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.RenamePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.ToggleLikeTrackUseCase
 import com.github.adriianh.core.domain.usecase.offline.DeleteDownloadedTrackUseCase
@@ -37,6 +40,7 @@ import com.github.adriianh.core.domain.usecase.playback.GetRecentTracksUseCase
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.melo.ui.library.LibraryViewModel
+import com.github.adriianh.melo.ui.library.LikeOrigin
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -53,6 +57,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -89,9 +94,13 @@ class LibraryViewModelTest {
     private val entityCache = mockk<EntityCache>(relaxed = true)
     private val networkMonitor = mockk<NetworkMonitor>(relaxed = true)
     private val getPlaylistTracksUseCase = mockk<GetPlaylistTracksUseCase>(relaxed = true)
+    private val getFavoritesUseCase = mockk<GetFavoritesUseCase>(relaxed = true)
+    private val addFavoriteUseCase = mockk<AddFavoriteUseCase>(relaxed = true)
+    private val removeFavoriteUseCase = mockk<RemoveFavoriteUseCase>(relaxed = true)
 
     private val settingsFlow = MutableStateFlow(Settings(sessionCookies = "auth_cookie"))
     private val isOnlineFlow = MutableStateFlow(true)
+    private val localFavoritesFlow = MutableStateFlow<List<Track>>(emptyList())
 
     private val sampleTrack =
         Track(
@@ -153,7 +162,9 @@ class LibraryViewModelTest {
         Dispatchers.setMain(testDispatcher)
         settingsFlow.value = Settings(sessionCookies = "auth_cookie")
         isOnlineFlow.value = true
+        localFavoritesFlow.value = emptyList()
         every { networkMonitor.isOnline } returns isOnlineFlow
+        every { getFavoritesUseCase() } returns localFavoritesFlow
         every { getPlaylistTracksUseCase(any()) } returns MutableStateFlow(emptyList())
         every { getPlaylistsUseCase() } returns MutableStateFlow(emptyList())
         every { getRecentTracksUseCase(any()) } returns MutableStateFlow(emptyList())
@@ -168,7 +179,7 @@ class LibraryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(): LibraryViewModel =
+    private fun createViewModel(withLocalFavorites: Boolean = false): LibraryViewModel =
         LibraryViewModel(
             getSettingsUseCase = getSettingsUseCase,
             updateSettingsUseCase = updateSettingsUseCase,
@@ -199,6 +210,9 @@ class LibraryViewModelTest {
             networkMonitor = networkMonitor,
             entityCache = entityCache,
             getPlaylistTracksUseCase = getPlaylistTracksUseCase,
+            getFavoritesUseCase = if (withLocalFavorites) getFavoritesUseCase else null,
+            addFavoriteUseCase = if (withLocalFavorites) addFavoriteUseCase else null,
+            removeFavoriteUseCase = if (withLocalFavorites) removeFavoriteUseCase else null,
             ioDispatcher = testDispatcher,
         )
 
@@ -370,5 +384,210 @@ class LibraryViewModelTest {
             val state = viewModel.uiState.value
             assertTrue(sampleAlbum.id in state.offlineAlbumIds)
             assertTrue(sampleArtist.id in state.offlineArtistIds)
+        }
+
+    @Test
+    fun `local and remote likes are merged with deduplication and accurate LikeOrigin`() =
+        runTest {
+            val localFileTrack =
+                Track(
+                    id = "local:/music/local.mp3",
+                    title = "Local Track",
+                    artist = "Local Artist",
+                    album = "Local Album",
+                    durationMs = 150_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = null,
+                )
+            val syncedLocalVariant =
+                Track(
+                    id = "yt_shared",
+                    title = "Shared Track",
+                    artist = "Artist",
+                    album = "Album",
+                    durationMs = 180_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = "yt_shared",
+                )
+            val syncedRemoteVariant =
+                syncedLocalVariant.copy(
+                    id = "piped:yt_shared",
+                    artworkUrl = "https://img/shared.jpg",
+                )
+            val remoteOnlyTrack =
+                Track(
+                    id = "piped:yt_remote",
+                    title = "Remote Only",
+                    artist = "Remote Artist",
+                    album = "Remote Album",
+                    durationMs = 210_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = "yt_remote",
+                )
+
+            localFavoritesFlow.value = listOf(localFileTrack, syncedLocalVariant)
+            coEvery { libraryCache.get() } returns
+                sampleCacheData.copy(likedSongs = listOf(syncedRemoteVariant, remoteOnlyTrack))
+
+            val viewModel = createViewModel(withLocalFavorites = true)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(3, state.likedSongs.size)
+            assertTrue(state.isTrackLiked(localFileTrack))
+            assertTrue(state.isTrackLiked(syncedLocalVariant))
+            assertTrue(state.isTrackLiked(syncedRemoteVariant))
+            assertTrue(state.isTrackLiked(remoteOnlyTrack))
+            assertEquals(LikeOrigin.LOCAL_ONLY, state.likeOriginOf(localFileTrack))
+            assertEquals(LikeOrigin.SYNCED, state.likeOriginOf(syncedLocalVariant))
+            assertEquals(LikeOrigin.SYNCED, state.likeOriginOf(syncedRemoteVariant))
+            assertEquals(LikeOrigin.REMOTE_ONLY, state.likeOriginOf(remoteOnlyTrack))
+        }
+
+    @Test
+    fun `toggleLike on local track persists locally and skips remote YouTube call`() =
+        runTest {
+            val localFileTrack =
+                Track(
+                    id = "local:/music/song.flac",
+                    title = "FLAC Song",
+                    artist = "Artist",
+                    album = "Album",
+                    durationMs = 190_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = null,
+                )
+
+            val viewModel = createViewModel(withLocalFavorites = true)
+            advanceUntilIdle()
+
+            viewModel.toggleLike(localFileTrack, true)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.isTrackLiked(localFileTrack))
+            assertEquals(LikeOrigin.LOCAL_ONLY, viewModel.uiState.value.likeOriginOf(localFileTrack))
+            coVerify { addFavoriteUseCase(localFileTrack) }
+            coVerify(exactly = 0) { toggleLikeTrackUseCase(any(), any()) }
+
+            viewModel.toggleLike(localFileTrack, false)
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isTrackLiked(localFileTrack))
+            coVerify { removeFavoriteUseCase(localFileTrack.id) }
+        }
+
+    @Test
+    fun `when logged out, local favorites remain visible while remote likes are cleared`() =
+        runTest {
+            val localTrack =
+                Track(
+                    id = "local:/music/fav.mp3",
+                    title = "Offline Fav",
+                    artist = "Artist",
+                    album = "Album",
+                    durationMs = 120_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = null,
+                )
+            localFavoritesFlow.value = listOf(localTrack)
+            coEvery { libraryCache.get() } returns sampleCacheData
+
+            val viewModel = createViewModel(withLocalFavorites = true)
+            advanceUntilIdle()
+            assertEquals(2, viewModel.uiState.value.likedSongs.size)
+
+            settingsFlow.value = Settings(sessionCookies = null)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(1, state.likedSongs.size)
+            assertTrue(state.isTrackLiked(localTrack))
+            assertFalse(state.isTrackLiked(sampleTrack))
+            assertEquals(LikeOrigin.LOCAL_ONLY, state.likeOriginOf(localTrack))
+        }
+
+    @Test
+    fun `syncLocalLikesToYouTube uploads only remote-capable local likes and skips local files`() =
+        runTest {
+            val localFileTrack =
+                Track(
+                    id = "local:/music/device_only.mp3",
+                    title = "Device Only",
+                    artist = "Artist",
+                    album = "Album",
+                    durationMs = 150_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = null,
+                )
+            val pendingYtTrack =
+                Track(
+                    id = "piped:yt_pending_1",
+                    title = "Pending YT Song",
+                    artist = "YT Artist",
+                    album = "YT Album",
+                    durationMs = 200_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = "yt_pending_1",
+                )
+            localFavoritesFlow.value = listOf(localFileTrack, pendingYtTrack)
+            coEvery { toggleLikeTrackUseCase("yt_pending_1", true) } returns Result.success(Unit)
+            coEvery { getLikedSongsUseCase() } returns Result.success(listOf(pendingYtTrack))
+
+            val viewModel = createViewModel(withLocalFavorites = true)
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.uiState.value.unsyncedLocalLikesCount)
+            assertTrue(viewModel.uiState.value.canSyncLocalLikes)
+
+            viewModel.syncLocalLikesToYouTube()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { toggleLikeTrackUseCase("yt_pending_1", true) }
+            assertEquals(0, viewModel.uiState.value.unsyncedLocalLikesCount)
+            assertEquals(LikeOrigin.SYNCED, viewModel.uiState.value.likeOriginOf(pendingYtTrack))
+            assertEquals(LikeOrigin.LOCAL_ONLY, viewModel.uiState.value.likeOriginOf(localFileTrack))
+        }
+
+    @Test
+    fun `autoSyncLocalLikesToYouTube triggers automatic sync when enabled`() =
+        runTest {
+            val pendingYtTrack =
+                Track(
+                    id = "piped:yt_auto_1",
+                    title = "Auto Sync Song",
+                    artist = "Artist",
+                    album = "Album",
+                    durationMs = 180_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = "yt_auto_1",
+                )
+            localFavoritesFlow.value = listOf(pendingYtTrack)
+            coEvery { toggleLikeTrackUseCase("yt_auto_1", true) } returns Result.success(Unit)
+            coEvery { getLikedSongsUseCase() } returns Result.success(listOf(pendingYtTrack))
+
+            val viewModel = createViewModel(withLocalFavorites = true)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { toggleLikeTrackUseCase("yt_auto_1", true) }
+            assertEquals(1, viewModel.uiState.value.unsyncedLocalLikesCount)
+
+            settingsFlow.value =
+                settingsFlow.value.copy(
+                    autoSyncLocalLikesToYouTube = true,
+                    syncLikesToYouTube = true,
+                )
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { toggleLikeTrackUseCase("yt_auto_1", true) }
+            assertEquals(0, viewModel.uiState.value.unsyncedLocalLikesCount)
+            assertEquals(LikeOrigin.SYNCED, viewModel.uiState.value.likeOriginOf(pendingYtTrack))
         }
 }

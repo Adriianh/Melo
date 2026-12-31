@@ -341,6 +341,8 @@ fun LazyItemScope.ReorderablePlaylistTrackItem(
     isQueued: Boolean = false,
     onRemoveFromQueue: (() -> Unit)? = null,
     isEnabled: Boolean = true,
+    isLiked: Boolean = swipeRightIcon == Icons.Default.HeartBroken,
+    onToggleLike: (() -> Unit)? = null,
 ) {
     ReorderableItem(
         state = reorderState,
@@ -386,6 +388,8 @@ fun LazyItemScope.ReorderablePlaylistTrackItem(
                         }
                     },
                     onMoreClick = onMoreClick,
+                    isLiked = isLiked,
+                    onToggleLike = onToggleLike,
                     dragHandle =
                         if (isSelectionMode) {
                             null

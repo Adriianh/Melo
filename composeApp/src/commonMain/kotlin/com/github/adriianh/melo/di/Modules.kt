@@ -157,6 +157,10 @@ val viewModelModule =
                 observeLibraryUpdatesUseCase = getOrNull<ObserveLibraryUpdatesUseCase>(),
                 updateSettingsUseCase = getOrNull(),
                 getSettingsUseCase = getOrNull(),
+                getFavoritesUseCase = getOrNull(),
+                addFavoriteUseCase = getOrNull(),
+                removeFavoriteUseCase = getOrNull(),
+                networkMonitor = getOrNull(),
             )
         }
         viewModel {
@@ -219,6 +223,9 @@ val viewModelModule =
                 networkMonitor = getOrNull(),
                 entityCache = getOrNull(),
                 getPlaylistTracksUseCase = getOrNull(),
+                getFavoritesUseCase = getOrNull(),
+                addFavoriteUseCase = getOrNull(),
+                removeFavoriteUseCase = getOrNull(),
             )
         }
         viewModel {
@@ -273,6 +280,7 @@ val viewModelModule =
                 deleteSyncedPlaylistUseCase = getOrNull(),
                 renamePlaylistUseCase = getOrNull(),
                 reorderPlaylistTracksUseCase = getOrNull(),
+                getFavoritesUseCase = getOrNull(),
             )
         }
         viewModel {

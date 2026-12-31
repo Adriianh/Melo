@@ -17,6 +17,7 @@ import com.github.adriianh.core.domain.model.search.SearchResult
 import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.player.PlaybackManager
 import com.github.adriianh.core.domain.repository.LibraryUpdateEvent
+import com.github.adriianh.core.domain.usecase.library.AddFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTrackToPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.AddTracksToPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.CreatePlaylistUseCase
@@ -24,6 +25,7 @@ import com.github.adriianh.core.domain.usecase.library.DeleteLocalPlaylistResult
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteSyncedPlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.GetAccountProfileUseCase
+import com.github.adriianh.core.domain.usecase.library.GetFavoritesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetLikedSongsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistIdsForTrackUseCase
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
@@ -33,6 +35,7 @@ import com.github.adriianh.core.domain.usecase.library.GetUserAlbumsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserArtistsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserPlaylistsUseCase
 import com.github.adriianh.core.domain.usecase.library.ObserveLibraryUpdatesUseCase
+import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.RenamePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.ToggleLikeTrackUseCase
 import com.github.adriianh.core.domain.usecase.offline.DeleteDownloadedTrackUseCase
@@ -136,6 +139,10 @@ data class LibraryUiState(
     val playlists: List<SearchResult.Playlist> = emptyList(),
     val customPlaylists: List<Playlist> = emptyList(),
     val likedSongs: List<Track> = emptyList(),
+    val likedTrackOrigins: Map<String, LikeOrigin> = emptyMap(),
+    val unsyncedLocalLikesCount: Int = 0,
+    val isSyncingLocalLikes: Boolean = false,
+    val canSyncLocalLikes: Boolean = false,
     val downloadedTracks: List<OfflineTrack> = emptyList(),
     val localTracks: List<Track> = emptyList(),
     val localLibraryPaths: List<String> = emptyList(),
@@ -152,8 +159,13 @@ data class LibraryUiState(
     val offlineRemotePlaylistIds: Set<String> = emptySet(),
     val offlineCustomPlaylistIds: Set<Long> = emptySet(),
     val pendingLocalOnlyDelete: Playlist? = null,
-)
+) {
+    fun likeOriginOf(track: Track): LikeOrigin? = likedTrackOrigins[canonicalLikeKey(track)]
 
+    fun isTrackLiked(track: Track): Boolean = likeOriginOf(track) != null
+}
+
+@Suppress("LargeClass", "LongParameterList", "TooManyFunctions")
 class LibraryViewModel(
     private val getSettingsUseCase: GetSettingsUseCase,
     private val updateSettingsUseCase: UpdateSettingsUseCase,
@@ -185,6 +197,9 @@ class LibraryViewModel(
     private val networkMonitor: NetworkMonitor? = null,
     private val entityCache: EntityCache? = null,
     private val getPlaylistTracksUseCase: GetPlaylistTracksUseCase? = null,
+    private val getFavoritesUseCase: GetFavoritesUseCase? = null,
+    private val addFavoriteUseCase: AddFavoriteUseCase? = null,
+    private val removeFavoriteUseCase: RemoveFavoriteUseCase? = null,
     private val ioDispatcher: CoroutineDispatcher = MeloDispatchers.IO,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -192,12 +207,37 @@ class LibraryViewModel(
 
     private var localHistory: List<HistoryEntry> = emptyList()
     private var remoteHistory: List<HistoryEntry> = emptyList()
+    private var localLikedSongs: List<Track> = emptyList()
+    private var remoteLikedSongs: List<Track> = emptyList()
+    private var hasAttemptedAutoSyncForSession: Boolean = false
     private val customPlaylistTracksMap = mutableMapOf<Long, List<Track>>()
     private val customPlaylistJobs = mutableMapOf<Long, Job>()
 
     private fun updateMergedHistory() {
         val merged = mergeHistoryEntries(localHistory, remoteHistory)
         _uiState.update { it.copy(history = merged) }
+    }
+
+    private fun updateMergedLikedSongs() {
+        val merged = mergeLikedTracks(localLikedSongs, remoteLikedSongs)
+        val unsyncedCount = findUnsyncedRemoteCapableLikes(merged).size
+        _uiState.update {
+            it.copy(
+                likedSongs = merged.tracks,
+                likedTrackOrigins = merged.origins,
+                unsyncedLocalLikesCount = unsyncedCount,
+            )
+        }
+    }
+
+    private fun updateCanSyncLocalLikes(
+        isLoggedIn: Boolean = _uiState.value.isLoggedIn,
+        isOffline: Boolean = _uiState.value.isOffline,
+        syncLikesEnabled: Boolean = getSettingsUseCase().value.syncLikesToYouTube,
+    ) {
+        _uiState.update {
+            it.copy(canSyncLocalLikes = isLoggedIn && !isOffline && syncLikesEnabled)
+        }
     }
 
     fun isEffectivelyOffline(): Boolean =
@@ -215,6 +255,7 @@ class LibraryViewModel(
             }.distinctUntilChanged()
                 .collectLatest { isOffline ->
                     _uiState.update { it.copy(isOffline = isOffline) }
+                    updateCanSyncLocalLikes(isOffline = isOffline)
                     updateOfflineAvailability()
                 }
         }
@@ -229,6 +270,15 @@ class LibraryViewModel(
             getRecentTracksUseCase(limit = 100).collectLatest { recent ->
                 localHistory = recent
                 updateMergedHistory()
+            }
+        }
+        getFavoritesUseCase?.let { observeFavorites ->
+            viewModelScope.launch(ioDispatcher) {
+                observeFavorites().collectLatest { favorites ->
+                    localLikedSongs = favorites
+                    updateMergedLikedSongs()
+                    updateOfflineAvailability()
+                }
             }
         }
         viewModelScope.launch(ioDispatcher) {
@@ -258,7 +308,19 @@ class LibraryViewModel(
                         localLibraryPaths = settings.localLibraryPaths,
                     )
                 }
+                updateCanSyncLocalLikes(syncLikesEnabled = settings.syncLikesToYouTube)
             }
+        }
+        viewModelScope.launch(ioDispatcher) {
+            getSettingsUseCase()
+                .map { it.autoSyncLocalLikesToYouTube }
+                .distinctUntilChanged()
+                .collectLatest { autoSyncEnabled ->
+                    if (autoSyncEnabled) {
+                        hasAttemptedAutoSyncForSession = false
+                        maybeAutoSyncLocalLikes()
+                    }
+                }
         }
         viewModelScope.launch(ioDispatcher) {
             val initialSettings = getSettingsUseCase.getSnapshot()
@@ -268,6 +330,10 @@ class LibraryViewModel(
 
             val initiallyLoggedIn = initialSession.first != null
             _uiState.update { it.copy(isLoggedIn = initiallyLoggedIn) }
+            updateCanSyncLocalLikes(
+                isLoggedIn = initiallyLoggedIn,
+                syncLikesEnabled = initialSettings.syncLikesToYouTube,
+            )
 
             getSettingsUseCase()
                 .map {
@@ -276,21 +342,24 @@ class LibraryViewModel(
                 .distinctUntilChanged()
                 .collectLatest { (cookies, _) ->
                     val loggedIn = cookies != null
+                    hasAttemptedAutoSyncForSession = false
                     _uiState.update { it.copy(isLoggedIn = loggedIn) }
+                    updateCanSyncLocalLikes(isLoggedIn = loggedIn)
                     if (loggedIn) {
                         refreshAll()
                     } else {
                         libraryCache.clear()
                         remoteHistory = emptyList()
+                        remoteLikedSongs = emptyList()
                         _uiState.update {
                             it.copy(
                                 profile = null,
                                 playlists = emptyList(),
-                                likedSongs = emptyList(),
                                 albums = emptyList(),
                                 artists = emptyList(),
                             )
                         }
+                        updateMergedLikedSongs()
                         updateMergedHistory()
                         updateOfflineAvailability()
                     }
@@ -299,15 +368,16 @@ class LibraryViewModel(
         viewModelScope.launch(ioDispatcher) {
             libraryCache.get()?.let { cached ->
                 remoteHistory = cached.remoteHistory
+                remoteLikedSongs = cached.likedSongs
                 _uiState.update { current ->
                     current.copy(
                         profile = cached.profile ?: current.profile,
                         playlists = cached.playlists,
-                        likedSongs = cached.likedSongs,
                         albums = cached.albums,
                         artists = cached.artists,
                     )
                 }
+                updateMergedLikedSongs()
                 updateMergedHistory()
                 updateOfflineAvailability()
             }
@@ -319,15 +389,10 @@ class LibraryViewModel(
                     when (event) {
                         is LibraryUpdateEvent.TrackLiked -> {
                             if (!event.isLiked) {
-                                _uiState.update { current ->
-                                    current.copy(
-                                        likedSongs =
-                                            current.likedSongs
-                                                .filterNot {
-                                                    it.id == event.videoId || it.sourceId == event.videoId
-                                                },
-                                    )
-                                }
+                                val targetKey = canonicalLikeKeyFromId(event.videoId)
+                                remoteLikedSongs =
+                                    remoteLikedSongs.filterNot { canonicalLikeKey(it) == targetKey }
+                                updateMergedLikedSongs()
                             }
                             refreshLikedSongs()
                         }
@@ -433,7 +498,7 @@ class LibraryViewModel(
             }
 
             LibraryTab.LIKED -> {
-                if (_uiState.value.isLoggedIn && !isEffectivelyOffline() && _uiState.value.likedSongs.isEmpty()) {
+                if (_uiState.value.isLoggedIn && !isEffectivelyOffline() && remoteLikedSongs.isEmpty()) {
                     refreshLikedSongs()
                 }
             }
@@ -477,8 +542,10 @@ class LibraryViewModel(
         viewModelScope.launch(ioDispatcher) {
             val result = getLikedSongsUseCase()
             if (result.isSuccess) {
-                _uiState.update { it.copy(likedSongs = result.getOrDefault(it.likedSongs)) }
+                remoteLikedSongs = result.getOrDefault(remoteLikedSongs)
+                updateMergedLikedSongs()
                 updateOfflineAvailability()
+                maybeAutoSyncLocalLikes()
             }
             saveCurrentCacheSnapshot()
         }
@@ -603,13 +670,13 @@ class LibraryViewModel(
             val historyResult = historyDeferred.await()
 
             remoteHistory = historyResult.getOrDefault(remoteHistory)
+            remoteLikedSongs = likedSongsResult.getOrDefault(remoteLikedSongs)
 
             _uiState.update { current ->
                 current.copy(
                     isLoading = false,
                     profile = profileResult.getOrNull() ?: current.profile,
                     playlists = playlistsResult.getOrDefault(current.playlists),
-                    likedSongs = likedSongsResult.getOrDefault(current.likedSongs),
                     artists = artistsResult.getOrDefault(current.artists),
                     albums = albumsResult.getOrDefault(current.albums),
                     error =
@@ -620,9 +687,13 @@ class LibraryViewModel(
                         },
                 )
             }
+            updateMergedLikedSongs()
             updateMergedHistory()
             updateOfflineAvailability()
             saveCurrentCacheSnapshot()
+            if (likedSongsResult.isSuccess) {
+                maybeAutoSyncLocalLikes()
+            }
         }
     }
 
@@ -658,20 +729,118 @@ class LibraryViewModel(
     }
 
     fun toggleLike(
-        trackId: String,
+        track: Track,
         isLiked: Boolean,
     ) {
         viewModelScope.launch(ioDispatcher) {
+            val targetKey = canonicalLikeKey(track)
+            if (isLiked) {
+                localLikedSongs = listOf(track) + localLikedSongs.filterNot { canonicalLikeKey(it) == targetKey }
+                updateMergedLikedSongs()
+                addFavoriteUseCase?.invoke(track)
+            } else {
+                localLikedSongs = localLikedSongs.filterNot { canonicalLikeKey(it) == targetKey }
+                remoteLikedSongs = remoteLikedSongs.filterNot { canonicalLikeKey(it) == targetKey }
+                updateMergedLikedSongs()
+                removeFavoriteUseCase?.invoke(track.id)
+                track.sourceId
+                    ?.takeIf { it.isNotBlank() && it != track.id }
+                    ?.let { removeFavoriteUseCase?.invoke(it) }
+            }
+
+            val remoteVideoId = extractRemoteVideoId(track)
+            if (remoteVideoId != null && canSyncLikesRemotely()) {
+                syncLikeChangeRemotely(remoteVideoId, isLiked)
+            }
+        }
+    }
+
+    fun toggleLike(
+        trackId: String,
+        isLiked: Boolean,
+    ) {
+        val targetKey = canonicalLikeKeyFromId(trackId)
+        val current = _uiState.value
+        val resolved =
+            current.likedSongs.firstOrNull { canonicalLikeKey(it) == targetKey }
+                ?: current.localTracks.firstOrNull { canonicalLikeKey(it) == targetKey }
+                ?: current.downloadedTracks.firstOrNull { canonicalLikeKey(it.track) == targetKey }?.track
+                ?: current.history.firstOrNull { canonicalLikeKey(it.track) == targetKey }?.track
+        if (resolved != null) {
+            toggleLike(resolved, isLiked)
+            return
+        }
+        viewModelScope.launch(ioDispatcher) {
             if (!isLiked) {
-                _uiState.update { current ->
-                    current.copy(likedSongs = current.likedSongs.filterNot { it.id == trackId })
-                }
+                localLikedSongs = localLikedSongs.filterNot { canonicalLikeKey(it) == targetKey }
+                remoteLikedSongs = remoteLikedSongs.filterNot { canonicalLikeKey(it) == targetKey }
+                updateMergedLikedSongs()
+                removeFavoriteUseCase?.invoke(trackId)
             }
-            toggleLikeTrackUseCase(trackId, isLiked)
-            val updatedLiked = getLikedSongsUseCase().getOrNull()
-            if (updatedLiked != null) {
-                _uiState.update { it.copy(likedSongs = updatedLiked) }
+            if (!isLocalLikeId(trackId) && canSyncLikesRemotely()) {
+                syncLikeChangeRemotely(trackId.removePrefix("piped:"), isLiked)
             }
+        }
+    }
+
+    private suspend fun canSyncLikesRemotely(): Boolean {
+        val isOnlineAndLoggedIn = _uiState.value.isLoggedIn && !isEffectivelyOffline()
+        return isOnlineAndLoggedIn && getSettingsUseCase.getSnapshot().syncLikesToYouTube
+    }
+
+    private suspend fun syncLikeChangeRemotely(
+        remoteVideoId: String,
+        isLiked: Boolean,
+    ) {
+        val syncResult = toggleLikeTrackUseCase(remoteVideoId, isLiked)
+        if (syncResult.isSuccess) {
+            val updatedRemote = getLikedSongsUseCase().getOrNull()
+            if (updatedRemote != null) {
+                remoteLikedSongs = updatedRemote
+                updateMergedLikedSongs()
+                saveCurrentCacheSnapshot()
+            }
+        }
+    }
+
+    fun syncLocalLikesToYouTube() {
+        if (_uiState.value.isSyncingLocalLikes || !_uiState.value.isLoggedIn || isEffectivelyOffline()) return
+        viewModelScope.launch(ioDispatcher) {
+            runSyncLocalLikesToYouTube()
+        }
+    }
+
+    private suspend fun maybeAutoSyncLocalLikes() {
+        val settings = getSettingsUseCase.getSnapshot()
+        val shouldAutoSync =
+            !hasAttemptedAutoSyncForSession &&
+                settings.autoSyncLocalLikesToYouTube &&
+                settings.syncLikesToYouTube
+        if (!shouldAutoSync || !_uiState.value.isLoggedIn || isEffectivelyOffline()) return
+        val pending = findUnsyncedRemoteCapableLikes(mergeLikedTracks(localLikedSongs, remoteLikedSongs))
+        if (pending.isEmpty()) return
+        hasAttemptedAutoSyncForSession = true
+        runSyncLocalLikesToYouTube()
+    }
+
+    private suspend fun runSyncLocalLikesToYouTube() {
+        if (_uiState.value.isSyncingLocalLikes || !canSyncLikesRemotely()) return
+        val pending = findUnsyncedRemoteCapableLikes(mergeLikedTracks(localLikedSongs, remoteLikedSongs))
+        if (pending.isEmpty()) return
+        _uiState.update { it.copy(isSyncingLocalLikes = true) }
+        try {
+            for (track in pending) {
+                val videoId = extractRemoteVideoId(track) ?: continue
+                runCatching { toggleLikeTrackUseCase(videoId, true) }
+            }
+            val updatedRemote = getLikedSongsUseCase().getOrNull()
+            if (updatedRemote != null) {
+                remoteLikedSongs = updatedRemote
+                updateMergedLikedSongs()
+                saveCurrentCacheSnapshot()
+            }
+        } finally {
+            _uiState.update { it.copy(isSyncingLocalLikes = false) }
         }
     }
 
@@ -780,7 +949,7 @@ class LibraryViewModel(
         libraryCache.save(
             LibraryCacheData(
                 playlists = current.playlists,
-                likedSongs = current.likedSongs,
+                likedSongs = remoteLikedSongs,
                 albums = current.albums,
                 artists = current.artists,
                 profile = current.profile,

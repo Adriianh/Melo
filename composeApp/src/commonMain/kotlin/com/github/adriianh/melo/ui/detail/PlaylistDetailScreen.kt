@@ -166,10 +166,8 @@ fun PlaylistDetailScreen(
     val interaction = rememberTrackInteraction(libraryViewModel, queueViewModel)
     val activeAccent = interaction.resolveActiveAccent(accentPalette.dominant)
     val accentColor = MaterialTheme.colorScheme.primary
-    val likedTrackIds =
-        remember(libraryState.likedSongs) {
-            libraryState.likedSongs.map { it.id }.toSet()
-        }
+    val isTrackLiked: (Track) -> Boolean = { track -> libraryState.isTrackLiked(track) }
+    val isLikedMusicPlaylist = playlistId == "LM" || playlistId == "VLLM"
     val queuedTrackIds = interaction.rememberQueuedTrackIds()
 
     val isCustomPlaylist =
@@ -827,13 +825,21 @@ fun PlaylistDetailScreen(
                                             onSwipeRight = {
                                                 interaction.showToggledLikeSnackbar(
                                                     song,
-                                                    song.id in likedTrackIds,
+                                                    isTrackLiked(song),
+                                                    activeAccent,
+                                                )
+                                            },
+                                            isLiked = isTrackLiked(song),
+                                            onToggleLike = {
+                                                interaction.showToggledLikeSnackbar(
+                                                    song,
+                                                    isTrackLiked(song),
                                                     activeAccent,
                                                 )
                                             },
                                             swipeRightIcon =
                                                 if (
-                                                    song.id in likedTrackIds
+                                                    isTrackLiked(song)
                                                 ) {
                                                     Icons.Default.HeartBroken
                                                 } else {
@@ -846,7 +852,20 @@ fun PlaylistDetailScreen(
                                         tracks = songs,
                                         currentTrackId = queueState.currentTrack?.id,
                                         isPlaying = isPlaying,
-                                        isLiked = { song -> song.id in likedTrackIds },
+                                        isLiked = isTrackLiked,
+                                        onToggleLike = { song ->
+                                            interaction.showToggledLikeSnackbar(
+                                                song,
+                                                isTrackLiked(song),
+                                                activeAccent,
+                                            )
+                                        },
+                                        likeOriginOf =
+                                            if (isLikedMusicPlaylist) {
+                                                { song -> libraryState.likeOriginOf(song) }
+                                            } else {
+                                                null
+                                            },
                                         isOffline = uiState.isOffline,
                                         isDownloaded = isTrackDownloaded,
                                         isDownloading = { song ->
@@ -893,10 +912,9 @@ fun PlaylistDetailScreen(
                                             )
                                         },
                                         onSwipeRight = { song ->
-                                            val isLiked = song.id in likedTrackIds
                                             interaction.showToggledLikeSnackbar(
                                                 song,
-                                                isLiked,
+                                                isTrackLiked(song),
                                                 activeAccent,
                                             )
                                         },

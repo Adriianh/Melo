@@ -15,6 +15,7 @@ import com.github.adriianh.core.domain.repository.OfflineRepository
 import com.github.adriianh.core.domain.usecase.library.DeleteLocalPlaylistResult
 import com.github.adriianh.core.domain.usecase.library.DeletePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.library.DeleteSyncedPlaylistUseCase
+import com.github.adriianh.core.domain.usecase.library.GetFavoritesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetPlaylistTracksUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserAlbumsUseCase
 import com.github.adriianh.core.domain.usecase.library.GetUserArtistsUseCase
@@ -28,6 +29,8 @@ import com.github.adriianh.core.domain.usecase.library.ToggleLikePlaylistUseCase
 import com.github.adriianh.core.domain.usecase.search.GetEntityDetailsUseCase
 import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.util.MeloDispatchers
+import com.github.adriianh.melo.ui.library.mergeLikedTracks
+import com.github.adriianh.melo.ui.sidebar.SIDEBAR_LIKED_MUSIC_ID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,14 +82,65 @@ class EntityDetailViewModel(
     private val deleteSyncedPlaylistUseCase: DeleteSyncedPlaylistUseCase? = null,
     private val renamePlaylistUseCase: RenamePlaylistUseCase? = null,
     private val reorderPlaylistTracksUseCase: ReorderPlaylistTracksUseCase? = null,
+    private val getFavoritesUseCase: GetFavoritesUseCase? = null,
     private val ioDispatcher: CoroutineDispatcher = MeloDispatchers.IO,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(EntityDetailUiState())
     val uiState: StateFlow<EntityDetailUiState> = _uiState.asStateFlow()
 
+    private var localFavorites: List<Track> = emptyList()
+    private var remoteLikedPlaylistSongs: List<Track> = emptyList()
+
     init {
         observeDownloads()
         observeNetworkAndSettings()
+        observeLocalFavorites()
+    }
+
+    private fun observeLocalFavorites() {
+        val observeFavorites = getFavoritesUseCase ?: return
+        viewModelScope.launch(ioDispatcher) {
+            observeFavorites().collectLatest { favorites ->
+                localFavorites = favorites
+                val currentPlaylist = _uiState.value.entity as? SearchResult.Playlist ?: return@collectLatest
+                if (isLikedMusicPlaylistId(currentPlaylist.id)) {
+                    val merged = mergeLikedTracks(localFavorites, remoteLikedPlaylistSongs).tracks
+                    _uiState.update { state ->
+                        val active = state.entity as? SearchResult.Playlist ?: return@update state
+                        state.copy(
+                            isLoading = false,
+                            entity =
+                                active.copy(
+                                    songs = merged,
+                                    trackCount = merged.size,
+                                    artworkUrl = active.artworkUrl ?: merged.firstOrNull()?.artworkUrl,
+                                ),
+                            error = null,
+                        )
+                    }
+                    val offlineTracks = offlineRepository.getOfflineTracks()
+                    updateDownloadState(offlineTracks, downloadManager.activeDownloads.value)
+                }
+            }
+        }
+    }
+
+    private fun isLikedMusicPlaylistId(id: String): Boolean = id == SIDEBAR_LIKED_MUSIC_ID || id == "VLLM"
+
+    private fun hasLocalLikesFallback(initial: SearchResult): Boolean =
+        initial is SearchResult.Playlist &&
+            isLikedMusicPlaylistId(initial.id) &&
+            localFavorites.isNotEmpty()
+
+    private fun mergeIfLikedPlaylist(entity: SearchResult): SearchResult {
+        if (entity !is SearchResult.Playlist || !isLikedMusicPlaylistId(entity.id)) return entity
+        remoteLikedPlaylistSongs = entity.songs.orEmpty()
+        val merged = mergeLikedTracks(localFavorites, remoteLikedPlaylistSongs).tracks
+        return entity.copy(
+            songs = merged,
+            trackCount = merged.size,
+            artworkUrl = entity.artworkUrl ?: merged.firstOrNull()?.artworkUrl,
+        )
     }
 
     private fun observeDownloads() {
@@ -522,7 +576,10 @@ class EntityDetailViewModel(
 
     private fun loadEntity(initial: SearchResult) {
         currentLoadJob?.cancel()
-        val cached = entityCache?.getSync(initial.entityId)
+        if (initial is SearchResult.Playlist && isLikedMusicPlaylistId(initial.id)) {
+            remoteLikedPlaylistSongs = emptyList()
+        }
+        val cached = entityCache?.getSync(initial.entityId)?.let(::mergeIfLikedPlaylist)
         if (cached != null) {
             _uiState.update {
                 it.copy(
@@ -532,10 +589,16 @@ class EntityDetailViewModel(
                 )
             }
         } else {
+            val initialWithLocalLikes =
+                if (hasLocalLikesFallback(initial)) {
+                    mergeIfLikedPlaylist(initial)
+                } else {
+                    initial
+                }
             _uiState.update {
                 it.copy(
-                    isLoading = true,
-                    entity = initial,
+                    isLoading = initialWithLocalLikes === initial,
+                    entity = initialWithLocalLikes,
                     error = null,
                     isSaved = false,
                     isDownloaded = false,
@@ -575,13 +638,17 @@ class EntityDetailViewModel(
                 }
 
                 if (isEffectivelyOffline()) {
-                    if (!loadedOffline && cached == null) {
+                    val hasLocalLikes = hasLocalLikesFallback(initial)
+                    if (!loadedOffline && cached == null && !hasLocalLikes) {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 error = "",
                             )
                         }
+                    } else if (hasLocalLikes) {
+                        val offlineTracks = offlineRepository.getOfflineTracks()
+                        updateDownloadState(offlineTracks, downloadManager.activeDownloads.value)
                     }
                     return@launch
                 }
@@ -608,12 +675,13 @@ class EntityDetailViewModel(
                     }
 
                     val fullDetails = getEntityDetailsUseCase(initial)
+                    val resolvedDetails = mergeIfLikedPlaylist(fullDetails)
                     val hasContent =
-                        when (fullDetails) {
-                            is SearchResult.Album -> !fullDetails.songs.isNullOrEmpty()
-                            is SearchResult.Playlist -> !fullDetails.songs.isNullOrEmpty()
+                        when (resolvedDetails) {
+                            is SearchResult.Album -> !resolvedDetails.songs.isNullOrEmpty()
+                            is SearchResult.Playlist -> !resolvedDetails.songs.isNullOrEmpty()
                             is SearchResult.Artist ->
-                                !fullDetails.topSongs.isNullOrEmpty() || fullDetails.sections.isNotEmpty()
+                                !resolvedDetails.topSongs.isNullOrEmpty() || resolvedDetails.sections.isNotEmpty()
 
                             else -> true
                         }
@@ -636,9 +704,9 @@ class EntityDetailViewModel(
 
                         val initialArtistId = (initial as? SearchResult.Artist)?.id.orEmpty()
                         val matchingOfflineArtistTracks =
-                            if (fullDetails is SearchResult.Artist) {
+                            if (resolvedDetails is SearchResult.Artist) {
                                 findMatchingOfflineArtistTracks(
-                                    artist = fullDetails,
+                                    artist = resolvedDetails,
                                     offlineTracks = offlineRepository.getOfflineTracks(),
                                     initialArtistId = initialArtistId,
                                 )
@@ -649,7 +717,7 @@ class EntityDetailViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                entity = fullDetails,
+                                entity = resolvedDetails,
                                 downloadedArtistTracks =
                                     matchingOfflineArtistTracks.ifEmpty { it.downloadedArtistTracks },
                                 error = null,
@@ -666,7 +734,7 @@ class EntityDetailViewModel(
                         }
                     }
                 } catch (e: Exception) {
-                    if (!loadedOffline && cached == null) {
+                    if (!loadedOffline && cached == null && !hasLocalLikesFallback(initial)) {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -679,7 +747,9 @@ class EntityDetailViewModel(
     }
 
     private suspend fun loadEntityOffline(initial: SearchResult): Boolean {
-        val resolved = resolveOfflineEntity(initial, entityCache, offlineRepository, libraryCache)
+        val resolved =
+            resolveOfflineEntity(initial, entityCache, offlineRepository, libraryCache)
+                ?.let(::mergeIfLikedPlaylist)
         if (resolved != null) {
             val matchingArtistTracks =
                 if (resolved is SearchResult.Artist) {
