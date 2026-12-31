@@ -8,7 +8,10 @@ import com.github.adriianh.core.domain.player.PlaybackState
 import com.github.adriianh.core.domain.player.QueueState
 import com.github.adriianh.core.domain.player.RepeatMode
 import com.github.adriianh.core.domain.provider.MusicProvider
+import com.github.adriianh.core.domain.usecase.library.AddFavoriteUseCase
+import com.github.adriianh.core.domain.usecase.library.GetFavoritesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetLikedSongsUseCase
+import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.ToggleLikeTrackUseCase
 import com.github.adriianh.core.domain.usecase.lyrics.GetTrackLyricsUseCase
 import com.github.adriianh.core.domain.usecase.lyrics.TranslateLyricsUseCase
@@ -39,7 +42,6 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerViewModelTest {
-
     private val testDispatcher = StandardTestDispatcher()
     private val playbackManager = mockk<PlaybackManager>(relaxed = true)
     private val playbackFlow = MutableStateFlow(PlaybackState())
@@ -65,136 +67,148 @@ class PlayerViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createVm() = PlayerViewModel(
-        playbackManager,
-        httpClient,
-        toggleLikeTrackUseCase,
-        recordPlayUseCase,
-        musicProvider,
-        getTrackLyricsUseCase,
-        translateLyricsUseCase
-    )
-
-    @Test
-    fun `playbackState delegates to manager`() = runTest {
-        val track = Track("t1", "Song", "Artist", "Album", 180_000, emptyList(), null, null)
-        playbackFlow.value = PlaybackState(currentTrack = track, isPlaying = true)
-
-        val vm = createVm()
-
-        assertEquals(track, vm.playbackState.value.currentTrack)
-        assertTrue(vm.playbackState.value.isPlaying)
-    }
-
-    @Test
-    fun `stableUiState and progressState map playback correctly`() = runTest {
-        val track =
-            Track("t1", "Song Title", "Artist Name", "Album", 240_000, emptyList(), null, null)
-        playbackFlow.value = PlaybackState(
-            currentTrack = track,
-            isPlaying = true,
-            progressMs = 60_000,
-            durationMs = 240_000
+    private fun createVm() =
+        PlayerViewModel(
+            playbackManager,
+            httpClient,
+            toggleLikeTrackUseCase,
+            recordPlayUseCase,
+            musicProvider,
+            getTrackLyricsUseCase,
+            translateLyricsUseCase,
         )
 
-        val vm = createVm()
-        backgroundScope.launch { vm.stableUiState.collect {} }
-        backgroundScope.launch { vm.progressState.collect {} }
-        advanceUntilIdle()
+    @Test
+    fun `playbackState delegates to manager`() =
+        runTest {
+            val track = Track("t1", "Song", "Artist", "Album", 180_000, emptyList(), null, null)
+            playbackFlow.value = PlaybackState(currentTrack = track, isPlaying = true)
 
-        val ui = vm.stableUiState.value
-        val progress = vm.progressState.value
-        assertEquals("Song Title", ui.title)
-        assertEquals("Artist Name", ui.artist)
-        assertTrue(ui.isPlaying)
-        assertTrue(progress.elapsedLabel.contains(":"))
-        assertTrue(progress.remainingLabel.contains(":"))
-    }
+            val vm = createVm()
+
+            assertEquals(track, vm.playbackState.value.currentTrack)
+            assertTrue(vm.playbackState.value.isPlaying)
+        }
 
     @Test
-    fun `progressState computes progress fraction`() = runTest {
-        playbackFlow.value = PlaybackState(
-            currentTrack = Track("t1", "S", "A", "B", 200_000, emptyList(), null, null),
-            progressMs = 100_000,
-            durationMs = 200_000
-        )
+    fun `stableUiState and progressState map playback correctly`() =
+        runTest {
+            val track =
+                Track("t1", "Song Title", "Artist Name", "Album", 240_000, emptyList(), null, null)
+            playbackFlow.value =
+                PlaybackState(
+                    currentTrack = track,
+                    isPlaying = true,
+                    progressMs = 60_000,
+                    durationMs = 240_000,
+                )
 
-        val vm = createVm()
-        backgroundScope.launch { vm.progressState.collect {} }
-        advanceUntilIdle()
+            val vm = createVm()
+            backgroundScope.launch { vm.stableUiState.collect {} }
+            backgroundScope.launch { vm.progressState.collect {} }
+            advanceUntilIdle()
 
-        assertEquals(0.5f, vm.progressState.value.progressFraction, 0.01f)
-    }
-
-    @Test
-    fun `activeLyricIndex updates independently of stableUiState`() = runTest {
-        val track = Track("t1", "Song", "Artist", "Album", 180_000, emptyList(), null, null)
-        coEvery { getTrackLyricsUseCase("Artist", "Song") } returns
-            TrackLyrics(
-                syncedLyrics =
-                    listOf(
-                        SyncedLine(timeMs = 0L, text = "Line 1"),
-                        SyncedLine(timeMs = 10_000L, text = "Line 2"),
-                    ),
-                hasSync = true,
-            )
-        playbackFlow.value = PlaybackState(currentTrack = track, isPlaying = true, progressMs = 1_000L)
-
-        val vm = createVm()
-        val stableEmissions = mutableListOf<com.github.adriianh.melo.util.PlayerUiState>()
-        backgroundScope.launch { vm.stableUiState.collect { stableEmissions.add(it) } }
-        backgroundScope.launch { vm.activeLyricIndex.collect {} }
-        advanceUntilIdle()
-
-        assertEquals(0, vm.activeLyricIndex.value)
-        val stableCountBeforeProgress = stableEmissions.size
-
-        playbackFlow.value = playbackFlow.value.copy(progressMs = 12_000L)
-        advanceUntilIdle()
-
-        assertEquals(1, vm.activeLyricIndex.value)
-        assertEquals(stableCountBeforeProgress, stableEmissions.size)
-    }
+            val ui = vm.stableUiState.value
+            val progress = vm.progressState.value
+            assertEquals("Song Title", ui.title)
+            assertEquals("Artist Name", ui.artist)
+            assertTrue(ui.isPlaying)
+            assertTrue(progress.elapsedLabel.contains(":"))
+            assertTrue(progress.remainingLabel.contains(":"))
+        }
 
     @Test
-    fun `stableUiState has empty when no track`() = runTest {
-        val vm = createVm()
-        backgroundScope.launch { vm.stableUiState.collect {} }
-        advanceUntilIdle()
+    fun `progressState computes progress fraction`() =
+        runTest {
+            playbackFlow.value =
+                PlaybackState(
+                    currentTrack = Track("t1", "S", "A", "B", 200_000, emptyList(), null, null),
+                    progressMs = 100_000,
+                    durationMs = 200_000,
+                )
 
-        assertFalse(vm.stableUiState.value.hasTrack)
-        assertEquals("", vm.stableUiState.value.title)
-    }
+            val vm = createVm()
+            backgroundScope.launch { vm.progressState.collect {} }
+            advanceUntilIdle()
 
-    @Test
-    fun `stableUiState uses fallback accent when no artwork`() = runTest {
-        playbackFlow.value = PlaybackState(
-            currentTrack = Track("t1", "S", "A", "B", 200_000, emptyList(), null, null)
-        )
-
-        val vm = createVm()
-        backgroundScope.launch { vm.stableUiState.collect {} }
-        advanceUntilIdle()
-
-        assertEquals(AccentColorExtractor.fallback.dominant, vm.stableUiState.value.accentColor)
-    }
+            assertEquals(0.5f, vm.progressState.value.progressFraction, 0.01f)
+        }
 
     @Test
-    fun `stableUiState reflects queue shuffle and repeat`() = runTest {
-        queueFlow.value = QueueState(
-            tracks = listOf(mockk(relaxed = true)),
-            currentIndex = 0,
-            shuffleEnabled = true,
-            repeatMode = RepeatMode.ALL
-        )
+    fun `activeLyricIndex updates independently of stableUiState`() =
+        runTest {
+            val track = Track("t1", "Song", "Artist", "Album", 180_000, emptyList(), null, null)
+            coEvery { getTrackLyricsUseCase("Artist", "Song") } returns
+                TrackLyrics(
+                    syncedLyrics =
+                        listOf(
+                            SyncedLine(timeMs = 0L, text = "Line 1"),
+                            SyncedLine(timeMs = 10_000L, text = "Line 2"),
+                        ),
+                    hasSync = true,
+                )
+            playbackFlow.value = PlaybackState(currentTrack = track, isPlaying = true, progressMs = 1_000L)
 
-        val vm = createVm()
-        backgroundScope.launch { vm.stableUiState.collect {} }
-        advanceUntilIdle()
+            val vm = createVm()
+            val stableEmissions = mutableListOf<com.github.adriianh.melo.util.PlayerUiState>()
+            backgroundScope.launch { vm.stableUiState.collect { stableEmissions.add(it) } }
+            backgroundScope.launch { vm.activeLyricIndex.collect {} }
+            advanceUntilIdle()
 
-        assertTrue(vm.stableUiState.value.shuffleEnabled)
-        assertEquals(RepeatMode.ALL, vm.stableUiState.value.repeatMode)
-    }
+            assertEquals(0, vm.activeLyricIndex.value)
+            val stableCountBeforeProgress = stableEmissions.size
+
+            playbackFlow.value = playbackFlow.value.copy(progressMs = 12_000L)
+            advanceUntilIdle()
+
+            assertEquals(1, vm.activeLyricIndex.value)
+            assertEquals(stableCountBeforeProgress, stableEmissions.size)
+        }
+
+    @Test
+    fun `stableUiState has empty when no track`() =
+        runTest {
+            val vm = createVm()
+            backgroundScope.launch { vm.stableUiState.collect {} }
+            advanceUntilIdle()
+
+            assertFalse(vm.stableUiState.value.hasTrack)
+            assertEquals("", vm.stableUiState.value.title)
+        }
+
+    @Test
+    fun `stableUiState uses fallback accent when no artwork`() =
+        runTest {
+            playbackFlow.value =
+                PlaybackState(
+                    currentTrack = Track("t1", "S", "A", "B", 200_000, emptyList(), null, null),
+                )
+
+            val vm = createVm()
+            backgroundScope.launch { vm.stableUiState.collect {} }
+            advanceUntilIdle()
+
+            assertEquals(AccentColorExtractor.fallback.dominant, vm.stableUiState.value.accentColor)
+        }
+
+    @Test
+    fun `stableUiState reflects queue shuffle and repeat`() =
+        runTest {
+            queueFlow.value =
+                QueueState(
+                    tracks = listOf(mockk(relaxed = true)),
+                    currentIndex = 0,
+                    shuffleEnabled = true,
+                    repeatMode = RepeatMode.ALL,
+                )
+
+            val vm = createVm()
+            backgroundScope.launch { vm.stableUiState.collect {} }
+            advanceUntilIdle()
+
+            assertTrue(vm.stableUiState.value.shuffleEnabled)
+            assertEquals(RepeatMode.ALL, vm.stableUiState.value.repeatMode)
+        }
 
     @Test
     fun `togglePlayPause calls manager`() {
@@ -245,46 +259,49 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `isFavorite reflects liked songs from use case`() = runTest {
-        val track = Track("piped:v1", "Song", "Artist", "Album", 180_000, emptyList(), null, "v1")
-        playbackFlow.value = PlaybackState(currentTrack = track, isPlaying = true)
+    fun `isFavorite reflects liked songs from use case`() =
+        runTest {
+            val track = Track("piped:v1", "Song", "Artist", "Album", 180_000, emptyList(), null, "v1")
+            playbackFlow.value = PlaybackState(currentTrack = track, isPlaying = true)
 
-        val getLikedSongsUseCase = mockk<GetLikedSongsUseCase>()
-        coEvery { getLikedSongsUseCase() } returns Result.success(listOf(track))
+            val getLikedSongsUseCase = mockk<GetLikedSongsUseCase>()
+            coEvery { getLikedSongsUseCase() } returns Result.success(listOf(track))
 
-        val vm = PlayerViewModel(
-            playbackManager,
-            httpClient,
-            toggleLikeTrackUseCase,
-            recordPlayUseCase,
-            musicProvider,
-            getTrackLyricsUseCase,
-            translateLyricsUseCase,
-            getLikedSongsUseCase = getLikedSongsUseCase
-        )
-        backgroundScope.launch { vm.stableUiState.collect {} }
-        advanceUntilIdle()
+            val vm =
+                PlayerViewModel(
+                    playbackManager,
+                    httpClient,
+                    toggleLikeTrackUseCase,
+                    recordPlayUseCase,
+                    musicProvider,
+                    getTrackLyricsUseCase,
+                    translateLyricsUseCase,
+                    getLikedSongsUseCase = getLikedSongsUseCase,
+                )
+            backgroundScope.launch { vm.stableUiState.collect {} }
+            advanceUntilIdle()
 
-        assertTrue(vm.stableUiState.value.isFavorite)
-    }
+            assertTrue(vm.stableUiState.value.isFavorite)
+        }
 
     @Test
-    fun `toggleFavorite toggles state and invokes use case`() = runTest {
-        val track = Track("piped:v1", "Song", "Artist", "Album", 180_000, emptyList(), null, "v1")
-        playbackFlow.value = PlaybackState(currentTrack = track, isPlaying = true)
-        coEvery { toggleLikeTrackUseCase("v1", true) } returns Result.success(Unit)
+    fun `toggleFavorite toggles state and invokes use case`() =
+        runTest {
+            val track = Track("piped:v1", "Song", "Artist", "Album", 180_000, emptyList(), null, "v1")
+            playbackFlow.value = PlaybackState(currentTrack = track, isPlaying = true)
+            coEvery { toggleLikeTrackUseCase("v1", true) } returns Result.success(Unit)
 
-        val vm = createVm()
-        backgroundScope.launch { vm.stableUiState.collect {} }
-        advanceUntilIdle()
-        assertFalse(vm.stableUiState.value.isFavorite)
+            val vm = createVm()
+            backgroundScope.launch { vm.stableUiState.collect {} }
+            advanceUntilIdle()
+            assertFalse(vm.stableUiState.value.isFavorite)
 
-        vm.toggleFavorite()
-        advanceUntilIdle()
+            vm.toggleFavorite()
+            advanceUntilIdle()
 
-        assertTrue(vm.stableUiState.value.isFavorite)
-        coVerify { toggleLikeTrackUseCase("v1", true) }
-    }
+            assertTrue(vm.stableUiState.value.isFavorite)
+            coVerify { toggleLikeTrackUseCase("v1", true) }
+        }
 
     @Test
     fun `playing a track loads artist details directly without calling searchArtists`() =
@@ -316,5 +333,59 @@ class PlayerViewModelTest {
             assertEquals(expectedArtist, vm.artistDetails.value)
             coVerify(exactly = 1) { musicProvider.getArtistDetails("Harry Styles") }
             coVerify(exactly = 0) { musicProvider.searchArtists(any()) }
+        }
+
+    @Test
+    fun `isFavorite reflects local favorites and toggleFavorite persists local track without remote call`() =
+        runTest {
+            val localTrack =
+                Track(
+                    id = "local:/music/local_track.mp3",
+                    title = "Local Song",
+                    artist = "Local Artist",
+                    album = "Local Album",
+                    durationMs = 180_000L,
+                    genres = emptyList(),
+                    artworkUrl = null,
+                    sourceId = null,
+                )
+            val favoritesFlow = MutableStateFlow(listOf(localTrack))
+            val getFavoritesUseCase = mockk<GetFavoritesUseCase>()
+            val addFavoriteUseCase = mockk<AddFavoriteUseCase>(relaxed = true)
+            val removeFavoriteUseCase = mockk<RemoveFavoriteUseCase>(relaxed = true)
+            every { getFavoritesUseCase() } returns favoritesFlow
+            playbackFlow.value = PlaybackState(currentTrack = localTrack, isPlaying = true)
+
+            val vm =
+                PlayerViewModel(
+                    manager = playbackManager,
+                    httpClient = httpClient,
+                    toggleLikeTrackUseCase = toggleLikeTrackUseCase,
+                    recordPlayUseCase = recordPlayUseCase,
+                    musicProvider = musicProvider,
+                    getTrackLyricsUseCase = getTrackLyricsUseCase,
+                    translateLyricsUseCase = translateLyricsUseCase,
+                    getFavoritesUseCase = getFavoritesUseCase,
+                    addFavoriteUseCase = addFavoriteUseCase,
+                    removeFavoriteUseCase = removeFavoriteUseCase,
+                )
+            backgroundScope.launch { vm.stableUiState.collect {} }
+            advanceUntilIdle()
+
+            assertTrue(vm.stableUiState.value.isFavorite)
+
+            vm.toggleFavorite()
+            advanceUntilIdle()
+
+            assertFalse(vm.stableUiState.value.isFavorite)
+            coVerify { removeFavoriteUseCase(localTrack.id) }
+            coVerify(exactly = 0) { toggleLikeTrackUseCase(any(), any()) }
+
+            vm.toggleFavorite()
+            advanceUntilIdle()
+
+            assertTrue(vm.stableUiState.value.isFavorite)
+            coVerify { addFavoriteUseCase(localTrack) }
+            coVerify(exactly = 0) { toggleLikeTrackUseCase(any(), any()) }
         }
 }
