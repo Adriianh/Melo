@@ -36,6 +36,7 @@ import com.github.adriianh.melo.ui.components.controls.MeloSwipeableItem
 import com.github.adriianh.melo.ui.components.controls.rememberSwipeRevealGroup
 import com.github.adriianh.melo.ui.components.track.TrackInteractionState
 import com.github.adriianh.melo.ui.components.track.TrackRow
+import com.github.adriianh.melo.ui.library.canonicalLikeKey
 import com.github.adriianh.melo.ui.player.QueueViewModel
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
@@ -43,6 +44,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun HomeSearchResultsView(
+    modifier: Modifier = Modifier,
     activeAccent: Color,
     isSearching: Boolean,
     likedSongs: List<Track>,
@@ -51,7 +53,6 @@ fun HomeSearchResultsView(
     onMoreClick: (Track) -> Unit,
     interaction: TrackInteractionState,
     paddingValues: PaddingValues = PaddingValues(0.dp),
-    modifier: Modifier = Modifier,
     isLoadingMore: Boolean = false,
     hasMore: Boolean = false,
     onLoadMore: () -> Unit = {},
@@ -92,6 +93,10 @@ fun HomeSearchResultsView(
 
         val revealGroup = rememberSwipeRevealGroup()
         val queuedTrackIds = interaction.rememberQueuedTrackIds()
+        val likedKeys =
+            remember(likedSongs) {
+                likedSongs.map(::canonicalLikeKey).toSet()
+            }
         CompositionLocalProvider(LocalSwipeRevealGroup provides revealGroup) {
             LazyColumn(
                 state = listState,
@@ -115,7 +120,7 @@ fun HomeSearchResultsView(
                     )
                 }
                 items(results, key = { it.id }) { track ->
-                    val isLiked = likedSongs.any { it.id == track.id }
+                    val isLiked = canonicalLikeKey(track) in likedKeys
                     val isSelected = track.id in selectedTrackIds
                     MeloSwipeableItem(
                         onSwipeRight = {
@@ -144,6 +149,10 @@ fun HomeSearchResultsView(
                             isSelected = isSelected,
                             onSelectionToggle = { onToggleSelectTrack?.invoke(track) },
                             onLongClick = onTrackLongClick?.let { onLong -> { onLong(track) } },
+                            isLiked = isLiked,
+                            onToggleLike = {
+                                interaction.showToggledLikeSnackbar(track, isLiked, activeAccent)
+                            },
                         )
                     }
                 }

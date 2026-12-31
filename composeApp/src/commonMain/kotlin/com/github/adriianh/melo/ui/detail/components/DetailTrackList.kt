@@ -14,7 +14,9 @@ import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeActions
 import com.github.adriianh.melo.ui.components.controls.MeloSwipeableItem
 import com.github.adriianh.melo.ui.components.track.TrackRow
+import com.github.adriianh.melo.ui.library.LikeOrigin
 
+@Suppress("LongMethod", "LongParameterList")
 fun LazyListScope.detailTrackItems(
     tracks: List<Track>,
     currentTrackId: String?,
@@ -37,6 +39,8 @@ fun LazyListScope.detailTrackItems(
     selectedTrackIds: Set<String> = emptySet(),
     onTrackLongClick: ((Track) -> Unit)? = null,
     onToggleSelectTrack: ((Track) -> Unit)? = null,
+    onToggleLike: ((Track) -> Unit)? = null,
+    likeOriginOf: ((Track) -> LikeOrigin?)? = null,
 ) {
     itemsIndexed(
         items = tracks,
@@ -92,6 +96,9 @@ fun LazyListScope.detailTrackItems(
                         onLongClick = onTrackLongClick?.let { onLong -> { onLong(song) } },
                         onClick = { if (!downloading) onTrackClick(index, song) },
                         onMoreClick = if (isSelectionMode) null else ({ onMoreClick(song) }),
+                        isLiked = liked,
+                        onToggleLike = onToggleLike?.let { toggle -> { toggle(song) } },
+                        likeOrigin = likeOriginOf?.invoke(song),
                     )
                 }
             }

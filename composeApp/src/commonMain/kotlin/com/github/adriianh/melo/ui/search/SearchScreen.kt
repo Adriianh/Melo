@@ -88,10 +88,7 @@ fun SearchScreen(
 
     val interaction = rememberTrackInteraction(libraryViewModel, queueViewModel)
     val activeAccent = interaction.resolveActiveAccent(accentPalette.dominant)
-    val likedTrackIds =
-        remember(libraryState.likedSongs) {
-            libraryState.likedSongs.map { it.id }.toSet()
-        }
+    val isTrackLiked: (Track) -> Boolean = { track -> libraryState.isTrackLiked(track) }
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -248,10 +245,9 @@ fun SearchScreen(
                                     queueViewModel = queueViewModel,
                                     onMoreClick = { interaction.openContextMenu(it) },
                                     onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
-                                    isLiked = { track -> track.id in likedTrackIds },
+                                    isLiked = isTrackLiked,
                                     onSwipeRight = { track ->
-                                        val trackIsLiked = track.id in likedTrackIds
-                                        interaction.showToggledLikeSnackbar(track, trackIsLiked, activeAccent)
+                                        interaction.showToggledLikeSnackbar(track, isTrackLiked(track), activeAccent)
                                     },
                                     isSelectionMode = isSelectionMode,
                                     selectedTrackIds = selectedTrackIds,
@@ -270,10 +266,9 @@ fun SearchScreen(
                                     queueViewModel = queueViewModel,
                                     onMoreClick = { interaction.openContextMenu(it) },
                                     onSwipeLeft = { interaction.showAddedToQueueSnackbar(it, activeAccent) },
-                                    isLiked = { track -> track.id in likedTrackIds },
+                                    isLiked = isTrackLiked,
                                     onSwipeRight = { track ->
-                                        val trackIsLiked = track.id in likedTrackIds
-                                        interaction.showToggledLikeSnackbar(track, trackIsLiked, activeAccent)
+                                        interaction.showToggledLikeSnackbar(track, isTrackLiked(track), activeAccent)
                                     },
                                     isSelectionMode = isSelectionMode,
                                     selectedTrackIds = selectedTrackIds,

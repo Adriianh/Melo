@@ -1,4 +1,4 @@
-@file:Suppress("ktlint:standard:function-naming")
+@file:Suppress("LongParameterList", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.ui.library.components
 
@@ -36,6 +36,7 @@ fun HistoryTabContent(
     onSwipeLeft: (Track) -> Unit,
     onSwipeRight: (Track) -> Unit,
     modifier: Modifier = Modifier,
+    onToggleLike: ((Track) -> Unit)? = null,
     isQueued: (Track) -> Boolean = { false },
     onRemoveFromQueue: ((Track) -> Unit)? = null,
     isSelectionMode: Boolean = false,
@@ -88,6 +89,7 @@ fun HistoryTabContent(
                     onMoreClick = onMoreClick,
                     onSwipeLeft = onSwipeLeft,
                     onSwipeRight = onSwipeRight,
+                    onToggleLike = onToggleLike,
                     isQueued = isQueued(track),
                     onRemoveFromQueue = onRemoveFromQueue,
                     onToggleSelectTrack = onToggleSelectTrack,
@@ -112,6 +114,7 @@ private fun historyItemRow(
     onMoreClick: (Track) -> Unit,
     onSwipeLeft: (Track) -> Unit,
     onSwipeRight: (Track) -> Unit,
+    onToggleLike: ((Track) -> Unit)?,
     isQueued: Boolean,
     onRemoveFromQueue: ((Track) -> Unit)?,
     onToggleSelectTrack: ((Track) -> Unit)?,
@@ -170,6 +173,8 @@ private fun historyItemRow(
             isSelected = isSelected,
             onSelectionToggle = { onToggleSelectTrack?.invoke(track) },
             onLongClick = onTrackLongClick?.let { onLong -> { onLong(track) } },
+            isLiked = isLiked,
+            onToggleLike = onToggleLike?.let { toggle -> { toggle(track) } },
         )
     }
 }

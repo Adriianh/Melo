@@ -1,4 +1,4 @@
-@file:Suppress("FunctionNaming", "LongMethod", "ktlint:standard:function-naming")
+@file:Suppress("FunctionNaming", "LongMethod", "LongParameterList", "ktlint:standard:function-naming")
 
 package com.github.adriianh.melo.ui.components.track
 
@@ -22,8 +22,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,21 +55,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.resources.Res
-import com.github.adriianh.melo.resources.a11y_downloaded
+import com.github.adriianh.melo.resources.a11y_favorite
 import com.github.adriianh.melo.resources.a11y_more_options
 import com.github.adriianh.melo.resources.a11y_not_selected
 import com.github.adriianh.melo.resources.a11y_now_playing
 import com.github.adriianh.melo.resources.a11y_selected
+import com.github.adriianh.melo.resources.library_liked_origin_local
+import com.github.adriianh.melo.resources.library_liked_origin_remote
+import com.github.adriianh.melo.resources.library_liked_origin_synced
 import com.github.adriianh.melo.shortcuts.LocalFocusedTrackController
 import com.github.adriianh.melo.ui.components.controls.AnimatedEqualizerBars
 import com.github.adriianh.melo.ui.components.drag.LocalTrackDragController
 import com.github.adriianh.melo.ui.components.drag.desktopTrackDragSource
 import com.github.adriianh.melo.ui.components.meloFocusRing
+import com.github.adriianh.melo.ui.library.LikeOrigin
 import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.PlatformType
-import com.github.adriianh.melo.util.formatDuration
 import com.github.adriianh.melo.util.getPlatform
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,7 +87,7 @@ fun TrackRow(
     isEnabled: Boolean = true,
     trackNumber: Int? = null,
     showGlassBackground: Boolean = false,
-    isDownloaded: Boolean = false,
+    @Suppress("UnusedParameter") isDownloaded: Boolean = false,
     isDownloading: Boolean = false,
     downloadProgress: Float = 0f,
     subtitleOverride: String? = null,
@@ -92,11 +98,15 @@ fun TrackRow(
     isSelected: Boolean = false,
     onSelectionToggle: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    isLiked: Boolean = false,
+    onToggleLike: (() -> Unit)? = null,
+    likeOrigin: LikeOrigin? = null,
 ) {
     var rowBounds by remember { mutableStateOf<Rect?>(null) }
     var moreButtonBounds by remember { mutableStateOf<Rect?>(null) }
     var isRowFocused by remember { mutableStateOf(false) }
     var isMoreButtonFocused by remember { mutableStateOf(false) }
+    var isLikeButtonFocused by remember { mutableStateOf(false) }
     val focusedTrackController = LocalFocusedTrackController.current
     DisposableEffect(track.id) {
         onDispose { focusedTrackController.clearIfMatches(track.id) }
@@ -298,13 +308,21 @@ fun TrackRow(
                     track.album.isNotBlank() && track.album != track.title -> "${track.artist} • ${track.album}"
                     else -> track.artist
                 }
-            Text(
-                text = subtitle,
-                style = MeloType.labelSmall,
-                color = MeloColors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (likeOrigin != null) {
+                    LikeOriginIcon(origin = likeOrigin)
+                }
+                Text(
+                    text = subtitle,
+                    style = MeloType.labelSmall,
+                    color = MeloColors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         if (isDownloading) {
@@ -325,57 +343,94 @@ fun TrackRow(
                     fontWeight = FontWeight.Bold,
                 )
             }
-        } else if (isDownloaded) {
-            Icon(
-                Icons.Default.DownloadDone,
-                contentDescription = stringResource(Res.string.a11y_downloaded),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
         }
 
-        val durationText = formatDuration(track.durationMs)
-        if (durationText.isNotEmpty()) {
-            Text(
-                text = durationText,
-                style = MeloType.labelSmall,
-                color = MeloColors.textMuted,
-            )
-        }
+        val isRowActive = isRowHovered || isRowFocused || isMoreButtonFocused || isLikeButtonFocused
+        val showLikeSlot = onToggleLike != null && !isSelectionMode
 
-        if (hasContextMenu) {
-            val isRowActive = isRowHovered || isRowFocused || isMoreButtonFocused
-            val showMoreButton = !isDesktop || isRowActive
-            IconButton(
-                onClick = {
-                    val anchor = moreButtonBounds?.let { SongMenuAnchor.Bounds(it) }
-                    if (onOpenContextMenu != null) {
-                        onOpenContextMenu(anchor)
-                    } else {
-                        SongMenuAnchorRegistry.capture(anchor)
-                        onMoreClick?.invoke()
-                    }
-                },
-                enabled = showMoreButton,
-                modifier =
-                    Modifier
-                        .size(32.dp)
-                        .alpha(if (showMoreButton) 1f else 0f)
-                        .meloFocusRing(CircleShape)
-                        .onFocusChanged { isMoreButtonFocused = it.isFocused }
-                        .onGloballyPositioned { moreButtonBounds = it.boundsInWindow() },
+        if (hasContextMenu || showLikeSlot || dragHandle != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = stringResource(Res.string.a11y_more_options),
-                    tint = MeloColors.textMuted,
-                    modifier = Modifier.size(18.dp),
-                )
+                if (hasContextMenu) {
+                    val showMoreButton = !isDesktop || isRowActive
+                    IconButton(
+                        onClick = {
+                            val anchor = moreButtonBounds?.let { SongMenuAnchor.Bounds(it) }
+                            if (onOpenContextMenu != null) {
+                                onOpenContextMenu(anchor)
+                            } else {
+                                SongMenuAnchorRegistry.capture(anchor)
+                                onMoreClick?.invoke()
+                            }
+                        },
+                        enabled = showMoreButton,
+                        modifier =
+                            Modifier
+                                .size(32.dp)
+                                .alpha(if (showMoreButton) 1f else 0f)
+                                .meloFocusRing(CircleShape)
+                                .onFocusChanged { isMoreButtonFocused = it.isFocused }
+                                .onGloballyPositioned { moreButtonBounds = it.boundsInWindow() },
+                    ) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = stringResource(Res.string.a11y_more_options),
+                            tint = MeloColors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                if (showLikeSlot) {
+                    val showLikeButton = isLiked || !isDesktop || isRowActive
+                    IconButton(
+                        onClick = onToggleLike,
+                        enabled = showLikeButton,
+                        modifier =
+                            Modifier
+                                .size(32.dp)
+                                .alpha(if (showLikeButton) 1f else 0f)
+                                .meloFocusRing(CircleShape)
+                                .onFocusChanged { isLikeButtonFocused = it.isFocused },
+                    ) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = stringResource(Res.string.a11y_favorite),
+                            tint = if (isLiked) MaterialTheme.colorScheme.primary else MeloColors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                if (dragHandle != null) {
+                    dragHandle()
+                }
             }
         }
-
-        if (dragHandle != null) {
-            dragHandle()
-        }
     }
+}
+
+@Composable
+private fun LikeOriginIcon(
+    origin: LikeOrigin,
+    modifier: Modifier = Modifier,
+) {
+    val isLocalOnly = origin == LikeOrigin.LOCAL_ONLY
+    val labelRes =
+        when (origin) {
+            LikeOrigin.LOCAL_ONLY -> Res.string.library_liked_origin_local
+            LikeOrigin.REMOTE_ONLY -> Res.string.library_liked_origin_remote
+            LikeOrigin.SYNCED -> Res.string.library_liked_origin_synced
+        }
+    val icon = if (isLocalOnly) Icons.Default.Devices else Icons.Default.CloudDone
+    val tint = if (isLocalOnly) MeloColors.textMuted else MaterialTheme.colorScheme.primary
+
+    Icon(
+        imageVector = icon,
+        contentDescription = stringResource(labelRes),
+        tint = tint,
+        modifier = modifier.size(12.dp),
+    )
 }

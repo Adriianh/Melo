@@ -114,6 +114,7 @@ import com.github.adriianh.melo.ui.dock.LocalDockInsets
 import com.github.adriianh.melo.ui.dock.LocalDockInsetsHolder
 import com.github.adriianh.melo.ui.i18n.ProvideAppLocale
 import com.github.adriianh.melo.ui.i18n.UiText
+import com.github.adriianh.melo.ui.library.LibraryTab
 import com.github.adriianh.melo.ui.library.LibraryViewModel
 import com.github.adriianh.melo.ui.login.LoginViewModel
 import com.github.adriianh.melo.ui.navigation.MainTab
@@ -481,7 +482,7 @@ fun App(
                 }
             val isMacOs = remember { isMacOsPlatform() }
             val openLikedMusic: () -> Unit =
-                remember(settings.sessionCookies, likedMusicLabel, appState) {
+                remember(settings.sessionCookies, likedMusicLabel, appState, libraryViewModel) {
                     {
                         if (!settings.sessionCookies.isNullOrBlank()) {
                             appState.navigateTo(
@@ -491,6 +492,7 @@ fun App(
                                 ),
                             )
                         } else {
+                            libraryViewModel.selectTab(LibraryTab.LIKED)
                             appState.selectTab(MainTab.LIBRARY)
                         }
                     }
@@ -684,18 +686,7 @@ fun App(
                                     onOpenCommandPalette = { appState.showCommandPalette = true },
                                     onCreatePlaylist = { appState.openCreatePlaylistDialog() },
                                     onEditPlaylist = appState::openEditPlaylistDialog,
-                                    onOpenLikedMusic = {
-                                        if (!settings.sessionCookies.isNullOrBlank()) {
-                                            appState.navigateTo(
-                                                ScreenRoute.Playlist(
-                                                    id = SIDEBAR_LIKED_MUSIC_ID,
-                                                    title = likedMusicLabel,
-                                                ),
-                                            )
-                                        } else {
-                                            appState.selectTab(MainTab.LIBRARY)
-                                        }
-                                    },
+                                    onOpenLikedMusic = openLikedMusic,
                                     onPlaylistClick = { id, title, artwork, author ->
                                         appState.navigateTo(ScreenRoute.Playlist(id, title, artwork, author))
                                     },

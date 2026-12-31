@@ -233,19 +233,12 @@ fun NowPlayingScreen(
     var contextMenuInQueue by remember { mutableStateOf(false) }
 
     val isTrackLiked: (Track) -> Boolean =
-        remember(libraryState.likedSongs) {
-            { track ->
-                val rawId = track.sourceId ?: track.id.removePrefix("piped:")
-                libraryState.likedSongs.any {
-                    it.id == track.id ||
-                        (!it.sourceId.isNullOrBlank() && it.sourceId == track.sourceId) ||
-                        (rawId.isNotBlank() && (it.id.removePrefix("piped:") == rawId || it.sourceId == rawId))
-                }
-            }
+        remember(libraryState.likedTrackOrigins) {
+            { track -> libraryState.isTrackLiked(track) }
         }
 
     val currentTrackIsLiked =
-        remember(state.currentTrack, state.isFavorite, libraryState.likedSongs) {
+        remember(state.currentTrack, state.isFavorite, libraryState.likedTrackOrigins) {
             val track = state.currentTrack
             track != null && (state.isFavorite || isTrackLiked(track))
         }
@@ -317,7 +310,7 @@ fun NowPlayingScreen(
             },
             inQueue = contextMenuInQueue,
             onToggleLike = {
-                libraryViewModel.toggleLike(track.id, !isLiked)
+                libraryViewModel.toggleLike(track, !isLiked)
                 targetSnackbar.show(
                     msg =
                         UiText.Resource(
@@ -330,7 +323,7 @@ fun NowPlayingScreen(
                     vector = if (isLiked) Icons.Default.HeartBroken else Icons.Default.Favorite,
                     action = UiText.Resource(Res.string.common_action_undo),
                     actionColor = activeAccent,
-                    onAction = { libraryViewModel.toggleLike(track.id, isLiked) },
+                    onAction = { libraryViewModel.toggleLike(track, isLiked) },
                 )
                 interaction.dismissContextMenu()
             },

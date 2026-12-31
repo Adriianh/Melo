@@ -180,7 +180,7 @@ class TrackInteractionState(
         isCurrentlyLiked: Boolean,
         actionColor: Color? = null,
     ) {
-        libraryViewModel.toggleLike(track.id, !isCurrentlyLiked)
+        libraryViewModel.toggleLike(track, !isCurrentlyLiked)
         snackbar.show(
             msg =
                 UiText.Resource(
@@ -193,7 +193,7 @@ class TrackInteractionState(
             vector = if (isCurrentlyLiked) Icons.Default.HeartBroken else Icons.Default.Favorite,
             action = UiText.Resource(Res.string.common_action_undo),
             actionColor = actionColor,
-            onAction = { libraryViewModel.toggleLike(track.id, isCurrentlyLiked) },
+            onAction = { libraryViewModel.toggleLike(track, isCurrentlyLiked) },
         )
     }
 

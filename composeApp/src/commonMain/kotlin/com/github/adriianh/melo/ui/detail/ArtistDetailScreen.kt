@@ -124,10 +124,7 @@ fun ArtistDetailScreen(
     val interaction = rememberTrackInteraction(libraryViewModel, queueViewModel)
     val activeAccent = interaction.resolveActiveAccent(accentPalette.dominant)
     val accentColor = MaterialTheme.colorScheme.primary
-    val likedTrackIds =
-        remember(libraryState.likedSongs) {
-            libraryState.likedSongs.map { it.id }.toSet()
-        }
+    val isTrackLiked: (Track) -> Boolean = { track -> libraryState.isTrackLiked(track) }
     val queuedTrackIds = interaction.rememberQueuedTrackIds()
 
     LaunchedEffect(artistId) {
@@ -406,7 +403,14 @@ fun ArtistDetailScreen(
                             tracks = visibleDownloadedSongs,
                             currentTrackId = queueState.currentTrack?.id,
                             isPlaying = isPlaying,
-                            isLiked = { song -> song.id in likedTrackIds },
+                            isLiked = isTrackLiked,
+                            onToggleLike = { song ->
+                                interaction.showToggledLikeSnackbar(
+                                    song,
+                                    isTrackLiked(song),
+                                    activeAccent,
+                                )
+                            },
                             isOffline = uiState.isOffline,
                             isDownloaded = { true },
                             isDownloading = { false },
@@ -425,10 +429,9 @@ fun ArtistDetailScreen(
                                 )
                             },
                             onSwipeRight = { song ->
-                                val isLiked = song.id in likedTrackIds
                                 interaction.showToggledLikeSnackbar(
                                     song,
-                                    isLiked,
+                                    isTrackLiked(song),
                                     activeAccent,
                                 )
                             },
@@ -451,7 +454,14 @@ fun ArtistDetailScreen(
                             tracks = topSongs,
                             currentTrackId = queueState.currentTrack?.id,
                             isPlaying = isPlaying,
-                            isLiked = { song -> song.id in likedTrackIds },
+                            isLiked = isTrackLiked,
+                            onToggleLike = { song ->
+                                interaction.showToggledLikeSnackbar(
+                                    song,
+                                    isTrackLiked(song),
+                                    activeAccent,
+                                )
+                            },
                             isOffline = uiState.isOffline,
                             isDownloaded = isTrackDownloaded,
                             isDownloading = { song ->
@@ -483,10 +493,9 @@ fun ArtistDetailScreen(
                                 )
                             },
                             onSwipeRight = { song ->
-                                val isLiked = song.id in likedTrackIds
                                 interaction.showToggledLikeSnackbar(
                                     song,
-                                    isLiked,
+                                    isTrackLiked(song),
                                     activeAccent,
                                 )
                             },

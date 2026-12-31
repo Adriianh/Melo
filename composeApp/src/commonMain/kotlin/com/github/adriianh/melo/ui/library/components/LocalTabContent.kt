@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
@@ -57,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.platform.PlatformFileSystem
 import com.github.adriianh.melo.resources.Res
+import com.github.adriianh.melo.resources.a11y_favorite
 import com.github.adriianh.melo.resources.a11y_manage_folders
 import com.github.adriianh.melo.resources.a11y_more_options
 import com.github.adriianh.melo.resources.a11y_play_all
@@ -85,7 +88,6 @@ import com.github.adriianh.melo.util.MeloAsyncImage
 import com.github.adriianh.melo.util.MeloColors
 import com.github.adriianh.melo.util.MeloType
 import com.github.adriianh.melo.util.desktopScroll
-import com.github.adriianh.melo.util.formatDuration
 import com.github.adriianh.melo.util.rememberAudioPermissionRequester
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -103,6 +105,7 @@ fun LocalTabContent(
     onMoreClick: (Track) -> Unit,
     modifier: Modifier = Modifier,
     isLiked: (Track) -> Boolean = { false },
+    onToggleLike: ((Track) -> Unit)? = null,
     isQueued: (Track) -> Boolean = { false },
     onSwipeLeft: (Track) -> Unit = {},
     onSwipeRight: (Track) -> Unit = {},
@@ -312,6 +315,7 @@ fun LocalTabContent(
             }
 
             items(localTracks, key = { it.id }) { track ->
+                val trackLiked = isLiked(track)
                 MeloSwipeableItem(
                     onSwipeRight = { onSwipeRight(track) },
                     trailingActions =
@@ -320,12 +324,14 @@ fun LocalTabContent(
                             onQueue = { onSwipeLeft(track) },
                             onRemove = onRemoveFromQueue?.let { remove -> { remove(track) } },
                         ),
-                    leadingAction = MeloSwipeActions.like(isLiked(track)),
+                    leadingAction = MeloSwipeActions.like(trackLiked),
                     cornerRadius = 12,
                     track = track,
                 ) {
                     LocalTrackRow(
                         track = track,
+                        isLiked = trackLiked,
+                        onToggleLike = onToggleLike?.let { toggle -> { toggle(track) } },
                         onClick = { onPlayTrack(track) },
                         onMoreClick = { onMoreClick(track) },
                     )
@@ -434,10 +440,11 @@ private fun ManageFoldersDialog(
 @Composable
 private fun LocalTrackRow(
     track: Track,
+    isLiked: Boolean,
+    onToggleLike: (() -> Unit)?,
     onClick: () -> Unit,
     onMoreClick: () -> Unit,
 ) {
-    val durationMinSec = formatDuration(track.durationMs)
     var rowBounds by remember { mutableStateOf<Rect?>(null) }
     var moreButtonBounds by remember { mutableStateOf<Rect?>(null) }
 
@@ -489,9 +496,10 @@ private fun LocalTrackRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 val metaSuffix =
-                    buildString {
-                        if (track.album.isNotBlank()) append(" • ${track.album}")
-                        if (durationMinSec.isNotBlank()) append(" • $durationMinSec")
+                    if (track.album.isNotBlank() && track.album != track.title) {
+                        " • ${track.album}"
+                    } else {
+                        ""
                     }
                 Text(
                     text = "${track.artist}$metaSuffix",
@@ -502,19 +510,41 @@ private fun LocalTrackRow(
                 )
             }
 
-            IconButton(
-                onClick = {
-                    SongMenuAnchorRegistry.capture(moreButtonBounds?.let { SongMenuAnchor.Bounds(it) })
-                    onMoreClick()
-                },
-                modifier = Modifier.onGloballyPositioned { moreButtonBounds = it.boundsInWindow() },
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(Res.string.a11y_more_options),
-                    tint = MeloColors.textSecondary,
-                    modifier = Modifier.size(20.dp),
-                )
+                IconButton(
+                    onClick = {
+                        SongMenuAnchorRegistry.capture(moreButtonBounds?.let { SongMenuAnchor.Bounds(it) })
+                        onMoreClick()
+                    },
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .onGloballyPositioned { moreButtonBounds = it.boundsInWindow() },
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(Res.string.a11y_more_options),
+                        tint = MeloColors.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                if (onToggleLike != null) {
+                    IconButton(
+                        onClick = onToggleLike,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = stringResource(Res.string.a11y_favorite),
+                            tint = if (isLiked) MaterialTheme.colorScheme.primary else MeloColors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         }
     }

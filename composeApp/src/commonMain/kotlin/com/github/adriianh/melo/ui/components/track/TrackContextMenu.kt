@@ -159,7 +159,7 @@ fun TrackInteractionContextMenu(
             )
         }
     if (track != null) {
-        val isLiked = libraryState.likedSongs.any { it.id == track.id }
+        val isLiked = libraryState.isTrackLiked(track)
         val isDownloaded =
             libraryState.downloadedTracks.any { it.track.id == track.id && it.downloadType == DownloadType.MANUAL }
         val isDownloading = libraryState.activeDownloads.containsKey(track.id)

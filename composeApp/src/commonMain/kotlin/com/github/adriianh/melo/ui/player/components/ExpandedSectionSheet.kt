@@ -163,7 +163,7 @@ fun ExpandedSectionSheet(
                             },
                             onSwipeRight = { track ->
                                 val trackIsLiked = isLiked(track)
-                                libraryViewModel.toggleLike(track.id, !trackIsLiked)
+                                libraryViewModel.toggleLike(track, !trackIsLiked)
                                 snackbarState.show(
                                     msg =
                                         UiText.Resource(
@@ -178,7 +178,7 @@ fun ExpandedSectionSheet(
                                     actionColor = activeAccent,
                                     onAction = {
                                         libraryViewModel.toggleLike(
-                                            track.id,
+                                            track,
                                             trackIsLiked,
                                         )
                                     },

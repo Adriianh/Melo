@@ -438,6 +438,19 @@
     <string name="library_artists_in_library">En tu biblioteca</string>
     <string name="library_history_empty">No hay reproducciones recientes registradas.</string>
     <string name="library_liked_empty">Aún no tienes canciones en tus \'Me Gusta\'.</string>
+    <string name="library_liked_filter_all">Todas</string>
+    <string name="library_liked_filter_local">Locales</string>
+    <string name="library_liked_filter_remote">YouTube</string>
+    <string name="library_liked_origin_local">Local</string>
+    <string name="library_liked_origin_remote">YouTube</string>
+    <string name="library_liked_origin_synced">Sincronizado</string>
+    <string name="library_liked_filter_empty">No hay canciones en esta categoría.</string>
+    <plurals name="library_liked_unsynced_banner">
+        <item quantity="one">Tienes %1$d Me Gusta local sin sincronizar con YouTube</item>
+        <item quantity="other">Tienes %1$d Me Gusta locales sin sincronizar con YouTube</item>
+    </plurals>
+    <string name="library_liked_sync_action">Sincronizar</string>
+    <string name="library_liked_syncing">Sincronizando...</string>
     <string name="library_downloads_pending_hint">Las canciones aparecerán aquí en cuanto finalice la descarga.</string>
     <plurals name="library_downloads_downloading_count">
         <item quantity="one">Descargando %1$d canción...</item>
@@ -868,6 +881,13 @@
     <string name="settings_sync_history_desc">Sincroniza automáticamente las pistas que escuchas con tu historial de YouTube Music.</string>
     <string name="settings_sync_history_disabled">Inicia sesión para activarlo</string>
     <string name="settings_kw_sync_history">historial, sincronizar, youtube, reproducciones, scrobble, registrar</string>
+    <string name="settings_sync_likes_title">Sincronizar nuevos Me Gusta en YouTube</string>
+    <string name="settings_sync_likes_desc">Envía automáticamente a tu cuenta de YouTube Music cada canción que marques o desmarques como favorita.</string>
+    <string name="settings_kw_sync_likes">likes, me gusta, favoritos, sincronizar, youtube, corazon</string>
+    <string name="settings_auto_sync_local_likes_title">Sincronizar likes locales antiguos</string>
+    <string name="settings_auto_sync_local_likes_desc">Al iniciar sesión o reconectar, sube automáticamente a YouTube Music los Me Gusta locales pendientes. Los archivos del dispositivo siguen siendo locales.</string>
+    <string name="settings_auto_sync_local_likes_disabled">Activa la sesión y la sincronización de Me Gusta</string>
+    <string name="settings_kw_auto_sync_local_likes">likes locales, me gusta, favoritos, sincronizar, antiguos, youtube, automatico</string>
     <string name="settings_logout_confirm_title">Cerrar sesión</string>
     <string name="settings_logout_confirm_message">¿Estás seguro de que deseas cerrar tu sesión de YouTube Music? Dejarás de sincronizar tu biblioteca, listas y recomendaciones hasta que vuelvas a iniciar sesión.</string>
     <string name="settings_logout_action">Cerrar sesión</string>

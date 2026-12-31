@@ -27,8 +27,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FileDownloadOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -61,8 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.github.adriianh.core.domain.model.OfflineTrack
 import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.melo.resources.Res
-import com.github.adriianh.melo.resources.a11y_delete_download
-import com.github.adriianh.melo.resources.a11y_downloaded
+import com.github.adriianh.melo.resources.a11y_favorite
 import com.github.adriianh.melo.resources.a11y_more_options
 import com.github.adriianh.melo.resources.a11y_play_all
 import com.github.adriianh.melo.resources.library_downloads_albums_empty
@@ -115,6 +114,7 @@ fun DownloadsTabContent(
     onMoreClick: (Track) -> Unit,
     modifier: Modifier = Modifier,
     isLiked: (Track) -> Boolean = { false },
+    onToggleLike: ((Track) -> Unit)? = null,
     onSwipeLeft: (Track) -> Unit = {},
     onSwipeRight: (Track) -> Unit = {},
     activeDownloads: Map<String, Float> = emptyMap(),
@@ -386,6 +386,7 @@ fun DownloadsTabContent(
 
                         items(downloadedTracks, key = { it.track.id }) { offlineTrack ->
                             val track = offlineTrack.track
+                            val trackLiked = isLiked(track)
                             MeloSwipeableItem(
                                 onSwipeRight = { onSwipeRight(track) },
                                 trailingActions =
@@ -393,14 +394,15 @@ fun DownloadsTabContent(
                                         MeloSwipeActions.queue() to { onSwipeLeft(track) },
                                         MeloSwipeActions.remove() to { onDeleteDownload(track.id) },
                                     ),
-                                leadingAction = MeloSwipeActions.like(isLiked(track)),
+                                leadingAction = MeloSwipeActions.like(trackLiked),
                                 cornerRadius = 12,
                                 track = track,
                             ) {
                                 DownloadedTrackRow(
                                     offlineTrack = offlineTrack,
+                                    isLiked = trackLiked,
+                                    onToggleLike = onToggleLike?.let { toggle -> { toggle(track) } },
                                     onClick = { onPlayTrack(track) },
-                                    onDelete = { onDeleteDownload(track.id) },
                                     onMoreClick = { onMoreClick(track) },
                                 )
                             }
@@ -498,12 +500,12 @@ private data class DownloadedArtistGroup(
 @Composable
 private fun DownloadedTrackRow(
     offlineTrack: OfflineTrack,
+    isLiked: Boolean,
+    onToggleLike: (() -> Unit)?,
     onClick: () -> Unit,
-    onDelete: () -> Unit,
     onMoreClick: () -> Unit,
 ) {
     val track = offlineTrack.track
-    val sizeMb = offlineTrack.fileSize / (1024.0 * 1024.0)
     var rowBounds by remember { mutableStateOf<Rect?>(null) }
     var moreButtonBounds by remember { mutableStateOf<Rect?>(null) }
 
@@ -554,48 +556,56 @@ private fun DownloadedTrackRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                val subtitle =
+                    if (track.album.isNotBlank() && track.album != track.title) {
+                        "${track.artist} • ${track.album}"
+                    } else {
+                        track.artist
+                    }
+                Text(
+                    text = subtitle,
+                    style = MeloType.labelSmall,
+                    color = MeloColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                IconButton(
+                    onClick = {
+                        SongMenuAnchorRegistry.capture(moreButtonBounds?.let { SongMenuAnchor.Bounds(it) })
+                        onMoreClick()
+                    },
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .onGloballyPositioned { moreButtonBounds = it.boundsInWindow() },
                 ) {
                     Icon(
-                        imageVector = Icons.Default.DownloadDone,
-                        contentDescription = stringResource(Res.string.a11y_downloaded),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = "${track.artist} • ${formatOneDecimal(sizeMb)} MB",
-                        style = MeloType.labelSmall,
-                        color = MeloColors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(Res.string.a11y_more_options),
+                        tint = MeloColors.textSecondary,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
-            }
 
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = stringResource(Res.string.a11y_delete_download),
-                    tint = MeloColors.textSecondary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-
-            IconButton(
-                onClick = {
-                    SongMenuAnchorRegistry.capture(moreButtonBounds?.let { SongMenuAnchor.Bounds(it) })
-                    onMoreClick()
-                },
-                modifier = Modifier.onGloballyPositioned { moreButtonBounds = it.boundsInWindow() },
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(Res.string.a11y_more_options),
-                    tint = MeloColors.textSecondary,
-                    modifier = Modifier.size(20.dp),
-                )
+                if (onToggleLike != null) {
+                    IconButton(
+                        onClick = onToggleLike,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = stringResource(Res.string.a11y_favorite),
+                            tint = if (isLiked) MaterialTheme.colorScheme.primary else MeloColors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         }
     }

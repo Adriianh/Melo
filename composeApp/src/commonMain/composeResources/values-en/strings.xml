@@ -438,6 +438,19 @@
     <string name="library_artists_in_library">In your library</string>
     <string name="library_history_empty">No recent plays recorded.</string>
     <string name="library_liked_empty">You have no liked songs yet.</string>
+    <string name="library_liked_filter_all">All</string>
+    <string name="library_liked_filter_local">Local</string>
+    <string name="library_liked_filter_remote">YouTube</string>
+    <string name="library_liked_origin_local">Local</string>
+    <string name="library_liked_origin_remote">YouTube</string>
+    <string name="library_liked_origin_synced">Synced</string>
+    <string name="library_liked_filter_empty">No songs in this category.</string>
+    <plurals name="library_liked_unsynced_banner">
+        <item quantity="one">You have %1$d local like not synced to YouTube</item>
+        <item quantity="other">You have %1$d local likes not synced to YouTube</item>
+    </plurals>
+    <string name="library_liked_sync_action">Sync</string>
+    <string name="library_liked_syncing">Syncing...</string>
     <string name="library_downloads_pending_hint">Songs will appear here as soon as the download finishes.</string>
     <plurals name="library_downloads_downloading_count">
         <item quantity="one">Downloading %1$d song...</item>
@@ -868,6 +881,13 @@
     <string name="settings_sync_history_desc">Automatically syncs the tracks you listen to with your YouTube Music history.</string>
     <string name="settings_sync_history_disabled">Sign in to enable</string>
     <string name="settings_kw_sync_history">history, sync, youtube, playback, scrobble</string>
+    <string name="settings_sync_likes_title">Sync new likes to YouTube</string>
+    <string name="settings_sync_likes_desc">Automatically sends every track you like or unlike to your YouTube Music account.</string>
+    <string name="settings_kw_sync_likes">likes, favorites, heart, sync, youtube</string>
+    <string name="settings_auto_sync_local_likes_title">Auto-sync older local likes</string>
+    <string name="settings_auto_sync_local_likes_desc">When signing in or reconnecting, automatically uploads pending local likes to YouTube Music. Device audio files stay local.</string>
+    <string name="settings_auto_sync_local_likes_disabled">Sign in and enable likes sync to turn this on</string>
+    <string name="settings_kw_auto_sync_local_likes">local likes, favorites, heart, sync, older, youtube, automatic</string>
     <string name="settings_logout_confirm_title">Sign out</string>
     <string name="settings_logout_confirm_message">Are you sure you want to sign out of YouTube Music? You will stop syncing your library, playlists, and recommendations until you sign in again.</string>
     <string name="settings_logout_action">Sign out</string>
