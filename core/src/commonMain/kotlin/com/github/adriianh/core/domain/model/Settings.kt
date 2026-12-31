@@ -227,6 +227,7 @@ data class Settings(
     val preferredAudioOutputId: String? = null,
     val syncHistoryToYouTube: Boolean = true,
     val syncLikesToYouTube: Boolean = true,
+    val autoSyncLocalLikesToYouTube: Boolean = false,
     val autoCheckUpdates: Boolean = true,
     val updateChannel: UpdateChannel =
         if (MeloVersion.CURRENT.contains("nightly", ignoreCase = true)) {

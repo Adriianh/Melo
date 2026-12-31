@@ -5,14 +5,20 @@ package com.github.adriianh.melo.ui.player
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.adriianh.core.domain.model.Settings
+import com.github.adriianh.core.domain.model.Track
 import com.github.adriianh.core.domain.model.TrackLyrics
 import com.github.adriianh.core.domain.model.search.SearchResult
+import com.github.adriianh.core.domain.network.NetworkMonitor
 import com.github.adriianh.core.domain.player.AudioOutputDevice
 import com.github.adriianh.core.domain.player.PlaybackManager
 import com.github.adriianh.core.domain.provider.MusicProvider
 import com.github.adriianh.core.domain.repository.LibraryUpdateEvent
+import com.github.adriianh.core.domain.usecase.library.AddFavoriteUseCase
+import com.github.adriianh.core.domain.usecase.library.GetFavoritesUseCase
 import com.github.adriianh.core.domain.usecase.library.GetLikedSongsUseCase
 import com.github.adriianh.core.domain.usecase.library.ObserveLibraryUpdatesUseCase
+import com.github.adriianh.core.domain.usecase.library.RemoveFavoriteUseCase
 import com.github.adriianh.core.domain.usecase.library.ToggleLikeTrackUseCase
 import com.github.adriianh.core.domain.usecase.lyrics.GetTrackLyricsUseCase
 import com.github.adriianh.core.domain.usecase.lyrics.TranslateLyricsUseCase
@@ -21,6 +27,9 @@ import com.github.adriianh.core.domain.usecase.settings.GetSettingsUseCase
 import com.github.adriianh.core.domain.usecase.settings.UpdateSettingsUseCase
 import com.github.adriianh.core.util.LrcParser
 import com.github.adriianh.core.util.MeloDispatchers
+import com.github.adriianh.melo.ui.library.canonicalLikeKey
+import com.github.adriianh.melo.ui.library.canonicalLikeKeyFromId
+import com.github.adriianh.melo.ui.library.extractRemoteVideoId
 import com.github.adriianh.melo.util.AccentColorExtractor
 import com.github.adriianh.melo.util.AccentPalette
 import com.github.adriianh.melo.util.PlayerProgressState
@@ -45,6 +54,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@Suppress("LongParameterList")
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerViewModel(
     private val manager: PlaybackManager,
@@ -57,7 +67,11 @@ class PlayerViewModel(
     private val getLikedSongsUseCase: GetLikedSongsUseCase? = null,
     observeLibraryUpdatesUseCase: ObserveLibraryUpdatesUseCase? = null,
     private val updateSettingsUseCase: UpdateSettingsUseCase? = null,
-    getSettingsUseCase: GetSettingsUseCase? = null,
+    private val getSettingsUseCase: GetSettingsUseCase? = null,
+    getFavoritesUseCase: GetFavoritesUseCase? = null,
+    private val addFavoriteUseCase: AddFavoriteUseCase? = null,
+    private val removeFavoriteUseCase: RemoveFavoriteUseCase? = null,
+    private val networkMonitor: NetworkMonitor? = null,
 ) : ViewModel() {
     val playbackState = manager.playbackState
 
@@ -77,7 +91,8 @@ class PlayerViewModel(
     val accentPalette: StateFlow<AccentPalette> = _accentPalette.asStateFlow()
 
     private val _isFavorite = MutableStateFlow(false)
-    private val likedTrackIds = MutableStateFlow<Set<String>>(emptySet())
+    private val localLikedKeys = MutableStateFlow<Set<String>>(emptySet())
+    private val remoteLikedKeys = MutableStateFlow<Set<String>>(emptySet())
     private var hasFetchedLikedSongs = false
 
     private val _artistDetails = MutableStateFlow<SearchResult.Artist?>(null)
@@ -179,17 +194,21 @@ class PlayerViewModel(
                     }
             }
         }
+        getFavoritesUseCase?.let { observeFavorites ->
+            viewModelScope.launch {
+                observeFavorites().collectLatest { favorites ->
+                    localLikedKeys.value = favorites.map(::canonicalLikeKey).toSet()
+                    updateFavoriteForCurrentTrack()
+                }
+            }
+        }
         observeLibraryUpdatesUseCase?.let { observeUseCase ->
             viewModelScope.launch {
                 observeUseCase().collectLatest { event ->
                     if (event is LibraryUpdateEvent.TrackLiked) {
-                        val rawId = event.videoId.removePrefix("piped:")
-                        likedTrackIds.update { current ->
-                            if (event.isLiked) {
-                                current + setOf(rawId, event.videoId, "piped:$rawId")
-                            } else {
-                                current - setOf(rawId, event.videoId, "piped:$rawId")
-                            }
+                        val key = canonicalLikeKeyFromId(event.videoId)
+                        remoteLikedKeys.update { current ->
+                            if (event.isLiked) current + key else current - key
                         }
                         updateFavoriteForCurrentTrack()
                     }
@@ -371,16 +390,7 @@ class PlayerViewModel(
             val result = getLikedSongsUseCase().getOrNull()
             if (result != null) {
                 hasFetchedLikedSongs = true
-                val ids =
-                    result
-                        .flatMap { track ->
-                            listOfNotNull(
-                                track.id,
-                                track.sourceId,
-                                track.id.removePrefix("piped:").takeIf { it.isNotBlank() },
-                            )
-                        }.toSet()
-                likedTrackIds.value = ids
+                remoteLikedKeys.value = result.map(::canonicalLikeKey).toSet()
                 updateFavoriteForCurrentTrack()
             }
         }
@@ -392,12 +402,8 @@ class PlayerViewModel(
             _isFavorite.value = false
             return
         }
-        val rawId = track.sourceId ?: track.id.removePrefix("piped:")
-        val ids = likedTrackIds.value
-        _isFavorite.value =
-            track.id in ids ||
-            (rawId.isNotBlank() && rawId in ids) ||
-            ("piped:$rawId" in ids)
+        val key = canonicalLikeKey(track)
+        _isFavorite.value = key in localLikedKeys.value || key in remoteLikedKeys.value
         if (!hasFetchedLikedSongs && getLikedSongsUseCase != null) {
             fetchLikedSongs()
         }
@@ -405,30 +411,64 @@ class PlayerViewModel(
 
     fun toggleFavorite() {
         val track = manager.playbackState.value.currentTrack ?: return
-        val videoId = track.sourceId ?: track.id.removePrefix("piped:")
-        if (videoId.isBlank()) return
+        val key = canonicalLikeKey(track)
+        if (key.isBlank()) return
         val newFavorite = !_isFavorite.value
-        _isFavorite.value = newFavorite
-        val rawId = videoId.removePrefix("piped:")
-        likedTrackIds.update { current ->
-            if (newFavorite) {
-                current + setOf(rawId, videoId, "piped:$rawId", track.id)
-            } else {
-                current - setOf(rawId, videoId, "piped:$rawId", track.id)
-            }
-        }
+        applyOptimisticFavorite(key, newFavorite)
         viewModelScope.launch {
-            val result = toggleLikeTrackUseCase(videoId, newFavorite)
-            if (result.isFailure) {
-                _isFavorite.value = !newFavorite
-                likedTrackIds.update { current ->
-                    if (!newFavorite) {
-                        current + setOf(rawId, videoId, "piped:$rawId", track.id)
-                    } else {
-                        current - setOf(rawId, videoId, "piped:$rawId", track.id)
-                    }
-                }
-            }
+            persistFavoriteChange(track, key, newFavorite)
         }
     }
+
+    private fun applyOptimisticFavorite(
+        key: String,
+        isFavorite: Boolean,
+    ) {
+        _isFavorite.value = isFavorite
+        localLikedKeys.update { current -> if (isFavorite) current + key else current - key }
+        if (!isFavorite) {
+            remoteLikedKeys.update { it - key }
+        }
+    }
+
+    private suspend fun persistFavoriteChange(
+        track: Track,
+        key: String,
+        newFavorite: Boolean,
+    ) {
+        val hasLocalStore = addFavoriteUseCase != null || removeFavoriteUseCase != null
+        persistFavoriteLocally(track, newFavorite)
+
+        val remoteVideoId = extractRemoteVideoId(track)
+        val settings = getSettingsUseCase?.getSnapshot()
+        if (remoteVideoId == null || !canSyncFavoriteRemotely(settings)) return
+
+        val result = toggleLikeTrackUseCase(remoteVideoId, newFavorite)
+        if (result.isSuccess) {
+            remoteLikedKeys.update { current -> if (newFavorite) current + key else current - key }
+        } else if (!hasLocalStore) {
+            applyOptimisticFavorite(key, !newFavorite)
+        }
+    }
+
+    private suspend fun persistFavoriteLocally(
+        track: Track,
+        newFavorite: Boolean,
+    ) {
+        if (newFavorite) {
+            addFavoriteUseCase?.invoke(track)
+        } else {
+            removeFavoriteUseCase?.invoke(track.id)
+            track.sourceId
+                ?.takeIf { it.isNotBlank() && it != track.id }
+                ?.let { removeFavoriteUseCase?.invoke(it) }
+        }
+    }
+
+    private fun canSyncFavoriteRemotely(settings: Settings?): Boolean =
+        when {
+            networkMonitor?.isOnline?.value == false -> false
+            settings == null -> true
+            else -> !settings.sessionCookies.isNullOrBlank() && !settings.offlineMode && settings.syncLikesToYouTube
+        }
 }
